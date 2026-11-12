@@ -47,6 +47,7 @@ Notable user-facing changes are recorded here.
 
 ### Validation
 
-- The local pre-push workflow is `python -m scripts.ci all`; see [validation instructions](docs/validation.md).
+- The core local check is `python -m scripts.ci all`; the full host/backend gate is
+  `python -m scripts.ci pre-push`. See [validation instructions](docs/validation.md).
 - Hosted CI uses the same coordinator and adds Python/platform test jobs plus native-client oracle
   captures where those clients are available.
