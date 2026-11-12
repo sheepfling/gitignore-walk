@@ -1,10 +1,10 @@
 # Preparing another ignore scheme
 
-This project supports Git, an initial portable Mercurial ignore policy, an initial Breezy
-pattern-evaluation policy, an initial Fossil effective-setting policy, and an initial
-native-discovery Subversion property policy. These additional schemes remain under conformance
-development. This note records the extension boundary and evidence needed before adding further VCS
-formats; it does not add a runtime plugin API.
+This project provides Git policies; initial ignore policies for Mercurial, Perforce, Breezy,
+Fossil, and Subversion; a native Darcs candidate policy; and read-only Sapling and Jujutsu
+compatibility policies scoped to captured Git-ignore behavior. The non-Git policies remain under
+conformance development. This note records the extension boundary and evidence needed before
+broadening VCS support; it does not add a runtime plugin API.
 
 The dependency-ordered implementation plan is in the [VCS expansion backlog](vcs-expansion-backlog.md).
 
@@ -151,12 +151,13 @@ See the [Fossil oracle notes](../../tests/oracles/fossil/README.md) and
 [Fossil glob documentation](https://fossil-scm.org/home/doc/trunk/www/globs.md).
 
 The initial Breezy evaluator queries the native client for built-in rules, then loads its standard
-user ignore file and root `.bzrignore`. Its 29 boolean candidates pass against Breezy 3.3.24/macOS
-arm64, Linux aarch64 and x86_64, and Windows Server 2025 x86_64. The Windows capture uses an
-isolated `BRZ_HOME`. A dedicated Windows 3.3.24 probe confirms the default AppData shell-folder
-lookup: `breezy.bedding.user_ignore_config_path()` resolves `%APPDATA%/breezy/ignore`, and a marker
-there appears in both native `brz ignored` output and the policy result. The probe report is
-versioned in the Breezy oracle results. The native status fixture
+user ignore file and root `.bzrignore`. The Breezy 3.3.24/macOS arm64 capture matches 53 boolean
+candidates; the Linux aarch64, Linux x86_64, and Windows Server 2025 x86_64 captures each match 36
+profile-scoped candidates. Debian 13 x86_64 with Breezy 3.3.11 matches 50 boolean candidates. The
+Windows capture uses an isolated `BRZ_HOME`. A dedicated Windows 3.3.24 probe confirms the default
+AppData shell-folder lookup: `breezy.bedding.user_ignore_config_path()` resolves
+`%APPDATA%/breezy/ignore`, and both native `brz ignored` output and the policy match a marker there.
+The probe report is versioned in the Breezy oracle results. The native status fixture
 verifying that a child exception opens an ignored parent and exposes sibling files matches policy
 walk results in both traversal orders. Native
 captures also include exact-path versus `/**` strong exclusions. The matcher follows Breezy's
@@ -165,8 +166,12 @@ match the complete workspace-relative path while other globs match the last path
 captured RE subset now covers anchored path matching and named-capture normalization. All four pinned
 3.3.24 clients reject `RE:(?i)foo` with an invalid-pattern error, despite the published guide example.
 Broader regex flags and restrictions and additional native Windows client profiles remain open.
-Parent Breezy walks also stop at nested working trees, matching `brz status --short` on Breezy
-3.3.24/macOS arm64 in both traversal orders.
+Parent Breezy walks stop at nested working trees. The versioned
+`tests/oracles/breezy/results/brz-nested-tree-boundary-3.3.24-macos-arm64.json` capture matches
+`brz status --short` in both traversal orders. Native Linux CI is configured to capture the same
+boundary on Breezy 3.3.24/Ubuntu 24.04 x86_64; that hosted result remains pending. A supplemental
+local capture uses Breezy 3.3.24 and CPython 3.12.3 in a digest-pinned Ubuntu 24.04.5 container on
+LinuxKit x86_64; the container result is not treated as a native-host profile.
 Opt-in membership discovery uses Breezy's NUL-delimited versioned-file listing: present listed files
 are versioned, present unlisted files are unversioned, and directories or missing files remain
 unknown. A live fixture compares these decisions with native output, including a tracked ignored file
@@ -179,14 +184,18 @@ reference](https://www.breezy-vcs.org/doc/en/user-reference/ignore-help.html).
 The initial Perforce policy evaluates the caller-selected root without invoking a P4 client by
 default. It reads the configured `P4IGNORE` list or checks `.p4ignore` and `p4ignore.txt`, supports
 the captured wildcard, directory-only, and exception forms, and conservatively keeps ignored
-directories traversable. Its 37 boolean cases agree with isolated P4/P4 Server 2026.1 captures on
-macOS arm64, Debian 13 Linux x86_64, and Ubuntu 24.04 Linux x86_64, including configured-file order,
-nested-source precedence, root-anchored matching relative to nested ignore files, and opt-in
-`P4CONFIG` resolution. Three additional path-boundary cases separate `p4 add` rejection from rule
-matching reported by `p4 ignores -i -v`. Lexical cases verify ASCII-space trimming and preservation
-of tabs and interior spaces. Opt-in client-root discovery uses tagged `p4 -ztag info` data while
-keeping the caller's traversal bound. Opt-in `membership_aware=True` snapshots `p4 have` plus
-`p4 opened`, mapping opened client files through tagged `p4 where` output; missing submitted files
+directories traversable. Its 42 boolean candidates and six platform-dependent cases match the
+applicable isolated P4/P4 Server 2026.1 observations on macOS arm64, Debian 13 Linux x86_64, and
+Ubuntu 24.04 Linux x86_64, including configured-file order, nested-source precedence, root-anchored
+matching relative to nested ignore files, and opt-in `P4CONFIG` resolution. Five Windows backslash
+forms have focused evaluator coverage. The reference documents `\` at rule boundaries and permits
+Unix-style paths on Windows; normalizing an interior `\` is an inference awaiting native capture.
+These cases do not establish Windows corpus parity. Three additional path-boundary cases separate
+`p4 add` rejection from rule matching reported by `p4 ignores -i -v`. Lexical cases verify ASCII-space
+trimming and
+preservation of tabs and interior spaces. Opt-in client-root discovery uses tagged `p4 -ztag info`
+data while keeping the caller's traversal bound. Opt-in `membership_aware=True` snapshots `p4 have`
+plus `p4 opened`, mapping opened client files through tagged `p4 where` output; missing submitted files
 remain versioned, while present unlisted files are unversioned and directories or missing unlisted
 paths remain unknown. This query requires a configured connected client and does not change ignore
 matching or view filtering. Server views, broader path grammar, and other platform profiles remain
@@ -196,8 +205,9 @@ open. See the
 Darcs now has an initial native candidate policy. It combines `darcs whatsnew --look-for-adds` with
 `darcs show files`, preserving the distinction between untracked add candidates, boring paths, and
 already managed paths. Captures on Darcs 2.18.5/macOS arm64, Debian Sid x86_64 and arm64, and Debian
-13 x86_64 and arm64 agree on twenty closed candidates, including an ASCII-only `[[:alpha:]]` result
-under both `C` and `C.UTF-8` locales. The policy walker matches a native ignored-directory and
+13 x86_64 and arm64 agree on eighteen closed candidates across twenty probes. These include an
+ASCII-only `[[:alpha:]]` result under both `C` and `C.UTF-8` locales. The policy walker matches a
+native ignored-directory and
 tracked-file fixture in included-only, ignored-only, and all-file selection modes in both traversal
 orders. Managed
 inventory uses `darcs show files --null`; ambiguous candidate
@@ -207,7 +217,11 @@ delegates ERE parsing and preference discovery to Darcs and holds one inventory 
 2.18.4 and 2.18.5 keep local boring rules active alongside the configured `boringfile`, contrary to
 the [configuration guide](https://darcs.net/Using/Configuration); this is recorded as a native
 documentation discrepancy, not a Python-side rule. Broader path and platform coverage remain open.
-Invalid ERE lines produce a native warning and are skipped. See the
+Invalid ERE lines produce a native warning and are skipped. Nested-repository captures on Darcs
+2.18.5/macOS 26.6.2 arm64 and in digest-pinned Debian Sid amd64 and arm64 containers confirm the
+native candidate set and walker selections in both traversal orders, including exclusion of nested
+`_darcs` metadata. The Linux captures record container userspace on a LinuxKit host; they do not
+establish native Linux-host results or behavior on other Darcs versions. See the
 [Darcs oracle notes](../../tests/oracles/darcs/README.md).
 
 Sapling `.git` and `.sl` modes and Jujutsu colocated and non-colocated modes share the tested

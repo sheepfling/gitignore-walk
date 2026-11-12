@@ -14,10 +14,9 @@ python -m scripts.ci oracle-darcs --output /tmp/darcs-oracle.json
 
 The current corpus has twenty probes across macOS arm64 Darcs 2.18.5, Debian Sid x86_64 and
 aarch64 Darcs 2.18.5, and Debian 13 x86_64 and arm64 with Darcs 2.18.4 on both Linux profiles.
-Twenty closed candidates cover ERE alternation,
-a POSIX character class, global boring rules, a configured boringfile, managed-file behavior, and
-lexical rules, a nested-repository walking case, and overlap between local, global, and configured
-boring sources. All five current-release profiles agree on all twenty.
+Twenty probes cover ERE alternation, a POSIX character class, global boring rules, a configured
+boringfile, managed-file behavior, lexical rules, and overlap between local, global, and configured
+boring sources. All five profiles agree on the eighteen closed candidates.
 Native probes confirm a `#` comment only at
 the start of a rule, leading/trailing spaces
 and tabs remain part of the regex, and `#` inside a rule is data. A leading-space regex matches a
@@ -40,7 +39,7 @@ The captured invalid pattern emits a warning and is ignored. Other regex error m
 and native pattern/path encodings remain untested.
 
 The two Debian Sid profiles install the exact `darcs=2.18.5-2` package inside architecture-specific,
-digest-pinned Debian Sid images and match all twenty closed candidates. The ARM64 capture runs
+digest-pinned Debian Sid images and match all eighteen closed candidates. The ARM64 capture runs
 under QEMU in hosted Linux CI; both architecture captures are retained in `results/`.
 
 Darcs boring rules control add-candidate discovery, not a membership-free filesystem ignore
@@ -51,10 +50,24 @@ Python. Candidate summaries use line delimiters, so ambiguous summaries fall bac
 and all-file selections in both traversal orders, plus trailing-space and newline names on POSIX;
 broader configuration, platform behavior, and other Darcs versions remain open.
 
-The nested-repository probe records an important boundary behavior: outer `darcs whatsnew` still
-lists a file inside a nested Darcs repository as an outer add candidate. The walker follows that
-directory while excluding the nested `_darcs` metadata. This behavior matches all five captured
-profiles and both traversal orders.
+The nested-repository walker capture is a separate probe. Run it with the installed Darcs client:
+
+```sh
+python tests/oracles/darcs/nested_repository_walk.py \
+  --output /tmp/darcs-nested-repository-walk.json
+```
+
+Outer `darcs whatsnew` reports the nested directory and its inner file as add candidates. The
+walker selects the inner file and outer file in both traversal orders, while excluding nested
+`_darcs` metadata. These full walker observations are captured on macOS arm64 and in the two
+digest-pinned Debian Sid 2.18.5 containers; the Debian captures describe container userspace and
+host-kernel execution, not native Linux hosts.
+
+| Nested walker capture file                                      | Environment                       | Darcs version |
+| --------------------------------------------------------------- | --------------------------------- | ------------- |
+| `darcs-nested-repository-walk-2.18.5-macos-arm64.json`          | macOS 26.6.2 arm64                | 2.18.5        |
+| `darcs-nested-repository-walk-2.18.5-debian-sid-x86_64.json`    | Debian Sid amd64 container        | 2.18.5        |
+| `darcs-nested-repository-walk-2.18.5-debian-sid-aarch64.json`   | Debian Sid arm64 container        | 2.18.5        |
 
 | Capture file                           | Environment                 | Darcs version | Closed candidates |
 | -------------------------------------- | --------------------------- | ------------- | ----------------- |

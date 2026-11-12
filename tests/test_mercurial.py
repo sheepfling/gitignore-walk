@@ -38,6 +38,7 @@ ORACLE_ROOT = Path(__file__).parent / "oracles" / "hg"
 CASES = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))["cases"]
 MATCHING_CAPTURE_FILES = (
     "hg-7.2.4-macos-arm64.json",
+    "hg-7.2.4-debian13-linux-aarch64.json",
     "hg-6.7.2-linux-x86_64.json",
     "hg-7.0.1-linux-aarch64.json",
     "hg-7.0.1-linux-x86_64.json",
@@ -83,6 +84,7 @@ CAPTURED_CASE_PROFILE_PARAMS = [
 WALK_CASES = json.loads((ORACLE_ROOT / "walk_cases.json").read_text(encoding="utf-8"))["cases"]
 WALK_CAPTURE_FILES = (
     "hg-walk-7.2.4-macos-arm64.json",
+    "hg-walk-7.2.4-debian13-linux-aarch64.json",
     "hg-walk-6.7.2-linux-x86_64.json",
     "hg-walk-7.0.1-linux-aarch64.json",
     "hg-walk-7.0.1-linux-x86_64.json",
@@ -1650,6 +1652,26 @@ def test_sparse_excluded_versioned_paths_keep_unknown_membership(
     assert restored_included == restored_paths
     assert restored_ignored == set()
     assert restored_all == restored_paths
+
+
+def test_windows_724_sparse_refresh_failure_capture_matches_membership_contract() -> None:
+    """Record the Windows client's known refresh failure and its post-error status."""
+    capture = json.loads(
+        (ORACLE_ROOT / "results" / "hg-sparse-refresh-7.2.4-windows-x86_64.json").read_text(
+            encoding="utf-8"
+        )
+    )
+
+    assert capture["status"] == "captured"
+    assert capture["candidate_matches"] is True
+    assert capture["client"]["version"].endswith("7.2.4)")
+    assert capture["client"]["platform"].startswith("Windows-2025Server")
+    assert capture["refresh"]["exit_code"] == 1
+    assert capture["refresh"]["programming_error"] is True
+    assert capture["before_refresh"]["file_exists"] is False
+    assert capture["after_refresh"]["status_code"] == "?"
+    assert capture["after_refresh"]["policy_membership"] == "unversioned"
+    assert capture["after_refresh"]["policy_matches_native_status"] is True
 
 
 @pytest.mark.skipif(shutil.which("hg") is None, reason="Mercurial client is not installed")

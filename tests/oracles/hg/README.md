@@ -23,7 +23,10 @@ GitHub Actions runs the same Mercurial oracle runners in platform-specific jobs 
 workflow artifacts. The main path runner records single-path `debugignore` observations; the walk
 runner records `status --ignored` plus `status --unknown` file walks. The committed captures cover
 macOS arm64 Mercurial 7.2.4, Debian 13 Linux aarch64 and x86_64 Mercurial 7.0.1, and Windows
-Server 2025 x86_64 Mercurial 7.1.2. A hosted Ubuntu x86_64 capture records Mercurial 6.7.2 from
+Server 2025 x86_64 Mercurial 7.1.2. A Debian 13 aarch64 container on LinuxKit also captures
+Mercurial 7.2.4 under CPython 3.13.18, extending the latest-release profile to Linux. Its 73 path
+cases have 71 matching closed observations and two open native-client errors; all six native walk
+fixtures match. A hosted Ubuntu x86_64 capture records Mercurial 6.7.2 from
 the native Linux CI job. A supplementary Ubuntu 24.04 x86_64 container capture of the same 6.7.2
 client extends its config-precedence coverage; the container uses LinuxKit's x86_64 kernel.
 The hosted runner's full 73-case capture is retained as
@@ -67,14 +70,17 @@ An additional source-precedence probe gives `.hgignore` and a configured `ui.ign
 matching rule. On Mercurial 7.2.4/macOS arm64, 7.0.1/Debian 13 Linux x86_64, 7.1.2/Windows
 x86_64, and Ubuntu 24.04 x86_64 Mercurial 6.7.2, native `debugignore` attributes the decision to the
 workspace `.hgignore`; the policy trace retains both sources and marks `.hgignore` effective. The
-captures are in the matching profile results, and the regression test checks each captured profile.
+Debian 13 aarch64 Mercurial 7.2.4 capture now confirms the same source order. The captures are in the
+matching profile results, and the regression test checks each captured profile.
 An additional live-client regression leaves `HGRCPATH` unset and loads `ui.ignore` from both the
 default per-user config and repository `.hg/hgrc`. With the same path matched by both configured
 files and `.hgignore`, native `debugignore` attributes the decision to `.hgignore`; the opt-in
 policy retains all three matches in precedence order. This is captured on Mercurial 7.2.4/macOS
 arm64 and Mercurial 7.2.4/Windows x86_64, and also runs live against installed clients on native CI
 platforms. The Mercurial 7.0.1 Debian 13 x86_64 and aarch64 captures also confirm the same default
-source precedence with `HGRCPATH` unset. Broader versioned profiles remain open.
+source precedence with `HGRCPATH` unset. The new Mercurial 7.2.4 Debian 13 aarch64 capture confirms
+that precedence on Linux for the latest release. Broader client-version and operating-system
+profiles remain open.
 Configured-path environment expansion is captured with Mercurial 7.2.4 on macOS arm64 and Windows
 x86_64, and Mercurial 7.0.1 on Debian 13 Linux aarch64 and x86_64. The POSIX captures cover
 `$VAR`/`${VAR}` paths; the Windows capture covers `%VAR%` expansion. Live native tests also exercise
@@ -126,7 +132,9 @@ native status, and membership-aware policy result. Run it directly with
 The local native gate validates either the known `ProgrammingError` profile or a successful refresh
 that restores versioned membership, and requires the policy to agree with native status. Native CI
 captures Mercurial 7.0.1 on Debian 13 x86_64 and ARM64, plus the pinned Mercurial 7.2.4 client on
-Windows. This probe only uses a fresh temporary repository.
+Windows. The Windows 7.2.4 `ProgrammingError` profile is versioned as
+`results/hg-sparse-refresh-7.2.4-windows-x86_64.json`; it records the resulting `?` status and the
+matching `unversioned` policy membership. This probe only uses a fresh temporary repository.
 
 The six walk fixtures cover
 ignored-parent descendants, included rule sources,
@@ -166,8 +174,9 @@ rename is pending, both the removed source and added destination are versioned; 
 old path still matches the ignore rule but has unknown membership, and the destination remains
 versioned. Included, ignored, and all-file walks are checked in both traversal orders.
 The same transition fixture runs against Mercurial 7.0.1 on Debian 13 x86_64 and ARM64 in hosted
-Linux CI, in addition to the installed clients on the native CI platforms and the pinned Windows
-Mercurial 7.2.4 client.
+Linux CI, in addition to the installed clients on native CI platforms and the pinned Windows
+Mercurial 7.2.4 client. A Debian 13 ARM64 run with Mercurial 7.2.4 and CPython 3.13.5 passed both
+traversal orders locally; the native Linux workflow now adds this pinned client profile.
 
 This oracle asks `hg debugignore` whether a single path matches ignore rules. It does not establish
 tracked-file behavior, add/status behavior, traversal output, or compatibility with other Mercurial

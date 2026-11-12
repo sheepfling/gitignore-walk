@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -38,6 +39,10 @@ OBSERVATIONS = {
     }
     for profile in CAPTURE_FILES
 }
+
+
+def _profile_platform(profile: str) -> str:
+    return profile.removeprefix("p4-2026.1-").partition("-")[0]
 
 
 def _policy_for_case(root: Path, case: dict[str, Any]) -> PerforceIgnorePolicy:
@@ -82,12 +87,14 @@ def test_perforce_policy_matches_captured_native_observation(
     assert observation["candidate_matches"] is not False
     platform_expectations = case.get("expected_by_platform")
     if platform_expectations is not None:
-        native_platform = "macos" if "macos" in profile else "linux"
+        native_platform = _profile_platform(profile)
         assert observed is platform_expectations[native_platform]
         if sys.platform == "darwin":
             local_platform = "macos"
         elif sys.platform == "linux":
             local_platform = "linux"
+        elif sys.platform == "win32":
+            local_platform = "windows"
         else:
             local_platform = None
         if local_platform != native_platform:
@@ -96,6 +103,59 @@ def test_perforce_policy_matches_captured_native_observation(
     assert policy.explain(case["query"]).ignored is observed
     if ignore_check is not None:
         assert ignore_check["observed_ignored"] is observed
+
+
+@pytest.mark.parametrize(
+    "case_id",
+    [
+        "p4.windows-backslash-root-anchor-matches",
+        "p4.windows-backslash-root-anchor-rejects-nested-match",
+        "p4.windows-backslash-directory-only-matches-descendants",
+        "p4.windows-backslash-directory-only-does-not-match-file",
+        "p4.windows-backslash-separates-path-components",
+    ],
+)
+def test_perforce_windows_path_separators_match_platform_expectations(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case_id: str
+) -> None:
+    monkeypatch.setattr(perforce_policy_module, "_WINDOWS_PATH_SYNTAX", True)
+    case = next(case for case in CASES if case["id"] == case_id)
+    policy = _policy_for_case(tmp_path / "workspace", case)
+
+    assert policy.explain(case["query"]).ignored is case["expected_by_platform"]["windows"]
+
+
+def test_perforce_windows_path_normalization_preserves_escaped_hash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(perforce_policy_module, "_WINDOWS_PATH_SYNTAX", True)
+    case = next(case for case in CASES if case["id"] == "p4.escaped-leading-hash")
+    policy = _policy_for_case(tmp_path / "workspace", case)
+
+    assert policy.explain(case["query"]).ignored is True
+
+
+@pytest.mark.skipif(
+    sys.platform != "win32" or "GITIGNORE_WALK_P4_CAPTURE" not in os.environ,
+    reason="requires the captured Windows Perforce oracle profile",
+)
+def test_perforce_windows_path_policy_matches_native_capture(tmp_path: Path) -> None:
+    capture_path = Path(os.environ["GITIGNORE_WALK_P4_CAPTURE"])
+    capture = json.loads(capture_path.read_text(encoding="utf-8"))
+    assert capture["status"] == "captured"
+    observations = {case["id"]: case for case in capture["cases"]}
+    for case_id in (
+        "p4.windows-backslash-root-anchor-matches",
+        "p4.windows-backslash-root-anchor-rejects-nested-match",
+        "p4.windows-backslash-directory-only-matches-descendants",
+        "p4.windows-backslash-directory-only-does-not-match-file",
+        "p4.windows-backslash-separates-path-components",
+    ):
+        case = next(case for case in CASES if case["id"] == case_id)
+        observation = observations[case_id]
+        assert observation["platform_matches"] is True
+        policy = _policy_for_case(tmp_path / case_id, case)
+        assert policy.explain(case["query"]).ignored is observation["observed_ignored"]
 
 
 def test_perforce_selection_is_discriminated_and_scheme_local(tmp_path: Path) -> None:

@@ -365,6 +365,31 @@ jobs:
                 python3 -m pytest -q tests/test_mercurial.py \
                 -k test_membership_aware_policy_tracks_ignore_file_status_transitions
             '
+      - name: Run Mercurial 7.2.4 membership transitions on Debian 13 ARM64
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          docker run --rm --platform linux/arm64 \
+            --volume "$GITHUB_WORKSPACE:/workspace" \
+            --workdir /workspace \
+            debian:13-slim \
+            bash -lc '
+              set -e
+              apt-get update -qq
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+                build-essential python3 python3-venv python3.13-dev
+              python3 --version
+              python3 -m venv /tmp/hg-venv
+              /tmp/hg-venv/bin/pip install --disable-pip-version-check \
+                "mercurial==7.2.4" "pytest>=8.3"
+              /tmp/hg-venv/bin/hg --version
+              su -s /bin/sh nobody -c \
+                "PYTHONPATH=/workspace/src:/workspace \
+                GITIGNORE_WALK_HG=/tmp/hg-venv/bin/hg \
+                /tmp/hg-venv/bin/python -m pytest -q \
+                -p no:cacheprovider --basetemp=/tmp/pytest-hg-membership \
+                tests/test_mercurial.py \
+                -k test_membership_aware_policy_tracks_ignore_file_status_transitions"
+            '
       - name: Capture Darcs oracle on Debian 13 ARM64
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: |
@@ -383,13 +408,13 @@ jobs:
             --volume "$RUNNER_TEMP/native:/output" \
             --workdir /workspace \
             debian@sha256:c0f83151fe951f044562d40a54235ca650a5300edb92e856727bd5619c26d315 \
-            bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq darcs=2.18.5-2 python3 && case "$(dpkg --print-architecture)" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; *) exit 2 ;; esac && python3 tests/oracles/darcs/run.py --output "/output/darcs-2.18.5-debian-sid-${arch}.json"'
+            bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq darcs=2.18.5-2 python3 && case "$(dpkg --print-architecture)" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; *) exit 2 ;; esac && python3 tests/oracles/darcs/run.py --output "/output/darcs-2.18.5-debian-sid-${arch}.json" && PYTHONPATH=/workspace/src python3 tests/oracles/darcs/nested_repository_walk.py --output "/output/darcs-nested-repository-walk-2.18.5-debian-sid-${arch}.json" --container-image debian@sha256:c0f83151fe951f044562d40a54235ca650a5300edb92e856727bd5619c26d315'
           docker run --rm --platform linux/arm64 \
             --volume "$GITHUB_WORKSPACE:/workspace" \
             --volume "$RUNNER_TEMP/native:/output" \
             --workdir /workspace \
             debian@sha256:9f592561cd54eb4b2ab02115788a6559c52d0de9c8efe04975c5e7ca5467ee6a \
-            bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq darcs=2.18.5-2 python3 && case "$(dpkg --print-architecture)" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; *) exit 2 ;; esac && python3 tests/oracles/darcs/run.py --output "/output/darcs-2.18.5-debian-sid-${arch}.json"'
+            bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq darcs=2.18.5-2 python3 && case "$(dpkg --print-architecture)" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; *) exit 2 ;; esac && python3 tests/oracles/darcs/run.py --output "/output/darcs-2.18.5-debian-sid-${arch}.json" && PYTHONPATH=/workspace/src python3 tests/oracles/darcs/nested_repository_walk.py --output "/output/darcs-nested-repository-walk-2.18.5-debian-sid-${arch}.json" --container-image debian@sha256:9f592561cd54eb4b2ab02115788a6559c52d0de9c8efe04975c5e7ca5467ee6a'
           python - <<'PY'
           import json
           import os
@@ -408,6 +433,20 @@ jobs:
                   or case["observed_boring"] is case["expected_boring"]
                   for case in capture["cases"]
               )
+              nested_path = directory / (
+                  f"darcs-nested-repository-walk-2.18.5-debian-sid-{expected_architecture}.json"
+              )
+              nested = json.loads(nested_path.read_text(encoding="utf-8"))
+              assert nested["status"] == "captured", nested
+              assert nested["client"]["version"] == "2.18.5 (release)"
+              assert expected_architecture in nested["client"]["platform"]
+              assert nested["case"]["candidate_matches_native"] is True
+              assert nested["case"]["native_matches_expected"] is True
+              assert nested["case"]["nested_metadata_excluded"] is True
+              assert nested["case"]["observed_policy_paths"] == {
+                  "topdown": ["nested/inner.txt", "outer.txt"],
+                  "bottomup": ["nested/inner.txt", "outer.txt"],
+              }
           PY
       - name: Download pinned Sapling and Jujutsu ARM64 releases
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
@@ -833,6 +872,33 @@ jobs:
           assert case["candidate_matches_native"] and case["native_matches_expected"], case
           print(capture)
           PY
+      - name: Capture Breezy nested-tree boundary on Ubuntu 24.04
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/native"
+          python tests/oracles/breezy/nested_tree_boundary.py \
+            --output "$RUNNER_TEMP/native/brz-nested-tree-boundary-3.3.24-ubuntu-24.04-x86_64-py312.json"
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          path = Path(os.environ["RUNNER_TEMP"]) / "native/brz-nested-tree-boundary-3.3.24-ubuntu-24.04-x86_64-py312.json"
+          capture = json.loads(path.read_text(encoding="utf-8"))
+          case = capture["case"]
+          assert capture["status"] == "captured", capture
+          assert capture["client"]["brz"] == "Breezy (brz) 3.3.24", capture["client"]
+          assert capture["client"]["runner_python"].startswith("3.12."), capture["client"]
+          assert case["native_nested_marker_visible"] is True, case
+          assert case["native_outer_file_visible"] is True, case
+          assert case["native_inner_file_visible"] is False, case
+          assert case["observed_policy_paths"] == {
+              "topdown": ["outer.txt"],
+              "bottomup": ["outer.txt"],
+          }, case
+          assert case["candidate_matches_native_boundary"] is True, case
+          print(capture)
+          PY
       - name: Capture Breezy source precedence on Linux x86_64
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: >-
@@ -929,6 +995,35 @@ jobs:
       - name: Install package and test tools
         id: setup
         run: python -m pip install -e . 'pytest>=8.3' breezy==3.3.24
+      - name: Capture Perforce 2026.1 Windows P4IGNORE profile
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          $nativeDir = Join-Path $env:RUNNER_TEMP 'native'
+          New-Item -ItemType Directory -Force -Path $nativeDir | Out-Null
+          $p4 = Join-Path $env:RUNNER_TEMP 'p4.exe'
+          $p4d = Join-Path $env:RUNNER_TEMP 'p4d.exe'
+          Invoke-WebRequest `
+            -Uri 'https://ftp.perforce.com/perforce/r26.1/bin.ntx64/p4.exe' `
+            -OutFile $p4
+          Invoke-WebRequest `
+            -Uri 'https://ftp.perforce.com/perforce/r26.1/bin.ntx64/p4d.exe' `
+            -OutFile $p4d
+          if ((Get-FileHash $p4 -Algorithm SHA256).Hash.ToLowerInvariant() -ne `
+              'f7962fec744cfc809f53338a19ebc9bb718bf76fb349a9eb0229f301f4b202a3') {
+            throw 'Perforce 2026.1 p4.exe checksum mismatch'
+          }
+          if ((Get-FileHash $p4d -Algorithm SHA256).Hash.ToLowerInvariant() -ne `
+              'eee7ac13927872282bcb3e4b037af960f2ec0905a1e6747cb343e77ac1e7091d') {
+            throw 'Perforce 2026.1 p4d.exe checksum mismatch'
+          }
+          & $p4 -V
+          if ($LASTEXITCODE -ne 0) { throw "Perforce p4 -V failed: $LASTEXITCODE" }
+          $output = Join-Path $nativeDir 'p4-2026.1-windows-x86_64.json'
+          python tests/oracles/perforce/run.py --p4 $p4 --p4d $p4d --output $output
+          if ($LASTEXITCODE -ne 0) {
+            throw "Perforce 2026.1 Windows P4IGNORE capture found a mismatch: $LASTEXITCODE"
+          }
       - name: Capture current Mercurial 7.2.4 Windows profile
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         shell: pwsh
@@ -1021,10 +1116,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Mercurial 7.2.4 membership transition tests failed: $LASTEXITCODE" }
       - name: Run native-backed Windows policy tests
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: >-
-          python -m pytest tests/test_mercurial.py tests/test_subversion.py
-          tests/test_subversion_unit.py tests/test_svn_oracle.py
-          tests/test_breezy.py tests/test_breezy_oracle.py -q
+        shell: pwsh
+        run: |
+          $env:GITIGNORE_WALK_P4_CAPTURE = Join-Path $env:RUNNER_TEMP 'native\p4-2026.1-windows-x86_64.json'
+          python -m pytest tests/test_mercurial.py tests/test_subversion.py `
+            tests/test_subversion_unit.py tests/test_svn_oracle.py `
+            tests/test_breezy.py tests/test_breezy_oracle.py `
+            tests/test_perforce.py -q
+          if ($LASTEXITCODE -ne 0) { throw "Native-backed Windows policy tests failed: $LASTEXITCODE" }
       - name: Capture historical Darcs Windows profile
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         shell: pwsh

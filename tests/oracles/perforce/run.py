@@ -64,6 +64,15 @@ def _ignored_by_rules(stdout: str, stderr: str) -> bool | None:
     return None
 
 
+def _platform_key() -> str:
+    """Return the stable platform key used by platform-dependent oracle cases."""
+    if os.name == "nt":
+        return "windows"
+    if sys.platform == "darwin":
+        return "macos"
+    return "linux"
+
+
 def _normalize_client_info(output: str, workspace: Path) -> str:
     """Normalize temporary paths and the developer machine name in tagged info output."""
     output = output.replace(str(workspace), "<workspace>")
@@ -281,6 +290,12 @@ def _capture_case(case: Mapping[str, Any], p4: str, p4d: str) -> dict[str, Any]:
                 if isinstance(expected_rule_match, bool)
                 else None
             )
+            expected_platform_ignored = case.get("expected_by_platform", {}).get(_platform_key())
+            platform_matches = (
+                ignored_result is expected_platform_ignored
+                if isinstance(expected_platform_ignored, bool)
+                else None
+            )
             client_version = _run(
                 p4, ["-V"], cwd=workspace, environment=environment
             ).stdout.splitlines()
@@ -309,6 +324,14 @@ def _capture_case(case: Mapping[str, Any], p4: str, p4d: str) -> dict[str, Any]:
                     ignored_result is expected
                     if isinstance(expected, bool) and ignored_result is not None
                     else None
+                ),
+                **(
+                    {
+                        "expected_platform_ignored": expected_platform_ignored,
+                        "platform_matches": platform_matches,
+                    }
+                    if isinstance(expected_platform_ignored, bool)
+                    else {}
                 ),
                 **(
                     {
@@ -438,6 +461,7 @@ def capture(cases_path: Path, output_path: Path, p4_name: str, p4d_name: str) ->
             "status": "captured"
             if not walk_failed
             and all(case["candidate_matches"] is not False for case in captured)
+            and all(case.get("platform_matches") is not False for case in captured)
             and all(case.get("ignore_check_matches") is not False for case in captured)
             else "failed",
             "client": {

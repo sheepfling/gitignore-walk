@@ -22,10 +22,12 @@ on Linux, plus one malformed-input observation. It also supplies 88 non-Git cand
 documentation/source-derived and 21 open questions. The original Mercurial native corpus has 48 path
 probes and six traversal fixtures, captured with Mercurial 7.2.4 on macOS arm64, 7.0.1 on Linux
 aarch64 and x86_64, and 7.1.2 on Windows x86_64. A hosted Ubuntu x86_64 capture adds Mercurial
-6.7.2. The current Mercurial 7.2.4 Windows profile captures 73 path cases: 67 closed observations
-match, six remain open, and four skip because their fixtures require POSIX behavior. Its six walk
-fixtures match. The historical Windows 7.1.2 capture has 67 path cases, including 60 closed boolean
-comparisons and one structured invalid-syntax match, while four path probes skip on platform
+6.7.2. A Debian 13 aarch64 container on LinuxKit now also captures Mercurial 7.2.4 under CPython
+3.13.18: 71 closed path observations match, two client-error cases remain open, and all six walk
+fixtures match. The current Mercurial 7.2.4 Windows profile captures 73 path cases: 67 closed
+observations match, six remain open, and four skip because their fixtures require POSIX behavior.
+Its six walk fixtures match. The historical Windows 7.1.2 capture has 67 path cases, including 60
+closed boolean comparisons and one structured invalid-syntax match, while four path probes skip on platform
 constraints. The
 include-cycle and nested-subinclude native errors remain open. NUL-delimited native status closes the
 Unicode digit-class case whose `debugignore`
@@ -34,9 +36,10 @@ match native results on macOS arm64 and Debian 13 Linux aarch64 and x86_64; the 
 also compares them with the installed Mercurial on each platform. Fourteen regex-extension probes
 match native on macOS arm64, hosted Ubuntu x86_64, Windows Server 2025 x86_64, and both Debian 13
 Linux architectures. The live-client differential test exercises the full set.
-Workspace `.hgignore` precedence over a matching configured `ui.ignore` source is now captured and
-checked on macOS, Debian Linux x86_64, Windows, and Ubuntu 24.04 x86_64 with Mercurial 6.7.2. The
-Ubuntu 6.7.2 precedence profile runs in a container and supplements the hosted-client capture. Two
+Workspace `.hgignore` precedence over a matching configured `ui.ignore` source is captured with
+Mercurial 7.2.4 on macOS and Debian 13 Linux aarch64, Mercurial 7.0.1 on Debian 13 Linux aarch64 and
+x86_64, Mercurial 7.1.2 and 7.2.4 on Windows, and Mercurial 6.7.2 on Ubuntu 24.04 x86_64. The
+Ubuntu precedence profile runs in a container and supplements the hosted-client capture. Two
 symlink-source boundary probes match on macOS and
 Debian Linux x86_64. A self-referential include-source loop also matches on macOS and Windows.
 Live-client tests exercise the regex cases. The latest Mercurial module run on macOS passes with
@@ -160,31 +163,37 @@ transition cases. Native Linux CI also emits and validates its own profile captu
 policy/walker transition fixture runs with the native Linux job. Debian 13's packaged Fossil 2.26
 lacks the JSON command needed by membership discovery, so that profile is excluded. Broader
 client-version and platform profiles remain open.
-Breezy's corpus is now
-captured on 3.3.24/macOS arm64, Linux aarch64 and x86_64, and Windows Server 2025 x86_64 with
-isolated user configuration: all thirty-three boolean cases agree, including global-versus-branch
-exception priority and built-in defaults without a user ignore file. The Windows capture seeds
-nested anchors through Breezy's API because the client CLI misresolves nested add paths. Its
-isolated `BRZ_HOME` avoids the runner's actual AppData directory. A guarded Windows CI probe resolves
-the path through Breezy 3.3.24's `user_ignore_config_path()`, temporarily writes a marker, confirms
-that native `brz ignored` and policy both report it, and restores the original file bytes. The
-captured result is versioned in the Breezy oracle. This confirms the default path for that Windows
-client profile; other native versions remain unverified. A child exception under an ignored directory
+Breezy's corpus is now captured on 3.3.24/macOS arm64, Linux aarch64 and x86_64, and Windows
+Server 2025 x86_64 with isolated user configuration. The macOS capture matches all 53 boolean
+candidates; Linux aarch64, Linux x86_64, and Windows each match their 36 profile-scoped boolean
+candidates. Debian 13 x86_64 with Breezy 3.3.11 matches 50 boolean candidates. Captures include
+global-versus-branch exception priority and built-in defaults without a user ignore file. The
+Windows capture seeds nested anchors through Breezy's API because the client CLI misresolves
+nested add paths. Its isolated `BRZ_HOME` avoids the runner's actual AppData directory. A guarded
+Windows CI probe resolves the path through Breezy 3.3.24's `user_ignore_config_path()`, temporarily
+writes a marker, confirms that native `brz ignored` and policy both report it, and restores the
+original file bytes. The captured result is versioned in the Breezy oracle and confirms the default
+path for this Windows profile; other native client versions remain unverified. A child exception
+under an ignored directory
 exposes sibling files as unknown in status.
 The exception pattern opens the ignored directory even when its named target is absent.
 The native regex exception case also opens an ignored parent in both traversal orders; its target
 appears as unknown while sibling files remain ignored, and the matching no-exception control keeps
 the subtree hidden. The policy walker matches both native path sets on all four profiles.
 Named regex captures are rewritten with a warning; malformed RE patterns fail with exit code 3.
-The initial Breezy evaluator and typed selection are implemented and pass all thirty-three boolean
-candidate cases, including exact-path versus `/**` strong exclusions, `BRZ_HOME` global ignores,
+The initial Breezy evaluator and typed selection match the captured profile-scoped corpora, including
+exact-path versus `/**` strong exclusions, `BRZ_HOME` global ignores,
 exception-aware directory traversal, anchored RE matches, negative lookahead, scoped inline flags,
 and named-capture normalization. A new native
 status capture verifies that an exception under ignored `cache` exposes sibling files; policy walk
 results match native unknown and ignored paths in both directions on all four profiles. Broader
-RE semantics and source-location precedence remain open. A live Breezy 3.3.24/macOS fixture also
-confirms parent walks stop at nested working trees in top-down and bottom-up order, matching
-`brz status --short`. Native captures also show that the
+RE semantics and source-location precedence remain open. The versioned
+`tests/oracles/breezy/results/brz-nested-tree-boundary-3.3.24-macos-arm64.json` capture confirms
+parent walks stop at nested working trees in both traversal orders, matching `brz status --short`.
+An additional local container capture records Breezy 3.3.24/CPython 3.12.3 in a digest-pinned Ubuntu
+24.04.5 userspace on LinuxKit x86_64; this supplements the macOS profile but does not count as a
+native Ubuntu host result. Native Linux CI is configured to capture Breezy 3.3.24 on Ubuntu 24.04
+x86_64; that first hosted result remains pending. Native captures also show that the
 documented global inline regex flag example is rejected with exit code 3 in all four pinned Breezy
 profiles. Four additional regex cases now capture exact whole-path matching, `!!RE` priority, and
 the 3.3.24 backslash normalization quirk on all four profiles. Other non-Git
@@ -207,9 +216,13 @@ cross-release evidence without claiming full RE or traversal conformance.
 The initial Perforce evaluator and typed selection are now implemented for the caller-selected
 workspace subset. It consumes explicit/environment `P4IGNORE` source lists or the two documented
 default names, supports the captured wildcard/directory/exception syntax, and keeps ignored
-directories traversable. All 37 boolean candidates and one filesystem-dependent case agree with
-P4/P4 Server 2026.1 captures on macOS arm64, Debian 13 Linux x86_64, and Ubuntu 24.04 Linux x86_64.
-Three add-command path-boundary cases are recorded separately; `p4 ignores -i -v` still exposes the
+directories traversable. All 42 boolean candidates and six platform-dependent cases match the
+applicable P4/P4 Server 2026.1 captures on macOS arm64, Debian 13 Linux x86_64, and Ubuntu 24.04
+Linux x86_64. Five Windows backslash forms have focused evaluator tests. The reference documents
+`\` at rule boundaries and permits Unix-style paths on Windows; normalizing an interior `\` is an
+inference awaiting native capture. These cases do not establish Windows corpus parity. Three
+add-command path-boundary
+cases are recorded separately; `p4 ignores -i -v` still exposes the
 escaped-leading-`#` rule match when `p4 add -n` rejects that filename.
 Captures compare `p4 add -n` with `p4 ignores -i -v` and cover source-list precedence, configured
 `P4CONFIG` filenames, built-in `.p4root` exclusions, exception behavior, and ignore-file-root
@@ -225,11 +238,14 @@ unlisted paths are unknown. Focused query-record tests confirm membership does n
 decisions. A live disposable P4D test compares the policy against native `have`, `opened`, and
 `where` queries across clean, modified, missing, opened-delete, pending-add, ignored-untracked,
 directory, and missing-unlisted states. The live test passes with P4/P4D 2026.1 on macOS arm64 and
-Ubuntu 24.04 x86_64 using the checksum-pinned Linux binaries from CI. The Windows test job now
-downloads and checksum-verifies the official 2026.1 client/server executables before running this
-test; its first hosted result is pending. On case-insensitive macOS filesystems, a case-only query
-alias resolves to the listed tracked entry; case-sensitive Linux correctly leaves the absent
-spelling unknown. Broader syntax and native workspace discovery edge cases remain open.
+Ubuntu 24.04 x86_64 using the checksum-pinned Linux binaries from CI. The Windows Python 3.12 test
+job passed on commit `69b899b` after downloading and checksum-verifying the official Perforce 2026.1
+client/server executables; its [Actions run](https://github.com/sheepfling/gitignore-walk/actions/runs/43159386650)
+reported 2,815 passed and 249 skipped, including the live membership test. This establishes one
+Windows membership profile; Windows P4IGNORE corpus parity remains unverified. On case-insensitive
+macOS filesystems, a case-only query alias resolves to the listed tracked entry; case-sensitive Linux
+correctly leaves the absent spelling unknown. Broader syntax and native workspace discovery edge
+cases remain open.
 
 The initial [Fossil oracle notes](../../tests/oracles/fossil/README.md) and
 [Breezy oracle notes](../../tests/oracles/breezy/README.md) describe the observed corpora and their
@@ -297,8 +313,8 @@ handoff; revisit it if native feasibility or project priorities change.
 | 1 (recommended)  | Mercurial                                                 | `.hgignore` regex, glob, root/configured sources; nested `include`/`subinclude`; explain and walk | The original 48 `debugignore` cases and six status-walk fixtures remain captured on macOS, Debian Linux aarch64/x86_64, Windows, and hosted Ubuntu (Mercurial 6.7.2). Eight byte-semantics cases match on macOS and both Debian Linux architectures. All fourteen regex-extension cases match on macOS arm64, hosted Ubuntu x86_64, Windows Server 2025 x86_64, and Debian 13 aarch64/x86_64; CI regenerates and validates both Debian profiles. Two symlink-source cases match on macOS and Debian Linux x86_64. Live-client tests compare the regex cases on client-enabled platforms. The Windows profile has 60 closed boolean comparisons and one matching structured invalid-syntax result, with four path skips. Nested `subinclude:` through an included file raises a native `AssertionError` on macOS, hosted Linux, Windows, and both Debian profiles; the portable evaluator still resolves it. Mercurial warns and skips file or directory symlink sources; the policy marks these sources unavailable, and all six Windows walk fixtures match, including repeated symlink scopes. NUL-delimited native status resolves the Unicode digit-class case whose `debugignore` output is unparseable. Include cycles remain a documented safe divergence; Linux byte-path walking matches native status, and `.hg` metadata remains a traversal boundary. See `tests/oracles/hg/results/`; broader syntax remains open.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | 2                | [SVN](../../tests/oracles/svn/README.md)                  | Bounded property-driven working-copy policy, including inherited directory properties             | The expanded status corpus matches native behavior on Subversion 1.15.0/macOS arm64, 1.14.5/Linux aarch64 and x86_64, and 1.14.5/SlikSvn Windows x86_64. This includes inherited `svn:global-ignores` above the checkout root and rules from listed externals, including nested externals. Versioned property rules stop at each external working-copy boundary. Sparse `empty` and `exclude` depths match across profiles; `files` and `immediates` fixtures match on macOS and Debian 13 Linux x86_64 and cover collapsed unversioned-directory traversal and depth-empty child properties. Nested working-copy boundaries and native-listed externals with repository-root-relative, parent-relative, absolute, server-root-relative, and scheme-relative URLs are covered. Windows skips the escaped-wildcard filename, which cannot be represented there, and the scheme-relative external because SlikSvn lacks `svnserve`. Captures and Registry evidence are retained under `tests/oracles/svn/results/`. Opt-in membership discovery classifies entries listed by verbose native status and keeps omitted paths unknown; its focused runtime suite passes on macOS arm64 and Linux aarch64/x86_64, Windows file-external membership now has a captured native result. Live transition tests cover eight status values on macOS 1.15.0, hosted Ubuntu 1.14.3, and Windows SlikSvn 1.14.5. The macOS native status result is committed in `tests/oracles/svn/results/svn-status-transitions-1.15.0-macos-arm64.json`; native CI also emits and checks a fresh transition capture for its artifacts. Broader status traversal remains open. Handoff has 13 status and 2 import-reference cases.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | 3                | Fossil and [Breezy](../../tests/oracles/breezy/README.md) | Mature Fossil and Breezy conformance; broaden regex, source, and traversal coverage               | Fossil: 43 oracle cases on 2.28/macOS arm64, 2.26/Linux aarch64 and x86_64, and 2.23/Ubuntu 24.04 x86_64. All 41 boolean candidates match, including range classes, Unicode `?`, case sensitivity, class-negation markers, unmatched brackets, preservation of Unicode whitespace, quoted separators, precedence, and ignored-directory descendant suppression. Nine captured malformed/escaped token decisions and fifteen ASCII-whitespace tokenizer probes, including quoted-token boundary trimming, are asserted against four native profiles and the evaluator. Its included/ignored walker selections match native `extras` for the captured directory fixture, including checkout-marker exclusion. Other glob, source, and traversal coverage remains open; `clean-glob`/`keep-glob` are out of scope. Breezy has an initial typed policy with 53 matching boolean candidates on macOS arm64, 36 on Linux aarch64, 33 checked on Linux x86_64 and Windows Server 2025 x86_64, and 50 on Debian Breezy 3.3.11. Captured behavior includes `BRZ_HOME`, exact-path strong exclusions, exception-aware traversal, negative lookahead, scoped inline flags, whole-path regex matching, `!!RE` priority, backslash normalization, and wildcard/regex nested exception scopes. A dedicated guarded Windows CI probe confirms that Breezy 3.3.24 resolves `%APPDATA%/breezy/ignore` and that native `brz ignored` agrees with the policy; its artifact is versioned. Three source-overlap probes now show global rules before built-in defaults and branch rules on all four Breezy 3.3.24 profiles and Debian Breezy 3.3.11. Native fixtures on Breezy 3.3.24/macOS arm64 and 3.3.11/Debian x86_64 cover root-anchored exception pruning: `!./cache/keep.tmp` keeps its ignored parent traversable, while unrelated `!./other/keep.tmp` leaves `cache` prunable. Top-down and bottom-up policy walks match native unknown paths; the negative case records Breezy status collapsing the ignored unversioned directory to `cache`. Broaden RE behavior, additional global configuration sources, cross-profile source-order checks, and pruning safety beyond these anchored-path cases. Other Windows client versions remain unverified. |
-| 4                | [Perforce](../../tests/oracles/perforce/README.md)        | Mature the initial `P4IGNORE` evaluator and opt-in `P4CONFIG`/client-root discovery               | Three disposable local `p4d`/client profiles (macOS arm64, Debian 13 x86_64, Ubuntu 24.04 x86_64) match 42 boolean candidates plus one platform-dependent case. The added `**` captures verify cross-separator matching, empty substring matches, and significant neighboring separators. Three add-command path-boundary cases are recorded separately, with rule matching checked through `p4 ignores -i -v`. Captures cover configured `P4CONFIG` and `.p4root` exclusions, opt-in config discovery, config-over-environment precedence, nested config selection, tagged client-root discovery from a nested directory, and a parent P4CONFIG/P4IGNORE source outside the client root. Root-anchored rules resolve against their containing ignore file. New lexical captures confirm leading and trailing ASCII spaces are trimmed, tabs remain significant, and escaped leading `#` matches even though `p4 add` rejects `#` filenames. Client-view-aware walking filters files against captured native `p4 where` mappings while retaining directories for mapped descendants. Broader syntax and configuration edge cases remain open.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| 5                | Darcs and TFVC                                            | Mature native membership-aware Darcs candidate walking; investigate nested `.tfignore` profiles   | Darcs has twenty closed oracle cases on 2.18.5/macOS arm64, 2.18.5/Debian Sid x86_64 and aarch64, and 2.18.4/Debian 13 x86_64 and arm64. The `[[:alpha:]]` class stays ASCII-only for an accented filename under `C` and `C.UTF-8` locales on all three profiles. A nested-repository probe also confirms that outer Darcs treats files inside a nested Darcs repository as add candidates; the walker excludes its `_darcs` metadata while following those files. Live Darcs walker tests verify included-only, ignored-only, and all-file selections in both traversal orders, including trailing-space and newline-bearing names on POSIX. Managed paths use NUL-delimited output, with targeted native add checks when candidate output becomes ambiguous. Darcs 2.18.4 and 2.18.5 captures show local rules remain active alongside configured `boringfile`, and global `~/.darcs/boring` remains active alongside local and configured sources; the policy delegates to Darcs without Python-side precedence. Global/local/configured-source overlap is now captured on all three profiles. Leading-space filenames are preserved in candidate parsing, and native evidence closes leading-space regex and invalid-regex warning behavior. The official [download page](https://darcs.net/Binaries) lists only the 2.16.3 Windows binary while the [project home page](https://darcs.net/) identifies 2.18.5 as current stable; the [team page](https://darcs.net/DarcsTeam) says the Windows packager role is unfilled. Do not count the old binary as current-release evidence. Broader platform and configuration coverage remain open. TFVC has seven unrun cases and still needs an automatable client.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| 4                | [Perforce](../../tests/oracles/perforce/README.md)        | Mature the initial `P4IGNORE` evaluator and opt-in `P4CONFIG`/client-root discovery               | Three disposable local `p4d`/client profiles (macOS arm64, Debian 13 x86_64, Ubuntu 24.04 x86_64) match 42 boolean candidates and one native profile-dependent expectation. Five Windows backslash cases have focused evaluator coverage and source-derived expectations; their native Windows capture remains open. The added `**` captures verify cross-separator matching, empty substring matches, and significant neighboring separators. Three add-command path-boundary cases are recorded separately, with rule matching checked through `p4 ignores -i -v`. Captures cover configured `P4CONFIG` and `.p4root` exclusions, opt-in config discovery, config-over-environment precedence, nested config selection, tagged client-root discovery from a nested directory, and a parent P4CONFIG/P4IGNORE source outside the client root. Root-anchored rules resolve against their containing ignore file. New lexical captures confirm leading and trailing ASCII spaces are trimmed, tabs remain significant, and escaped leading `#` matches even though `p4 add` rejects `#` filenames. Client-view-aware walking filters files against captured native `p4 where` mappings while retaining directories for mapped descendants. Broader syntax and configuration edge cases remain open.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| 5                | Darcs and TFVC                                            | Mature native membership-aware Darcs candidate walking; investigate nested `.tfignore` profiles   | Darcs has 20 oracle probes with 18 closed expectations on 2.18.5/macOS arm64, 2.18.5/Debian Sid x86_64 and aarch64, and 2.18.4/Debian 13 x86_64 and arm64. The `[[:alpha:]]` class stays ASCII-only for an accented filename under `C` and `C.UTF-8` locales on all five profiles. A separate nested-repository probe checks outer add candidates and `_darcs` metadata exclusion. Live Darcs walker tests verify included-only, ignored-only, and all-file selections in both traversal orders, including trailing-space and newline-bearing names on POSIX. Managed paths use NUL-delimited output, with targeted native add checks when candidate output becomes ambiguous. Darcs 2.18.4 and 2.18.5 captures show local rules remain active alongside configured `boringfile`, and global `~/.darcs/boring` remains active alongside local and configured sources; the policy delegates to Darcs without Python-side precedence. Global/local/configured-source overlap is now captured on all five profiles. Leading-space filenames are preserved in candidate parsing, and native evidence closes leading-space regex and invalid-regex warning behavior. The official [download page](https://darcs.net/Binaries) lists only the 2.16.3 Windows binary while the [project home page](https://darcs.net/) identifies 2.18.5 as current stable; the [team page](https://darcs.net/DarcsTeam) says the Windows packager role is unfilled. Do not count the old binary as current-release evidence. Broader platform and configuration coverage remain open. TFVC has seven unrun cases and still needs an automatable client.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | 6                | Sapling and Jujutsu                                       | Mature the initial read-only policies and broaden native profiles and path/source coverage        | Four disposable mode probes on Sapling 0.2.20261103/Jujutsu 0.47.1 match on macOS 26 arm64, Debian 13 Linux aarch64 and x86_64, and Windows Server 2025 x64. They show the same `.gitignore` behavior in Sapling `.git`/`.sl` modes and Jujutsu colocated/non-colocated modes. `.hgignore` and `.jjignore` do not suppress candidates. XDG Git ignores apply to Sapling `.git` mode and both Jujutsu modes; `.git/info/exclude` applies to Sapling `.git` and colocated Jujutsu only. Where all three sources are active, workspace `.gitignore` overrides `.git/info/exclude`, which overrides XDG ignore. Initial read-only policies and typed selection reuse the Git dialect while keeping workspace discovery and sources separate. A second matrix matches ignored-parent barriers, child negation, root anchoring, and recursive `**` on all four modes; direct decisions and walker selections replay those captured cases. Sapling's opt-in membership query uses NUL-delimited status. Jujutsu's opt-in query reads `jj file list --ignore-working-copy` to avoid snapshotting the workspace. The older Sapling 0.2.20261028 profile also matches the checked Windows source/configuration probes; `.sl` pattern discovery is explicitly excluded and remains unverified on Windows. Broader client versions and path coverage remain open.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | adjacent, opt-in | ripgrep and Docker                                        | Scanner/context policies outside the VCS scheme set                                               | Handoff has 16 native ripgrep cases. Keep opt-in and separate from VCS selection; Docker context rules need their own profile.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
@@ -307,6 +323,11 @@ so native versioned descendants remain visible. Live tests compare selected path
 client's membership source in top-down and bottom-up order. This follows the same
 membership/traversal separation now covered for Mercurial and Fossil; broader client-version and
 configuration coverage remains open.
+
+Fossil nested-checkout boundaries now have versioned native captures on Fossil 2.28/macOS arm64 and
+2.23/Ubuntu 24.04 x86_64. In both profiles, native `fossil extras` and the policy walker return the
+parent's `outer.txt` and stop before files in the nested checkout. Native Linux CI recaptures and
+checks the 2.23 result; broader Fossil traversal coverage remains open.
 
 Breezy traversal follow-up: native 3.3.24/macOS arm64 and 3.3.11/Debian 13 x86_64 confirm that a deeper
 `!cache/deep/keep.tmp` exception opens both ignored ancestors. With `cache/**`, the nested exception
@@ -782,7 +803,9 @@ same storage marker, but traverses into a child using the other marker. Jujutsu 
 walkers now follow those boundaries and keep traversal out of `.jj`, `.git`, and the applicable
 `.sl` metadata. Disposable native captures cover macOS arm64 and Debian 13 Linux aarch64/x86_64;
 Jujutsu's nested `.jj` behavior is additionally captured on version 0.46.0/macOS arm64 and Debian
-13 x86_64. Native CI recaptures the Linux profile and checks Jujutsu on Windows.
+13 x86_64. Jujutsu 0.47.1 on Windows Server 2025 also matches all four colocated/non-colocated
+parent and child combinations, with the capture versioned in `tests/oracles/compat/results/`.
+Native CI recaptures the Linux profile and checks Jujutsu on Windows.
 These results cover workspace boundaries only, not VCS membership.
 
 The Git-compatible rule matrix now also checks escaped leading `#`/`!`, zero-directory `**/`
@@ -849,10 +872,13 @@ path and walk oracle profiles remain separate evidence. The Windows job also run
 transition test against its checksum-pinned Mercurial 7.2.4 executable, independent of the
 system-installed client used by the full policy suite.
 
-**Next unfinished slice:** broaden Mercurial membership and source-precedence profiles beyond the
-currently tested clients and platforms. Workspace-membership transitions now run against the
+**Next unfinished slice:** broaden Mercurial membership profiles beyond the currently tested clients
+and platforms, and add versioned source-precedence profiles as new releases become available.
+Workspace-membership transitions now run against the
 installed clients on native CI platforms, pinned Mercurial 7.2.4 on Windows, and Mercurial 7.0.1 on
-Debian 13 x86_64 and ARM64. Configuration precedence also has a native capture for
+Debian 13 x86_64 and ARM64. The transition fixture also passed locally with Mercurial 7.2.4 and
+CPython 3.13.5 in a Debian 13 ARM64 container, and the native Linux workflow now adds that profile.
+Configuration precedence also has a native capture for
 Ubuntu 24.04's Mercurial 6.7.2 package, including the workspace `.hgignore` versus configured
 `ui.ignore` source-order probe. The full 73-case Mercurial 6.7.2 hosted Ubuntu capture is now
 versioned and replayed: 71 closed observations match, with the include-cycle and nested-subinclude
@@ -862,21 +888,25 @@ against native `debugignore`; the workspace `.hgignore` wins while the policy tr
 three matching sources in order. This is captured on Mercurial 7.2.4/macOS arm64 and Windows
 x86_64. The case also runs live with installed Mercurial clients on native CI platforms. Mercurial
 7.0.1 Debian 13 x86_64 and ARM64 captures also confirm the default source precedence with
-`HGRCPATH` unset. Broader versioned profiles remain open. The existing live membership fixture
+`HGRCPATH` unset, as does the Mercurial 7.2.4 Debian 13 aarch64 capture. Broader versioned profiles
+remain open. The existing live membership fixture
 already covers clean,
 pending-forget, forgotten, re-added, committed, and pending-remove states. A new regression also
 checks a tracked rename from an ignored name to a visible name: pending source/destination paths
 remain versioned, and after commit the absent old path remains ignore-matched with unknown
 membership. Add only transitions that reveal a distinct native membership contract. Reproductions
-on Mercurial 7.0.1/Debian 13 x86_64 and 7.2.4/macOS arm64 both raised `ProgrammingError` from
-`hg debugsparse --refresh` after manually removing an exclusion from `.hg/sparse`. In both, the
-file returned to disk but native status then reported it as unknown (`?`). Treat this as a native
-client failure observation, not a portable refresh contract; do not interpret its post-error status
-as the intended semantics of a successful sparse refresh. The isolated probe records native status
-and policy membership on both sides of refresh. `oracle-hg` and the local native gate run it against
-the installed client; hosted capture checks cover Mercurial 7.0.1 on Debian 13 x86_64 and ARM64 plus
-the pinned Mercurial 7.2.4 Windows client. It accepts either this known failure profile or a future
-successful refresh that restores versioned membership. Repository-config trust now matches native
+on Mercurial 7.0.1/Debian 13 x86_64, 7.2.4/macOS arm64, and 7.2.4/Windows Server 2025 all raised
+`ProgrammingError` from `hg debugsparse --refresh` after manually removing an exclusion from
+`.hg/sparse`. The versioned Windows capture at
+`tests/oracles/hg/results/hg-sparse-refresh-7.2.4-windows-x86_64.json` records the same failure. In
+each profile, the file returned to disk but native status then reported it as unknown (`?`). Treat
+this as a native client failure observation, not a portable refresh contract; do not interpret its
+post-error status as the intended semantics of a successful sparse refresh. The isolated probe
+records native status and policy membership before and after refresh. The `oracle-hg` command and
+local native gate run the probe against the installed client. Hosted capture checks cover Mercurial
+7.0.1 on Debian 13 x86_64 and ARM64, plus Mercurial 7.2.4 on Windows Server 2025. They accept
+either this known failure profile or a future successful refresh that restores versioned membership.
+Repository-config trust now matches native
 Mercurial 7.0.1 on Debian 13 x86_64 and ARM64 and is wired to capture Ubuntu 24.04 system Mercurial
 6.7.2; broader client-version and operating-system profiles remain open.
 Sapling and Jujutsu already have pinned cross-version profiles: Sapling
@@ -894,11 +924,13 @@ macOS arm64 and Debian Linux aarch64/x86_64. Darcs 2.16.3 is now captured on Win
 17/18 closed candidates; the sole version-specific difference is the documented `boringfile`
 override of local boring rules. The official download page lists 2.16.3 as its Windows binary,
 while 2.18.5 is current stable and the Windows packager role is unfilled, so current-release Windows
-conformance remains unverified. TFVC's
-seven research cases are source-derived/open; Microsoft's TFVC add and workspace docs require a
-configured workspace for `.tfignore` behavior ([TFVC-DOC]). This repository has neither a TFVC
-server/workspace fixture nor a configured server, so
-keep those cases unrun instead of treating Visual Studio availability as a native oracle.
+conformance remains unverified. Nested Darcs 2.18.5 walker captures now match on macOS 26.6.2 arm64
+and digest-pinned Debian Sid amd64 and arm64 containers: both traversal orders select the inner and
+outer files and exclude nested `_darcs` metadata. The container profiles do not establish native
+Linux-host behavior. TFVC's seven research cases are source-derived/open; Microsoft's TFVC add and
+workspace docs require a configured workspace for `.tfignore` behavior ([TFVC-DOC]). This repository
+has neither a TFVC server/workspace fixture nor a configured server, so keep those cases unrun
+instead of treating Visual Studio availability as a native oracle.
 
 The Windows workflow now adds a separate probe for Sapling 0.2.20261028 `.sl` path-pattern
 behavior. It records the 13-path and extended pattern commands as matched, mismatched, or native

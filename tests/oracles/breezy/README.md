@@ -14,6 +14,15 @@ Run from the repository root:
 python -m scripts.ci oracle-brz --output /tmp/brz-oracle.json
 ```
 
+Capture the nested-working-tree boundary separately:
+
+```sh
+python tests/oracles/breezy/nested_tree_boundary.py \
+  --output /tmp/brz-nested-tree-boundary.json
+```
+
+This probe records native short status and the policy walk in both traversal orders.
+
 Four captured Breezy 3.3.24 profiles are committed: macOS 26 arm64 with the Homebrew client, Linux
 aarch64, Linux x86_64, and Windows Server 2025 x86_64 under Python 3.12. The original 33 boolean
 candidate cases and explicit regex/error cases are captured across all four profiles. The three
@@ -66,10 +75,17 @@ the ignored subtree hidden. The local policy is checked against all 53 boolean c
 macOS arm64 and 36 on Linux aarch64; the other two Breezy 3.3.24 committed profiles retain 33
 checked cases. The Debian Breezy 3.3.11 profile checks 50 boolean candidates. Variable directory
 scopes from `*`, `**`, and regex exceptions are captured on Breezy 3.3.24/macOS and 3.3.11/Debian;
-the policy walker matches the native paths in both traversal orders. A native-backed test also
-confirms that a parent walk stops at a nested Breezy tree: `brz status --short` reports the child
-tree as one `nested+` directory and does not enumerate its files, matching the policy in both
-traversal orders. The current captured client is Breezy 3.3.24/macOS arm64. Additional
+the policy walker matches the native paths in both traversal orders. The versioned
+`results/brz-nested-tree-boundary-3.3.24-macos-arm64.json` capture records that a parent walk stops
+at a nested Breezy tree: `brz status --short` reports the child as one `nested+` directory and does
+not enumerate its files, while the policy returns only the parent's `outer.txt` in both traversal
+orders. A supplemental local capture at
+`results/brz-nested-tree-boundary-3.3.24-ubuntu24.04-linuxkit-x86_64-py312.json` records the same
+result with Breezy 3.3.24 and CPython 3.12.3 in an Ubuntu 24.04.5 container under Docker 29.8.0.
+Its `capture_environment` records the pinned Ubuntu image digest and LinuxKit x86_64 platform;
+container results do not stand in for a native Ubuntu host. Native Linux CI is configured to record
+the same result on Ubuntu 24.04 x86_64, and that hosted profile still needs its first run. The live
+native-backed test also checks the boundary against the installed client. Additional
 regex probes cover Unicode `\\w` and `\\d`, fixed-width lookbehind, and Breezy's native parse error
 for a numeric backreference to its open regex wrapper. These four probes are currently captured on
 macOS arm64 only. Native fixtures cover both sides of root-anchored exception pruning on Breezy

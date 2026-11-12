@@ -203,13 +203,18 @@ because an unmapped directory can still contain files mapped by a wildcard view 
 The file list uses semicolon separators. The captured precedence is deepest source directory first,
 then earliest configured filename at that level, then the last matching line in that file. The
 supported subset includes `*`, `**`, leading-slash rules anchored to their ignore file, trailing-slash
-directory rules, and `!` exceptions. The walker does not prune ignored directories, so an exception
-can re-include a descendant. Broader pattern edge cases are not implemented. It
-trims ASCII spaces around each rule, preserves interior spaces and tabs, and supports the documented
-`\#` comment escape. All 37 boolean candidates match native P4/P4
-Server 2026.1 profiles on macOS arm64, Debian 13 Linux x86_64, and Ubuntu 24.04 Linux x86_64; three
-path-boundary probes separately record cases where `p4 add` rejects a filename before ignore
-eligibility can be evaluated. See the
+directory rules, and `!` exceptions. On Windows, the evaluator normalizes backslashes in rule
+text to / after handling the documented `\#` comment escape. Perforce describes rule paths as
+local filepath syntax, says Unix-style paths work on Windows, and explicitly documents `\` as a
+root anchor or directory-only suffix. Five focused Windows cases cover two root-anchor forms,
+two directory-only forms, and one interior separator. Their expected outcomes still await review
+of a native Windows capture; they do not establish Windows corpus parity. The walker does not
+prune ignored directories, so an exception can re-include a descendant. Broader pattern edge cases
+are not implemented. It trims ASCII spaces around each rule, preserves interior spaces and tabs, and
+supports the documented `\#` comment escape. All 42 boolean candidates and six platform-dependent
+cases match their applicable P4/P4 Server 2026.1 observations on macOS arm64, Debian 13 Linux x86_64,
+and Ubuntu 24.04 Linux x86_64. Three path-boundary probes separately record cases where `p4 add`
+rejects a filename before ignore eligibility can be evaluated. See the
 [Perforce oracle notes](tests/oracles/perforce/README.md).
 
 `DarcsPolicyConfig` explicitly selects Darcs' native boring-candidate behavior. It requires a Darcs
@@ -219,11 +224,13 @@ It keeps ignored directories traversable and excludes `_darcs` metadata by defau
 uses one pair of native inventory commands; a walker holds one inventory for the duration of that
 walk. Managed paths use Darcs' NUL-delimited output; ambiguous line-oriented candidate output falls
 back to a targeted dry-run query for each requested path. The policy delegates the ERE dialect and
-user/repository preference discovery to Darcs rather than emulating them in Python. Its initial
-captures match six closed candidates on Darcs 2.18.5/macOS
-arm64 and 2.18.4/Debian 13 x86_64. The documented `boringfile` precedence disagrees with both
-captured clients: both keep a local boring rule active alongside a configured `boringfile`. The
-policy delegates this behavior to Darcs. See the
+user/repository preference discovery to Darcs rather than emulating them in Python. The captured
+corpus matches eighteen closed cases on Darcs 2.18.5/macOS arm64 and Debian Sid x86_64 and arm64,
+plus Darcs 2.18.4 in Debian 13 x86_64 and arm64 containers. Separate nested-repository captures on
+Darcs 2.18.5/macOS arm64 and in the Debian Sid containers confirm that the walker follows native
+add candidates in both traversal orders and excludes nested `_darcs` metadata. The documented
+`boringfile` precedence disagrees with the tested clients: they keep local boring rules active
+alongside a configured `boringfile`. The policy delegates this behavior to Darcs. See the
 [Darcs oracle notes](tests/oracles/darcs/README.md).
 
 `BreezyPolicyConfig` explicitly selects Breezy rule evaluation. It requires `brz` to query the
@@ -245,9 +252,10 @@ exceptions (`!`), and strong exclusions (`!!`). Patterns with a slash match the 
 workspace-relative path; patterns without a slash match its final component. An exception below an
 ignored directory keeps the directory traversable, even if the exception's target is absent. A
 wildcard or regex exception also reopens its matching nested directory for siblings and descendants,
-without unignoring a sibling in an ancestor directory. Parent walks stop at nested Breezy trees,
-matching native `brz status` behavior. Rule decisions and pruning are separate: an ignored parent
-can remain a traversal candidate. `initial_excludes` defaults to `.bzr` metadata. Named regex
+without unignoring a sibling in an ancestor directory. Parent walks stop at nested Breezy trees;
+this boundary is captured with Breezy 3.3.24 on macOS arm64. Rule decisions and pruning are
+separate: an ignored parent can remain a traversal candidate. `initial_excludes` defaults to `.bzr`
+metadata. Named regex
 capture groups are normalized to non-capturing groups and
 reported as diagnostics; malformed regexes raise `BreezyIgnoreError`. By default the policy does
 not inspect versioned membership. Set `membership_aware=True` to query Breezy's NUL-delimited
@@ -582,15 +590,19 @@ ignore rule.
 
 ## Choose a matching policy
 
-| Capability              | Git portable      | Git-native     | Mercurial portable       | Subversion properties         | Perforce portable      |
-| ----------------------- | ----------------- | -------------- | ------------------------ | ----------------------------- | ---------------------- |
-| Requires VCS executable | No                | Git            | For config or membership | `svn`                         | No                     |
-| Nested ignore sources   | `.gitignore`      | `.gitignore`   | `.hgignore` includes     | Directory properties          | `P4IGNORE` files       |
-| Runtime/global config   | Conventional file | Git config     | Explicit or `hg config`  | Config directory and patterns | Explicit/environment   |
-| Inherited rules         | Git precedence    | Git precedence | No                       | `svn:global-ignores`          | Nested file precedence |
-| Batch matching          | Yes               | Yes            | Yes                      | Yes                           | Yes                    |
-| Match explanations      | Yes               | Partial        | Yes                      | Yes                           | Yes                    |
-| Filtered traversal      | Yes               | Yes            | Yes                      | Yes                           | Yes                    |
+| Policy                   | Rule source and evaluator                                                                                      | Native client use                                                                    | Verified scope boundary                                                                                                                                           |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GitIgnorePolicy`        | Root and nested `.gitignore`, discoverable `info/exclude`, conventional global ignores; bundled Python matcher | None                                                                                 | Does not read custom `core.excludesFile` or Git configuration includes.                                                                                           |
+| `GitStandardPolicy`      | Git's configured ignore behavior                                                                               | Git required                                                                         | Trace exposes Git's winning rule, not every shadowed match.                                                                                                       |
+| `PreferGitPolicyConfig`  | Uses Git when available; otherwise selects `GitIgnorePolicy` only when Git is confirmed missing                | Git is optional                                                                      | Fallback uses portable sources and does not interpret custom `core.excludesFile` or configuration includes. Other Git failures remain errors.                     |
+| `MercurialIgnorePolicy`  | `.hgignore` regexp, glob, rootglob, `include`, and `subinclude`; bundled evaluator                             | `hg` optional for config discovery                                                   | Config is opt-in. Native include-cycle and nested-`subinclude` errors are recorded as divergences; see the [Mercurial oracle](tests/oracles/hg/README.md).        |
+| `SubversionIgnorePolicy` | Versioned `svn:ignore`, inherited `svn:global-ignores`, and runtime global patterns; Python glob evaluator     | `svn` required for discovery; membership is opt-in                                   | Paths omitted from native status remain membership-unknown. Broader status traversal remains open; see the [Subversion oracle](tests/oracles/svn/README.md).      |
+| `PerforceIgnorePolicy`   | Supported `P4IGNORE` subset, evaluated in Python                                                               | None for local matching; `p4` is opt-in for config, workspace, or membership queries | Pattern coverage is intentionally bounded; ignored directories remain traversable. See the [Perforce oracle](tests/oracles/perforce/README.md).                   |
+| `FossilIgnorePolicy`     | Effective `ignore-glob` setting; Python evaluator using SQLite `GLOB` semantics                                | `fossil` required for setting discovery; membership is opt-in                        | Additive rules have no negation. Membership and ignore matching are separate; see the [Fossil oracle](tests/oracles/fossil/README.md).                            |
+| `BreezyIgnorePolicy`     | Built-in, user, and branch ignore rules; Python evaluator                                                      | `brz` required for built-in rules; membership is opt-in                              | Regular-expression and platform coverage remain bounded; see the [Breezy oracle](tests/oracles/breezy/README.md).                                                 |
+| `DarcsBoringPolicy`      | Native boring-candidate and managed-path behavior                                                              | `darcs` required                                                                     | This reports Darcs add candidates, not a portable ignore dialect; see the [Darcs oracle](tests/oracles/darcs/README.md).                                          |
+| `SaplingIgnorePolicy`    | Captured Git-ignore sources for Sapling `.git` and `.sl` modes                                                 | `sl` is opt-in for membership                                                        | Read-only compatibility policy; native `.sl` path-pattern behavior is outside the captured scope. See the [compatibility oracle](tests/oracles/compat/README.md). |
+| `JujutsuIgnorePolicy`    | Captured Git-ignore sources for colocated and non-colocated workspaces                                         | `jj` is opt-in for membership                                                        | Read-only compatibility policy for the captured Git-ignore sources. See the [compatibility oracle](tests/oracles/compat/README.md).                               |
 
 **Choose portable** when your application needs a self-contained matcher, may run outside
 repositories, or needs predictable Python-only evaluation.

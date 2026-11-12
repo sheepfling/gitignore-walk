@@ -79,6 +79,11 @@ def test_perforce_capture_matches_versioned_candidates(case: dict[str, Any], pro
     else:
         assert observation["candidate_matches"] is None
         assert isinstance(observation["observed_ignored"], bool)
+        profile_platform = profile.removeprefix("p4-2026.1-").partition("-")[0]
+        platform_expectation = case.get("expected_by_platform", {}).get(profile_platform)
+        if platform_expectation is not None:
+            assert observation["observed_ignored"] is platform_expectation
+            assert observation["platform_matches"] is True
     if expected_native_error is None:
         assert observation["exit_code"] == (1 if observation["observed_ignored"] else 0)
     client_root_probe = observation.get("client_root_probe")

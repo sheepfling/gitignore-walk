@@ -19,6 +19,24 @@ CAPTURE_FILES = (
     "darcs-debian13-x86_64.json",
     "darcs-debian13-arm64.json",
 )
+NESTED_WALK_CAPTURE_PROFILES = {
+    "darcs-nested-repository-walk-2.18.5-macos-arm64.json": {
+        "architecture": "arm64",
+        "container_image": None,
+    },
+    "darcs-nested-repository-walk-2.18.5-debian-sid-x86_64.json": {
+        "architecture": "x86_64",
+        "container_image": (
+            "debian@sha256:c0f83151fe951f044562d40a54235ca650a5300edb92e856727bd5619c26d315"
+        ),
+    },
+    "darcs-nested-repository-walk-2.18.5-debian-sid-aarch64.json": {
+        "architecture": "aarch64",
+        "container_image": (
+            "debian@sha256:9f592561cd54eb4b2ab02115788a6559c52d0de9c8efe04975c5e7ca5467ee6a"
+        ),
+    },
+}
 SID_CAPTURE_ARCHITECTURES = {
     "darcs-2.18.5-debian-sid-x86_64.json": "x86_64",
     "darcs-2.18.5-debian-sid-aarch64.json": "aarch64",
@@ -35,6 +53,10 @@ LEGACY_WINDOWS_CAPTURE = json.loads(
     (ORACLE_ROOT / "results" / "darcs-2.16.3-windows-x64.json").read_text(encoding="utf-8")
 )
 LEGACY_WINDOWS_OBSERVATIONS = {case["id"]: case for case in LEGACY_WINDOWS_CAPTURE["cases"]}
+NESTED_WALK_CAPTURES = {
+    profile: json.loads((ORACLE_ROOT / "results" / profile).read_text(encoding="utf-8"))
+    for profile in NESTED_WALK_CAPTURE_PROFILES
+}
 
 
 @pytest.mark.parametrize(
@@ -63,6 +85,42 @@ def test_darcs_candidate_parser_preserves_filename_whitespace() -> None:
         " leading",
         "plain",
     }
+
+
+@pytest.mark.parametrize(
+    "profile", NESTED_WALK_CAPTURE_PROFILES, ids=lambda name: name.removesuffix(".json")
+)
+def test_darcs_nested_repository_walk_captures_match_native_candidates(profile: str) -> None:
+    capture = NESTED_WALK_CAPTURES[profile]
+    expected_profile = NESTED_WALK_CAPTURE_PROFILES[profile]
+    case = capture["case"]
+    expected_file_paths = ["nested/inner.txt", "outer.txt"]
+
+    assert capture["status"] == "captured"
+    assert capture["client"]["darcs"] == "2.18.5 (release)"
+    assert expected_profile["architecture"] in capture["client"]["platform"]
+    assert case["id"] == "darcs.walk-follows-nested-repository-candidates"
+    assert case["exit_code"] == 0
+    assert case["expected_native_paths"] == ["nested/", *expected_file_paths]
+    assert case["observed_native_paths"] == case["expected_native_paths"]
+    assert case["expected_file_paths"] == expected_file_paths
+    assert case["observed_native_file_paths"] == expected_file_paths
+    assert case["candidate_matches_native"] is True
+    assert case["native_matches_expected"] is True
+    assert case["nested_metadata_excluded"] is True
+    assert case["observed_policy_paths"] == {
+        "topdown": expected_file_paths,
+        "bottomup": expected_file_paths,
+    }
+
+    image = expected_profile["container_image"]
+    if image is None:
+        assert capture["client"]["platform"].startswith("macOS-")
+        assert "capture_environment" not in capture
+    else:
+        assert capture["client"]["distribution"].startswith("Debian GNU/Linux")
+        assert capture["capture_environment"]["container_image"] == image
+        assert "not a native host profile" in capture["capture_environment"]["note"]
 
 
 @pytest.mark.parametrize("profile", CAPTURE_FILES, ids=lambda name: name.removesuffix(".json"))

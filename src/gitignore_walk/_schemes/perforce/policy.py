@@ -25,6 +25,7 @@ from ..._policy import (
 from .errors import PerforceIgnoreError
 
 _DEFAULT_IGNORE_FILES = (".p4ignore", "p4ignore.txt")
+_WINDOWS_PATH_SYNTAX = os.name == "nt"
 
 
 def _tagged_records(output: str) -> tuple[dict[str, str], ...]:
@@ -709,6 +710,8 @@ class PerforceIgnorePolicy(IgnorePolicy):
             if pattern.startswith("#"):
                 continue
             pattern = pattern[1:] if pattern.startswith(r"\#") else pattern
+            if _WINDOWS_PATH_SYNTAX:
+                pattern = pattern.replace("\\", "/")
             if not pattern:
                 continue
             negated = pattern.startswith("!")

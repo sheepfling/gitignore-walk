@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "status": "captured",
+  "case": {
+    "id": "brz.walk-stops-at-nested-tree",
+    "native_command": [
+      "brz",
+      "status",
+      "--no-plugins",
+      "--short"
+    ],
+    "expected_policy_paths": [
+      "outer.txt"
+    ],
+    "observed_native_status": "?   nested+\n?   outer.txt\n",
+    "native_nested_marker_visible": true,
+    "native_outer_file_visible": true,
+    "native_inner_file_visible": false,
+    "observed_policy_paths": {
+      "topdown": [
+        "outer.txt"
+      ],
+      "bottomup": [
+        "outer.txt"
+      ]
+    },
+    "candidate_matches_native_boundary": true,
+    "exit_code": 0,
+    "stderr": ""
+  },
+  "client": {
+    "brz": "Breezy (brz) 3.3.24",
+    "executable": "/opt/homebrew/bin/brz",
+    "distribution": "macOS 26.6.2",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "runner_python": "3.12.16"
+  }
+}

@@ -469,6 +469,102 @@
       "release_gate": "Check that a leading slash anchors the rule at the ignore-file directory on the captured native profiles."
     },
     {
+      "id": "p4.windows-backslash-root-anchor-matches",
+      "dimension": "scope",
+      "setup": {
+        "files": {
+          ".p4ignore": "\\config\\*.tmp\n"
+        }
+      },
+      "query": "config/a.tmp",
+      "expected_candidate": null,
+      "expected_by_platform": {
+        "macos": false,
+        "linux": false,
+        "windows": true
+      },
+      "evidence_status": "open-question",
+      "native_status": "open",
+      "release_gate": "Capture Windows backslash root anchoring with Perforce 2026.1 before closing this platform-specific case."
+    },
+    {
+      "id": "p4.windows-backslash-root-anchor-rejects-nested-match",
+      "dimension": "scope",
+      "setup": {
+        "files": {
+          ".p4ignore": "\\config\\*.tmp\n"
+        }
+      },
+      "query": "nested/config/a.tmp",
+      "expected_candidate": null,
+      "expected_by_platform": {
+        "macos": false,
+        "linux": false,
+        "windows": false
+      },
+      "evidence_status": "open-question",
+      "native_status": "open",
+      "release_gate": "Confirm a Windows backslash-anchored rule does not match the same suffix below its P4IGNORE scope."
+    },
+    {
+      "id": "p4.windows-backslash-directory-only-matches-descendants",
+      "dimension": "file-kind",
+      "setup": {
+        "files": {
+          ".p4ignore": "build\\\n",
+          "build/child.txt": "ignored\n"
+        }
+      },
+      "query": "build/child.txt",
+      "expected_candidate": null,
+      "expected_by_platform": {
+        "macos": false,
+        "linux": false,
+        "windows": true
+      },
+      "evidence_status": "open-question",
+      "native_status": "open",
+      "release_gate": "Capture Windows backslash directory-only matching with Perforce 2026.1 before closing this platform-specific case."
+    },
+    {
+      "id": "p4.windows-backslash-directory-only-does-not-match-file",
+      "dimension": "file-kind",
+      "setup": {
+        "files": {
+          ".p4ignore": "build\\\n"
+        }
+      },
+      "query": "build",
+      "expected_candidate": null,
+      "expected_by_platform": {
+        "macos": false,
+        "linux": false,
+        "windows": false
+      },
+      "evidence_status": "open-question",
+      "native_status": "open",
+      "release_gate": "Confirm a Windows trailing backslash restricts the rule to directories and descendants."
+    },
+    {
+      "id": "p4.windows-backslash-separates-path-components",
+      "dimension": "path-separator",
+      "setup": {
+        "files": {
+          ".p4ignore": "build\\*.tmp\n"
+        }
+      },
+      "query": "build/a.tmp",
+      "expected_candidate": null,
+      "expected_by_platform": {
+        "macos": false,
+        "linux": false,
+        "windows": true
+      },
+      "evidence_status": "open-question",
+      "native_status": "open",
+      "release_gate": "Confirm Windows P4IGNORE uses local backslashes between path components with Perforce 2026.1."
+    },
+    {
       "id": "p4.leading-slash-rejects-nested-match",
       "dimension": "scope",
       "setup": {

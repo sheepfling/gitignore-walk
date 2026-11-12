@@ -197,7 +197,9 @@ boundaries and do not descend into `.jj`, `.sl` (for Sapling `.sl` mode), or `.g
 Captures cover Sapling/Jujutsu on macOS arm64 and Debian 13 Linux aarch64/x86_64; Jujutsu-only
 captures are also recaptured on Windows Server 2025 x64 by CI. The Jujutsu matrix includes both
 0.46.0 and 0.47.1 on macOS arm64 and Debian 13 x86_64, so the nested `.jj` boundary is checked
-across the release that changed symlink handling as well as the current pinned release.
+across the release that changed symlink handling as well as the current pinned release. The
+0.47.1 Windows nested-workspace matrix is versioned separately and checks all colocated and
+non-colocated parent/child combinations.
 
 The captures support ignore evaluation in `SaplingIgnorePolicy` and `JujutsuIgnorePolicy`.
 Ignore-only queries evaluate the captured Git-compatible rule dialect locally. Sapling's separate
@@ -256,6 +258,7 @@ corresponding source directories remain scheme-specific.
 | `workspace-boundaries-sapling-0.2.20261103-jj-0.47.1-debian13-x86_64.json` | Debian 13 x86_64 in Docker | 0.2.20261103 | 0.47.1  |
 | `workspace-boundaries-jj-0.46.0-macos-arm64.json`                          | macOS 26 arm64             | —            | 0.46.0  |
 | `workspace-boundaries-jj-0.46.0-debian13-x86_64.json`                      | Debian 13 x86_64 in Docker | —            | 0.46.0  |
+| `workspace-boundaries-jj-0.47.1-windows-x64.json`                          | Windows Server 2025 x64    | —            | 0.47.1  |
 | `jj-0.45.1-macos-arm64-symlink.json`                                       | macOS 26 arm64             | —            | 0.45.1  |
 | `jj-0.45.1-debian13-x86_64-symlink.json`                                   | Debian 13 x86_64 in Docker | —            | 0.45.1  |
 | `jj-0.46.0-macos-arm64-symlink.json`                                       | macOS 26 arm64             | —            | 0.46.0  |

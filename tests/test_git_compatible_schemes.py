@@ -86,6 +86,7 @@ _JJ_046_WORKSPACE_BOUNDARY_PROFILES = (
     "workspace-boundaries-jj-0.46.0-macos-arm64.json",
     "workspace-boundaries-jj-0.46.0-debian13-x86_64.json",
 )
+_JJ_0471_WINDOWS_WORKSPACE_BOUNDARY_PROFILE = "workspace-boundaries-jj-0.47.1-windows-x64.json"
 
 
 def _git_config_path(path: Path) -> str:
@@ -291,6 +292,25 @@ def test_jujutsu_046_workspace_boundaries_match_the_captured_contract(profile: s
     capture = json.loads((_COMPAT_ORACLE_ROOT / "results" / profile).read_text(encoding="utf-8"))
     assert capture["status"] == "captured"
     assert capture["clients"]["jujutsu"].startswith("jj 0.46.0-")
+    expected = {
+        probe["id"]: probe["expected_nested_visible"]
+        for probe in _WORKSPACE_BOUNDARY_CASES["jujutsu_cases"]
+    }
+    cases = {case["id"]: case for case in capture["cases"]}
+    assert set(cases) == set(expected)
+    assert all(case["candidate_matches"] for case in cases.values())
+    assert {case_id: case["native_visible"] for case_id, case in cases.items()} == expected
+
+
+def test_jujutsu_0471_windows_workspace_boundaries_match_the_captured_contract() -> None:
+    """Keep the current Windows client's nested `.jj` boundary in the versioned oracle."""
+    capture = json.loads(
+        (_COMPAT_ORACLE_ROOT / "results" / _JJ_0471_WINDOWS_WORKSPACE_BOUNDARY_PROFILE).read_text(
+            encoding="utf-8"
+        )
+    )
+    assert capture["status"] == "captured"
+    assert capture["clients"]["jujutsu"].startswith("jj 0.47.1-")
     expected = {
         probe["id"]: probe["expected_nested_visible"]
         for probe in _WORKSPACE_BOUNDARY_CASES["jujutsu_cases"]

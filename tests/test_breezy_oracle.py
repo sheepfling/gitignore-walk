@@ -32,6 +32,14 @@ CAPTURES: dict[str, dict[str, Any]] = {
     name: json.loads((ORACLE_ROOT / "results" / name).read_text(encoding="utf-8"))
     for name in CAPTURE_FILES
 }
+NESTED_TREE_BOUNDARY_CAPTURE_FILES = (
+    "brz-nested-tree-boundary-3.3.24-macos-arm64.json",
+    "brz-nested-tree-boundary-3.3.24-ubuntu24.04-linuxkit-x86_64-py312.json",
+)
+NESTED_TREE_BOUNDARY_CAPTURES = {
+    name: json.loads((ORACLE_ROOT / "results" / name).read_text(encoding="utf-8"))
+    for name in NESTED_TREE_BOUNDARY_CAPTURE_FILES
+}
 
 
 @pytest.mark.parametrize(
@@ -144,6 +152,42 @@ def test_breezy_source_precedence_profiles_match_native_winners(profile: str) ->
         and observations[case_id]["candidate_matches"] is True
         for case_id, pattern in SOURCE_PRECEDENCE_CASES.items()
     )
+
+
+@pytest.mark.parametrize("profile", NESTED_TREE_BOUNDARY_CAPTURE_FILES)
+def test_breezy_nested_tree_boundary_capture_matches_native_status(profile: str) -> None:
+    capture = NESTED_TREE_BOUNDARY_CAPTURES[profile]
+    case = capture["case"]
+
+    assert capture["schema_version"] == 1
+    assert capture["status"] == "captured"
+    assert capture["client"]["brz"] == "Breezy (brz) 3.3.24"
+    if "linuxkit" in profile:
+        capture_environment = capture["capture_environment"]
+        assert capture_environment["container_image"] == (
+            "ubuntu@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852"
+        )
+        assert capture_environment["runtime"] == "Docker 29.8.0"
+        assert capture["client"]["distribution"] == "Ubuntu 24.04.5 LTS"
+        assert "linuxkit" in capture["client"]["platform"].casefold()
+        assert capture["client"]["runner_python"] == "3.12.3"
+    else:
+        assert capture["client"]["distribution"].startswith("macOS ")
+        assert capture["client"]["platform"].startswith("macOS-")
+    assert case["id"] == "brz.walk-stops-at-nested-tree"
+    assert case["native_command"] == ["brz", "status", "--no-plugins", "--short"]
+    assert case["expected_policy_paths"] == ["outer.txt"]
+    assert case["observed_native_status"] == "?   nested+\n?   outer.txt\n"
+    assert case["native_nested_marker_visible"] is True
+    assert case["native_outer_file_visible"] is True
+    assert case["native_inner_file_visible"] is False
+    assert case["observed_policy_paths"] == {
+        "topdown": ["outer.txt"],
+        "bottomup": ["outer.txt"],
+    }
+    assert case["candidate_matches_native_boundary"] is True
+    assert case["exit_code"] == 0
+    assert case["stderr"] == ""
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case["id"])

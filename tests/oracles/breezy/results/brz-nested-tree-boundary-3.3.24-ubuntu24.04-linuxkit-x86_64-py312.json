@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "capture_environment": {
+    "container_image": "ubuntu@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852",
+    "runtime": "Docker 29.8.0",
+    "note": "Ubuntu userspace in an x86_64 LinuxKit container; this is not a native Ubuntu host profile."
+  },
+  "status": "captured",
+  "case": {
+    "id": "brz.walk-stops-at-nested-tree",
+    "native_command": [
+      "brz",
+      "status",
+      "--no-plugins",
+      "--short"
+    ],
+    "expected_policy_paths": [
+      "outer.txt"
+    ],
+    "observed_native_status": "?   nested+\n?   outer.txt\n",
+    "native_nested_marker_visible": true,
+    "native_outer_file_visible": true,
+    "native_inner_file_visible": false,
+    "observed_policy_paths": {
+      "topdown": [
+        "outer.txt"
+      ],
+      "bottomup": [
+        "outer.txt"
+      ]
+    },
+    "candidate_matches_native_boundary": true,
+    "exit_code": 0,
+    "stderr": ""
+  },
+  "client": {
+    "brz": "Breezy (brz) 3.3.24",
+    "executable": "/tmp/brz-venv/bin/brz",
+    "distribution": "Ubuntu 24.04.5 LTS",
+    "platform": "Linux-7.0.12-linuxkit-x86_64-with-glibc2.39",
+    "runner_python": "3.12.3"
+  }
+}
