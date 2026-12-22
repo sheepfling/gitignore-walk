@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from collections.abc import Iterator
 from pathlib import Path, PureWindowsPath
 from unittest.mock import patch
@@ -93,6 +94,83 @@ class RepositoryCase:
 
 class TestPolicyContract(RepositoryCase):
     @pytest.mark.parametrize("native", [False, True])
+    def test_directory_negation_only_reopens_parent(self, native: bool) -> None:
+        if native:
+            self.init()
+        self.write(".gitignore", "*.log\n!src/\n")
+        log = self.write("src/debug.log")
+        plain = self.write("src/main.py")
+        policy = self.native() if native else GitIgnorePolicy(self.root)
+        assert policy.explain(log).pattern == "*.log"
+        assert policy.explain(plain).pattern is None
+        assert policy.trace(log).decision == policy.explain(log)
+        assert policy.is_ignored_many([log, plain]) == [True, False]
+        walker = GitIgnoreWalker(self.root, policy=policy)
+        assert list(walker.iter_files("src")) == [plain]
+        assert list(walker.iter_files("src", selection="ignored")) == [log]
+
+    def test_single_spec_resolves_each_parent_before_child(self) -> None:
+        for rules in (["*.log", "!src/"], ["src/", "!src/debug.log"]):
+            spec = parse_gitignore(rules, source="test")
+            assert matches_gitignore(spec, "src/debug.log", is_directory=False)
+
+    def test_reopened_parent_does_not_block_lower_priority_file_rule(self) -> None:
+        self.write(".git/info/exclude", "src/\n*.log\n")
+        self.write(".gitignore", "!src/\n")
+        plain = self.write("src/main.py")
+        policy = GitIgnorePolicy(self.root)
+        assert policy.explain(plain).pattern is None
+        assert policy.explain("src/debug.log").pattern == "*.log"
+
+    @pytest.mark.parametrize("native", [False, True])
+    def test_baseline_parent_blocks_child_negation(self, native: bool) -> None:
+        if native:
+            self.init()
+        target = self.write("src/debug.log")
+        rules = [".git", "src/", "!src/debug.log"]
+        factory = GitStandardPolicy if native else GitIgnorePolicy
+        policy = factory(self.root, initial_excludes=rules)
+        decision = policy.explain(target)
+        assert decision.ignored and decision.pattern == "src/"
+        assert policy.trace(target).decision == decision
+        walker = GitIgnoreWalker(self.root, policy=policy)
+        for topdown in (True, False):
+            included = set(walker.iter_files(topdown=topdown))
+            ignored = set(walker.iter_files(selection="ignored", topdown=topdown))
+            assert target in ignored and not included.intersection(ignored)
+            assert included | ignored == set(walker.iter_files(selection="all", topdown=topdown))
+        reopened = factory(self.root, initial_excludes=[*rules, "!src/"])
+        assert not reopened.is_ignored(target)
+        assert target in GitIgnoreWalker(self.root, policy=reopened).iter_files()
+
+    @pytest.mark.skipif(os.name == "nt", reason="Windows disallows colons in ordinary filenames")
+    def test_native_colon_names_are_literal(self) -> None:
+        self.init()
+        self.write(".gitignore", "*.log\nplain.txt\n")
+        log = self.write(":(literal)debug.log")
+        plain = self.write(":plain.txt")
+        policy = self.native()
+        assert policy.explain(log).pattern == "*.log"
+        assert policy.is_ignored_many([plain, log]) == [False, True]
+        assert set(GitIgnoreWalker(self.root, policy=policy).iter_files()) == {
+            plain,
+            self.root / ".gitignore",
+        }
+
+    @pytest.mark.parametrize("native", [False, True])
+    def test_batch_size_requires_positive_integer(self, native: bool) -> None:
+        if native:
+            self.init()
+        policy = self.native() if native else GitIgnorePolicy(self.root)
+        for query in (policy.iter_explain, policy.iter_ignored):
+            for invalid in (1.5, True, "2", None):
+                with pytest.raises(TypeError, match="batch_size"):
+                    list(query([], batch_size=invalid))
+            for invalid_size in (0, -1, sys.maxsize + 1):
+                with pytest.raises(ValueError, match="batch_size"):
+                    list(query([], batch_size=invalid_size))
+
+    @pytest.mark.parametrize("native", [False, True])
     def test_collections_reject_bare_strings(self, native: bool) -> None:
         if native:
             self.init()
@@ -129,12 +207,12 @@ class TestPolicyContract(RepositoryCase):
         assert trace.decision == decision
         assert [m.pattern for m in trace.matches if m.effective] == ["!keep.log"]
 
-    def test_trace_reports_each_source_once_after_parent_reinclusion(self) -> None:
+    def test_trace_omits_parent_negation_after_reinclusion(self) -> None:
         self.write(".gitignore", "src/\n!src/\n")
         self.write("src/.gitignore", "*.log\n")
         policy = GitIgnorePolicy(self.root)
         trace = policy.trace("src/debug.log")
-        assert [match.pattern for match in trace.matches] == ["!src/", "*.log"]
+        assert [match.pattern for match in trace.matches] == ["*.log"]
         assert trace.decision == policy.explain("src/debug.log")
         assert trace.decision.ignored
 

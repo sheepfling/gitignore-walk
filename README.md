@@ -282,7 +282,9 @@ Other available interfaces include:
 
 Both policies implement `IgnorePolicy`. Lazy methods consume targets as they run: the portable
 policy caches each ignore file when first read, and the Git-native policy queries up to `batch_size`
-targets per Git process (256 by default). Git can observe changes between batches. Errors are raised
+targets per Git process (256 by default). Both policies require an integer `batch_size` from
+1 through `sys.maxsize`. Booleans and non-integers raise `TypeError`, and out-of-range integers
+raise `ValueError` when iteration starts. Git can observe changes between batches. Errors are raised
 when iteration reaches the affected target or batch; neither mode freezes the filesystem.
 
 ## Important behavior
@@ -291,6 +293,12 @@ A few details are worth knowing before integrating the library:
 
 **Roots and paths.** Relative queries use the policy root. Missing targets are allowed. Targets
 outside that root are rejected, and unknown nonexistent targets are treated as files.
+
+**Directory rules.** Each directory must be reachable before its children can be included.
+For example, `src/` followed by `!src/debug.log` still excludes the file because `src/` is
+excluded. Use `src/*` followed by `!src/debug.log` to keep just that file. Conversely, `!src/`
+reopens the directory without cancelling a rule like `*.log` on its contents. The same parent
+rule applies within `initial_excludes`.
 
 **Baseline exclusions.** Both policies treat `initial_excludes` as hard exclusions. A positive
 baseline match cannot be overridden by later Git-ignore negation rules.

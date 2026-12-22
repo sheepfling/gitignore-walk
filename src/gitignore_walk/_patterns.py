@@ -53,19 +53,18 @@ class GitIgnorePattern:
         path = normalize_relative_path(relative)
         if not path or path == ".":
             return False
-        parts = path.split(_PatternSyntax.SEPARATOR)
-        for index, component in enumerate(parts):
-            candidate_is_directory = index < len(parts) - 1 or is_directory
-            if self.directory_only and not candidate_is_directory:
-                continue
-            candidate = (
-                component
-                if self.basename_only
-                else _PatternSyntax.SEPARATOR.join(parts[: index + 1])
-            )
-            if self.expression.fullmatch(candidate):
-                return True
-        return False
+        parts = path.split("/")
+        return any(
+            self.matches_entry("/".join(parts[:end]), is_directory=end < len(parts) or is_directory)
+            for end in range(1, len(parts) + 1)
+        )
+
+    def matches_entry(self, path: str, *, is_directory: bool) -> bool:
+        """Match one normalized entry without inheriting a decision from a parent."""
+        if self.directory_only and not is_directory:
+            return False
+        candidate = path.rpartition("/")[2] if self.basename_only else path
+        return self.expression.fullmatch(candidate) is not None
 
 
 class _CharacterClass(NamedTuple):

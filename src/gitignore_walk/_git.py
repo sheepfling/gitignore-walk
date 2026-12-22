@@ -21,6 +21,7 @@ from ._portable import (
     _decision_from_match,
     _IgnoreSnapshot,
     _match_loaded_ignore,
+    _validate_batch_size,
     _validate_targets,
 )
 from .environment import EnvVar
@@ -143,7 +144,11 @@ class GitStandardPolicy(IgnorePolicy):
         if not pending:
             return [decisions[index] for index in range(len(resolved))]
         arguments = ["check-ignore", "--verbose", "--non-matching", "-z", "--stdin", "--no-index"]
-        relative = tuple(os.fsencode(path.relative_to(self.root).as_posix()) for _, path in pending)
+        # check-ignore parses leading colons as pathspec magic even with --literal-pathspecs.
+        names = (path.relative_to(self.root).as_posix() for _, path in pending)
+        relative = tuple(
+            os.fsencode("./" + name if name.startswith(":") else name) for name in names
+        )
         if any(b"\0" in path for path in relative):
             raise ValueError("Git-ignore paths cannot contain NUL")
         result = self._run(arguments, data=b"\0".join(relative) + b"\0", accepted=(0, 1))
@@ -180,8 +185,7 @@ class GitStandardPolicy(IgnorePolicy):
     ) -> Iterator[GitIgnoreDecision]:
         """Query bounded batches lazily; each batch observes Git's current rules."""
         _validate_targets(targets)
-        if batch_size < 1:
-            raise ValueError("batch_size must be positive")
+        _validate_batch_size(batch_size)
         iterator = iter(targets)
         while batch := list(islice(iterator, batch_size)):
             yield from self.explain_many(batch)

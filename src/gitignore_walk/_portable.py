@@ -7,13 +7,14 @@ from __future__ import annotations
 import errno
 import os
 import stat
+import sys
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final, Literal, NamedTuple, cast
 
-from ._ignore_file import DEFAULT_MATCHER
+from ._ignore_file import DEFAULT_MATCHER, match_ignore_entry
 from ._ignore_file import GitIgnoreMatch as _PatternMatch
 from ._ignore_file import match_gitignore_file as _match_loaded_ignore
 from ._ignore_loader import load_gitignore as _load_gitignore
@@ -108,6 +109,13 @@ def _validate_targets(targets: Iterable[str | os.PathLike[str]]) -> None:
         raise TypeError(
             "pass a collection of targets such as [path], or use explain() or is_ignored()"
         )
+
+
+def _validate_batch_size(batch_size: object) -> None:
+    if isinstance(batch_size, bool) or not isinstance(batch_size, int):
+        raise TypeError("batch_size must be an integer")
+    if not 1 <= batch_size <= sys.maxsize:
+        raise ValueError(f"batch_size must be between 1 and {sys.maxsize}")
 
 
 class IgnorePolicy(ABC):
@@ -288,8 +296,7 @@ class GitIgnorePolicy(IgnorePolicy):
     ) -> Iterator[GitIgnoreDecision]:
         """Lazily evaluate targets against a shared per-iteration ignore snapshot."""
         _validate_targets(targets)
-        if batch_size < 1:
-            raise ValueError("batch_size must be positive")
+        _validate_batch_size(batch_size)
         snapshot = _IgnoreSnapshot()
         yield from (
             self.decision(target=self.resolve_target(target), snapshot=snapshot)
@@ -765,7 +772,7 @@ def _gitignore_matches_for_path(
             else snapshot.load(exclude_path, matcher=matcher, allow_symlink=True)
         )
         if loaded is not None:
-            matched = _match_loaded_ignore(loaded, relative_to_root, is_directory=is_directory)
+            matched = match_ignore_entry(loaded, relative_to_root, is_directory=is_directory)
             if matched is not None:
                 matches.append(matched)
     for ignore_root in roots:
@@ -775,7 +782,7 @@ def _gitignore_matches_for_path(
             else snapshot.load(ignore_root / ".gitignore", matcher=matcher)
         )
         if loaded is not None:
-            matched = _match_loaded_ignore(
+            matched = match_ignore_entry(
                 loaded, path.relative_to(ignore_root).as_posix(), is_directory=is_directory
             )
             if matched is not None:
