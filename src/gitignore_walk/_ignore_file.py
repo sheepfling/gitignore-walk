@@ -73,6 +73,8 @@ DEFAULT_MATCHER: Final = RegexMatcher()
 def parse_gitignore(lines: Iterable[str], *, source: str) -> GitIgnoreSpec:
     """Parse an ignore file and report malformed patterns with their source."""
 
+    if isinstance(lines, str):
+        raise TypeError("pass an iterable of lines such as text.splitlines()")
     patterns: list[GitIgnorePattern] = []
     try:
         for source_line, line in enumerate(lines, start=1):

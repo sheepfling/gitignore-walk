@@ -89,7 +89,7 @@ def parse_pattern_line(line: str, *, source_line: int) -> GitIgnorePattern | Non
     value = _strip_unescaped_trailing_spaces(value)
     if not value:
         return None
-    source_pattern = value
+    source_pattern = "!" + value if negated else value
 
     anchored = value.startswith(_PatternSyntax.ANCHOR)
     if anchored:

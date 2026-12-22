@@ -21,6 +21,7 @@ from ._portable import (
     _decision_from_match,
     _IgnoreSnapshot,
     _match_loaded_ignore,
+    _validate_targets,
 )
 from .environment import EnvVar
 
@@ -81,7 +82,10 @@ class GitStandardPolicy(IgnorePolicy):
         result = self._run(("rev-parse", "--show-toplevel"), accepted=(0,))
         worktree = Path(_decode_git_output(result.stdout.removesuffix(b"\n"))).resolve()
         if worktree != self.root:
-            raise ValueError("GitStandardPolicy root must be the Git worktree root")
+            raise ValueError(
+                f"GitStandardPolicy root must be the Git worktree root {worktree}. "
+                f"Use walker.iter_files(top={str(self.root)!r}) for this subtree."
+            )
 
     def resolve_target(self, target: str | os.PathLike[str]) -> Path:
         """Keep Git's pathname identity; never traverse an intermediate symlink."""
@@ -120,6 +124,7 @@ class GitStandardPolicy(IgnorePolicy):
         Caller baseline exclusions remain authoritative.
         """
 
+        _validate_targets(targets)
         resolved = tuple(self.resolve_target(target) for target in targets)
         if not resolved:
             return []
@@ -174,6 +179,7 @@ class GitStandardPolicy(IgnorePolicy):
         self, targets: Iterable[str | os.PathLike[str]], *, batch_size: int = 256
     ) -> Iterator[GitIgnoreDecision]:
         """Query bounded batches lazily; each batch observes Git's current rules."""
+        _validate_targets(targets)
         if batch_size < 1:
             raise ValueError("batch_size must be positive")
         iterator = iter(targets)
