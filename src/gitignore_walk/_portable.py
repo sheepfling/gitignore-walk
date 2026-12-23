@@ -20,6 +20,7 @@ from ._ignore_file import match_gitignore_file as _match_loaded_ignore
 from ._ignore_loader import load_gitignore as _load_gitignore
 from ._ignore_protocols import GitIgnoreMatcher
 from ._ignore_types import GitIgnoreFile as _LoadedIgnore
+from ._paths import PathInput
 from .environment import EnvVar
 from .errors import GitIgnoreError
 
@@ -43,6 +44,20 @@ class GitIgnoreDecision:
     source: str | None = None
     pattern: str | None = None
     line: int | None = None
+
+    def __init__(
+        self,
+        path: PathInput,
+        ignored: bool,
+        source: str | None = None,
+        pattern: str | None = None,
+        line: int | None = None,
+    ) -> None:
+        object.__setattr__(self, "path", path if isinstance(path, Path) else Path(path))
+        object.__setattr__(self, "ignored", ignored)
+        object.__setattr__(self, "source", source)
+        object.__setattr__(self, "pattern", pattern)
+        object.__setattr__(self, "line", line)
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,7 +94,13 @@ class GitIgnoreTrace:
     complete: bool = True
 
 
-class GitIgnoreWalkEntry(NamedTuple):
+class _WalkEntry(NamedTuple):
+    directory: Path
+    dir_names: list[str]
+    file_names: list[str]
+
+
+class GitIgnoreWalkEntry(_WalkEntry):
     """One ``os.walk``-style row with names for each returned value.
 
     Attributes:
@@ -88,9 +109,13 @@ class GitIgnoreWalkEntry(NamedTuple):
         file_names: File names selected by the walk's policy.
     """
 
-    directory: Path
-    dir_names: list[str]
-    file_names: list[str]
+    __slots__ = ()
+
+    def __new__(
+        cls, directory: PathInput, dir_names: list[str], file_names: list[str]
+    ) -> GitIgnoreWalkEntry:
+        path = directory if isinstance(directory, Path) else Path(directory)
+        return super().__new__(cls, path, dir_names, file_names)
 
 
 class _RepositoryMetadata(NamedTuple):
@@ -104,7 +129,7 @@ class _WalkStackEntry(NamedTuple):
     files: list[str] | None
 
 
-def _validate_targets(targets: Iterable[str | os.PathLike[str]]) -> None:
+def _validate_targets(targets: Iterable[PathInput]) -> None:
     if isinstance(targets, str):
         raise TypeError(
             "pass a collection of targets such as [path], or use explain() or is_ignored()"
@@ -128,7 +153,7 @@ class IgnorePolicy(ABC):
 
     def __init__(
         self,
-        root: str | os.PathLike[str],
+        root: PathInput,
         *,
         initial_excludes: Sequence[str] = _DEFAULT_INITIAL_EXCLUDES,
         matcher: GitIgnoreMatcher[Any] | None = None,
@@ -147,20 +172,20 @@ class IgnorePolicy(ABC):
         )
 
     @abstractmethod
-    def explain(self, target: str | os.PathLike[str]) -> GitIgnoreDecision:
+    def explain(self, target: PathInput) -> GitIgnoreDecision:
         """Explain one target."""
 
     @abstractmethod
     def iter_explain(
-        self, targets: Iterable[str | os.PathLike[str]], *, batch_size: int = 256
+        self, targets: Iterable[PathInput], *, batch_size: int = 256
     ) -> Iterator[GitIgnoreDecision]:
         """Lazily explain targets in input order."""
 
-    def explain_many(self, targets: Iterable[str | os.PathLike[str]]) -> list[GitIgnoreDecision]:
+    def explain_many(self, targets: Iterable[PathInput]) -> list[GitIgnoreDecision]:
         """Explain targets in input order."""
         return list(self.iter_explain(targets))
 
-    def trace(self, target: str | os.PathLike[str]) -> GitIgnoreTrace:
+    def trace(self, target: PathInput) -> GitIgnoreTrace:
         """Return the decision and matching-rule trace for one target.
 
         Backends that cannot enumerate every matching rule return their winning rule with
@@ -182,25 +207,25 @@ class IgnorePolicy(ABC):
         )
         return GitIgnoreTrace(decision=decision, matches=matches, complete=False)
 
-    def is_ignored(self, target: str | os.PathLike[str]) -> bool:
+    def is_ignored(self, target: PathInput) -> bool:
         """Return whether one target is ignored by this policy."""
         return self.explain(target).ignored
 
-    def is_ignored_many(self, targets: Iterable[str | os.PathLike[str]]) -> list[bool]:
+    def is_ignored_many(self, targets: Iterable[PathInput]) -> list[bool]:
         """Return ignore decisions in the same order as ``targets``."""
         return [decision.ignored for decision in self.explain_many(targets)]
 
     def iter_ignored(
-        self, targets: Iterable[str | os.PathLike[str]], *, batch_size: int = 256
+        self, targets: Iterable[PathInput], *, batch_size: int = 256
     ) -> Iterator[bool]:
         """Yield ignore decisions lazily in input order, querying bounded batches."""
         return (decision.ignored for decision in self.iter_explain(targets, batch_size=batch_size))
 
     @abstractmethod
-    def resolve_target(self, target: str | os.PathLike[str]) -> Path:
+    def resolve_target(self, target: PathInput) -> Path:
         """Resolve a target inside the policy root."""
 
-    def _walk_top(self, target: str | os.PathLike[str]) -> Path:
+    def _walk_top(self, target: PathInput) -> Path:
         return self.resolve_target(target)
 
     @abstractmethod
@@ -225,7 +250,7 @@ class GitIgnorePolicy(IgnorePolicy):
 
     def __init__(
         self,
-        root: str | os.PathLike[str],
+        root: PathInput,
         *,
         initial_excludes: Sequence[str] = _DEFAULT_INITIAL_EXCLUDES,
         matcher: GitIgnoreMatcher[Any] | None = None,
@@ -239,13 +264,13 @@ class GitIgnorePolicy(IgnorePolicy):
         )
         self._global_excludes = _default_global_excludes_path()
 
-    def explain(self, target: str | os.PathLike[str]) -> GitIgnoreDecision:
+    def explain(self, target: PathInput) -> GitIgnoreDecision:
         """Return the effective decision and matching policy source for one target."""
 
         resolved_target = self.resolve_target(target)
-        return self.decision(target=resolved_target, snapshot=_IgnoreSnapshot())
+        return self._decision(target=resolved_target, snapshot=_IgnoreSnapshot())
 
-    def trace(self, target: str | os.PathLike[str]) -> GitIgnoreTrace:
+    def trace(self, target: PathInput) -> GitIgnoreTrace:
         """Return matching source rules and identify the effective overlay."""
         resolved = self.resolve_target(target)
         snapshot = _IgnoreSnapshot()
@@ -292,18 +317,18 @@ class GitIgnorePolicy(IgnorePolicy):
         return GitIgnoreTrace(decision, trace_matches)
 
     def iter_explain(
-        self, targets: Iterable[str | os.PathLike[str]], *, batch_size: int = 256
+        self, targets: Iterable[PathInput], *, batch_size: int = 256
     ) -> Iterator[GitIgnoreDecision]:
         """Lazily evaluate targets against a shared per-iteration ignore snapshot."""
         _validate_targets(targets)
         _validate_batch_size(batch_size)
         snapshot = _IgnoreSnapshot()
         yield from (
-            self.decision(target=self.resolve_target(target), snapshot=snapshot)
+            self._decision(target=self.resolve_target(target), snapshot=snapshot)
             for target in targets
         )
 
-    def decision(self, *, target: Path, snapshot: _IgnoreSnapshot) -> GitIgnoreDecision:
+    def _decision(self, *, target: Path, snapshot: _IgnoreSnapshot) -> GitIgnoreDecision:
         """Evaluate a resolved target using an existing per-operation ignore snapshot."""
         relative = target.relative_to(self.root).as_posix()
         initial_match = _match_loaded_ignore(
@@ -331,12 +356,12 @@ class GitIgnorePolicy(IgnorePolicy):
     def _decisions(
         self, targets: Sequence[Path], snapshot: _IgnoreSnapshot
     ) -> tuple[GitIgnoreDecision, ...]:
-        return tuple(self.decision(target=target, snapshot=snapshot) for target in targets)
+        return tuple(self._decision(target=target, snapshot=snapshot) for target in targets)
 
-    def _walk_top(self, target: str | os.PathLike[str]) -> Path:
+    def _walk_top(self, target: PathInput) -> Path:
         return self.resolve_target(target)
 
-    def resolve_target(self, target: str | os.PathLike[str]) -> Path:
+    def resolve_target(self, target: PathInput) -> Path:
         """Resolve a target through symlinks and reject paths outside this policy root."""
         target_path = Path(target).expanduser()
         if not target_path.is_absolute():
@@ -360,7 +385,7 @@ class GitIgnoreWalker:
 
     def __init__(
         self,
-        root: str | os.PathLike[str],
+        root: PathInput,
         *,
         policy: IgnorePolicy | None = None,
         initial_excludes: Sequence[str] | None = None,
@@ -385,7 +410,7 @@ class GitIgnoreWalker:
 
     def iter_files(
         self,
-        top: str | os.PathLike[str] | None = None,
+        top: PathInput | None = None,
         *,
         topdown: bool = True,
         onerror: Callable[[OSError], object] | None = None,
@@ -403,7 +428,7 @@ class GitIgnoreWalker:
 
     def walk(
         self,
-        top: str | os.PathLike[str] | None = None,
+        top: PathInput | None = None,
         *,
         topdown: bool = True,
         onerror: Callable[[OSError], object] | None = None,
@@ -532,7 +557,7 @@ def _walk_pruned_bottom_up(
                 stack.append(_WalkStackEntry(child, None, None))
 
 
-def _resolve_root(root: str | os.PathLike[str]) -> Path:
+def _resolve_root(root: PathInput) -> Path:
     try:
         root_path = Path(root).expanduser().resolve()
         if not root_path.is_dir():
@@ -672,8 +697,8 @@ def _ancestor_directories(*, root: Path, target: Path) -> tuple[Path, ...]:
 
 
 def is_gitignored(
-    root: str | os.PathLike[str],
-    target: str | os.PathLike[str],
+    root: PathInput,
+    target: PathInput,
 ) -> bool:
     """Return whether ``target`` is ignored by the portable policy rooted at ``root``.
 

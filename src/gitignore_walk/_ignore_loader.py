@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Any, TypeVar, overload
 
 from ._ignore_file import DEFAULT_MATCHER
 from ._ignore_protocols import GitIgnoreMatcher
 from ._ignore_types import GitIgnoreFile, GitIgnoreSpec
+from ._paths import PathInput
 from .errors import GitIgnoreError
 
 SpecT = TypeVar("SpecT")
@@ -18,7 +18,7 @@ __all__ = ["load_gitignore"]
 
 @overload
 def load_gitignore(
-    path: Path,
+    path: PathInput,
     *,
     matcher: None = None,
     allow_symlink: bool = False,
@@ -27,7 +27,7 @@ def load_gitignore(
 
 @overload
 def load_gitignore(
-    path: Path,
+    path: PathInput,
     *,
     matcher: GitIgnoreMatcher[SpecT],
     allow_symlink: bool = False,
@@ -35,13 +35,15 @@ def load_gitignore(
 
 
 def load_gitignore(
-    path: Path,
+    path: PathInput,
     *,
     matcher: GitIgnoreMatcher[Any] | None = None,
     allow_symlink: bool = False,
 ) -> GitIgnoreFile[Any] | None:
     """Read and compile one ignore file, following symlinks only when requested."""
 
+    if not isinstance(path, Path):
+        path = Path(path)
     if matcher is None:
         matcher = DEFAULT_MATCHER
 
@@ -53,7 +55,7 @@ def load_gitignore(
         raise GitIgnoreError(
             f"unable to read Git-ignore source: {path}: {error}",
             operation="read",
-            path=os.fspath(path),
+            path=path,
         ) from error
 
     if path.name == ".gitignore":

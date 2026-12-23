@@ -4,6 +4,7 @@ from ._git import GitStandardPolicy
 from ._ignore_file import RegexMatcher, matches_gitignore, parse_gitignore
 from ._ignore_protocols import GitIgnoreMatcher
 from ._ignore_types import GitIgnoreMatch, GitIgnoreSpec
+from ._paths import PathInput
 from ._portable import (
     GitIgnoreDecision,
     GitIgnorePolicy,
@@ -30,6 +31,7 @@ __all__ = [
     "GitIgnoreWalker",
     "GitStandardPolicy",
     "IgnorePolicy",
+    "PathInput",
     "RegexMatcher",
     "is_gitignored",
     "matches_gitignore",

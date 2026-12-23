@@ -13,6 +13,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Final
 
+from ._paths import PathInput
 from ._portable import (
     _DEFAULT_INITIAL_EXCLUDES,
     GitIgnoreDecision,
@@ -64,10 +65,10 @@ class GitStandardPolicy(IgnorePolicy):
 
     def __init__(
         self,
-        root: str | os.PathLike[str],
+        root: PathInput,
         *,
         initial_excludes: Sequence[str] = _DEFAULT_INITIAL_EXCLUDES,
-        git_executable: str = "git",
+        git_executable: PathInput = "git",
         environment: Mapping[str, str] | None = None,
         timeout: float = 30.0,
     ) -> None:
@@ -75,7 +76,7 @@ class GitStandardPolicy(IgnorePolicy):
         super().__init__(root, initial_excludes=initial_excludes)
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be finite and positive")
-        self.git_executable = git_executable
+        self.git_executable = os.fspath(git_executable)
         self.timeout = timeout
         self._environment = dict(os.environ if environment is None else environment)
         for name in _REPOSITORY_ENVIRONMENT:
@@ -88,7 +89,7 @@ class GitStandardPolicy(IgnorePolicy):
                 f"Use walker.iter_files(top={str(self.root)!r}) for this subtree."
             )
 
-    def resolve_target(self, target: str | os.PathLike[str]) -> Path:
+    def resolve_target(self, target: PathInput) -> Path:
         """Keep Git's pathname identity; never traverse an intermediate symlink."""
 
         target_path = Path(target).expanduser()
@@ -104,20 +105,20 @@ class GitStandardPolicy(IgnorePolicy):
             parent = parent.parent
         return target_path
 
-    def _walk_top(self, target: str | os.PathLike[str]) -> Path:
+    def _walk_top(self, target: PathInput) -> Path:
         path = self.resolve_target(target)
         if path.is_symlink():
             raise ValueError("GitStandardPolicy walks cannot start at a symlink")
         return path
 
-    def explain(self, target: str | os.PathLike[str]) -> GitIgnoreDecision:
+    def explain(self, target: PathInput) -> GitIgnoreDecision:
         """Explain one path using a fresh Git process."""
 
         return self.explain_many((target,))[0]
 
     def explain_many(
         self,
-        targets: Iterable[str | os.PathLike[str]],
+        targets: Iterable[PathInput],
     ) -> list[GitIgnoreDecision]:
         """Explain an ordered batch in one Git process using NUL-safe input/output.
 
@@ -181,7 +182,7 @@ class GitStandardPolicy(IgnorePolicy):
         return [decisions[index] for index in range(len(resolved))]
 
     def iter_explain(
-        self, targets: Iterable[str | os.PathLike[str]], *, batch_size: int = 256
+        self, targets: Iterable[PathInput], *, batch_size: int = 256
     ) -> Iterator[GitIgnoreDecision]:
         """Query bounded batches lazily; each batch observes Git's current rules."""
         _validate_targets(targets)
@@ -192,7 +193,7 @@ class GitStandardPolicy(IgnorePolicy):
 
     def is_ignored_many(
         self,
-        targets: Iterable[str | os.PathLike[str]],
+        targets: Iterable[PathInput],
     ) -> list[bool]:
         """Return rule decisions in input order using one Git process."""
         return [decision.ignored for decision in self.explain_many(targets)]
@@ -201,12 +202,6 @@ class GitStandardPolicy(IgnorePolicy):
         self, targets: Sequence[Path], snapshot: _IgnoreSnapshot
     ) -> list[GitIgnoreDecision]:
         return self.explain_many(targets)
-
-    def decision(self, *, target: Path, snapshot: _IgnoreSnapshot) -> GitIgnoreDecision:
-        """Implement the policy hook; Git loads its own ignore state per query."""
-        # The portable walker supplies a per-operation snapshot. Native Git loads its
-        # own rules per process; never pretend this is the portable snapshot contract.
-        return self.explain(target)
 
     def _run(
         self,

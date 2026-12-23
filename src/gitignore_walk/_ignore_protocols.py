@@ -6,6 +6,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Protocol, TypeVar
 
+from ._paths import PathInput
+
 __all__ = ["GitIgnoreMatcher"]
 
 SpecT = TypeVar("SpecT")
@@ -45,7 +47,7 @@ class GitIgnoreMatcher(Protocol[SpecT]):
     def match(
         self,
         spec: SpecT,
-        relative: str,
+        relative: PathInput,
         *,
         source: str,
         is_directory: bool,

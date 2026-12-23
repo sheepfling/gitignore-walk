@@ -287,6 +287,24 @@ targets per Git process (256 by default). Both policies require an integer `batc
 raise `ValueError` when iteration starts. Git can observe changes between batches. Errors are raised
 when iteration reaches the affected target or batch; neither mode freezes the filesystem.
 
+## Path inputs and outputs
+
+Import `PathInput` from `gitignore_walk` to annotate a path accepted by the library.
+It means `str | os.PathLike[str]`, including `pathlib.Path` and custom text path-like objects.
+Batch inputs can mix these types. Patterns and source labels are strings.
+
+Policy roots, resolved targets, decision paths, walk directories and file paths are
+`pathlib.Path` objects. The names inside a walk row remain strings. Direct construction of
+`GitIgnoreDecision` and `GitIgnoreWalkEntry` converts paths without resolving relative inputs.
+`GitIgnoreError.path` is now a `Path` when available. Use `os.fspath(error.path)` after
+checking for `None` if you need text. The Git executable accepts `PathInput` and retains its
+text spelling so a command name such as `git` still uses the executable search path.
+
+Custom implementations of `GitIgnoreMatcher.match` should annotate `relative` as `PathInput`
+and use `os.fspath(relative)` if they require text. Policies still pass normalized relative
+strings to the matcher. Use `policy.explain(target)` for individual queries. The former
+`decision()` hook required a private snapshot and is now internal.
+
 ## Important behavior
 
 A few details are worth knowing before integrating the library:

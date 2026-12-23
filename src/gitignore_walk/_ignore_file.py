@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-import os
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Final, TypeVar
 
 from ._ignore_protocols import GitIgnoreMatcher
 from ._ignore_types import GitIgnoreFile, GitIgnoreMatch, GitIgnoreSpec
+from ._paths import PathInput
 from ._patterns import (
     GitIgnorePattern,
     GitIgnorePatternError,
+    match_normalized_entry,
     normalize_relative_path,
     parse_pattern_line,
 )
@@ -49,7 +50,7 @@ class RegexMatcher:
     def match(
         self,
         spec: GitIgnoreSpec,
-        relative: str,
+        relative: PathInput,
         *,
         source: str,
         is_directory: bool,
@@ -98,7 +99,7 @@ def parse_gitignore(lines: Iterable[str], *, source: str) -> GitIgnoreSpec:
 
 def matches_gitignore(
     spec: GitIgnoreSpec,
-    relative: str | os.PathLike[str],
+    relative: PathInput,
     *,
     is_directory: bool,
 ) -> bool:
@@ -106,7 +107,7 @@ def matches_gitignore(
 
     matched = DEFAULT_MATCHER.match(
         spec,
-        normalize_relative_path(relative),
+        relative,
         source="",
         is_directory=is_directory,
     )
@@ -115,7 +116,7 @@ def matches_gitignore(
 
 def match_gitignore_file(
     ignore_file: GitIgnoreFile[SpecT],
-    relative: str | os.PathLike[str],
+    relative: PathInput,
     *,
     is_directory: bool,
 ) -> GitIgnoreMatch | None:
@@ -130,7 +131,7 @@ def match_gitignore_file(
 
 
 def match_ignore_entry(
-    ignore_file: GitIgnoreFile[SpecT], relative: str, *, is_directory: bool
+    ignore_file: GitIgnoreFile[SpecT], relative: PathInput, *, is_directory: bool
 ) -> GitIgnoreMatch | None:
     """Match a single entry after the policy has resolved parents across all sources."""
     if type(ignore_file.matcher) is RegexMatcher and isinstance(ignore_file.spec, GitIgnoreSpec):
@@ -143,7 +144,7 @@ def match_ignore_entry(
 
 def _last_matching_pattern(
     spec: GitIgnoreSpec,
-    relative: str,
+    relative: PathInput,
     *,
     is_directory: bool,
 ) -> GitIgnorePattern | None:
@@ -168,7 +169,7 @@ def _entry_pattern(
         (
             pattern
             for pattern in spec.candidate_patterns(initials)
-            if pattern.matches_entry(path, is_directory=is_directory)
+            if match_normalized_entry(pattern, path, is_directory=is_directory)
         ),
         key=lambda pattern: pattern.source_line,
         default=None,

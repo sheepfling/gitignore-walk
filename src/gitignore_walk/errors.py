@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+from ._paths import PathInput
+
 
 class GitIgnoreError(RuntimeError):
     """Raised when an ignore policy cannot be interpreted safely.
@@ -17,13 +21,13 @@ class GitIgnoreError(RuntimeError):
         message: str,
         *,
         operation: str | None = None,
-        path: str | None = None,
+        path: PathInput | None = None,
         source: str | None = None,
     ) -> None:
         """Create an error with optional operation, path, and source context."""
         super().__init__(message)
         self.operation = operation
-        self.path = path
+        self.path = None if path is None else Path(path)
         self.source = source
 
 

@@ -17,9 +17,12 @@ from gitignore_walk import (
     GitIgnoreError,
     GitIgnorePolicy,
     GitIgnoreSpec,
+    GitIgnoreWalkEntry,
     GitIgnoreWalker,
     GitStandardPolicy,
     IgnorePolicy,
+    PathInput,
+    RegexMatcher,
     is_gitignored,
     matches_gitignore,
     parse_gitignore,
@@ -92,7 +95,61 @@ class RepositoryCase:
         return path
 
 
+class TextPath:
+    """An os.PathLike that has no pathlib methods or meaningful str conversion."""
+
+    def __init__(self, value: str) -> None:
+        self.value = value
+
+    def __fspath__(self) -> str:
+        return self.value
+
+
+@pytest.mark.parametrize("value", ["src/file.log", Path("src/file.log"), TextPath("src/file.log")])
+def test_public_path_inputs(value: PathInput) -> None:
+    expected = Path("src/file.log")
+    assert GitIgnoreDecision(value, True).path == expected
+    assert GitIgnoreError("read", path=value).path == expected
+    names = ["child"]
+    entry = GitIgnoreWalkEntry(directory=value, dir_names=names, file_names=[])
+    assert entry.directory == expected
+    assert entry == (expected, names, [])
+    assert entry.dir_names is names
+
+    matcher = RegexMatcher()
+    spec = matcher.parse(["src/*.log"], source="fixture")
+    assert matches_gitignore(spec, value, is_directory=False)
+    assert spec.patterns[0].matches(value, is_directory=False)
+    assert spec.patterns[0].matches_entry(value, is_directory=False)
+    match = matcher.match(spec, value, source="fixture", is_directory=False)
+    assert match is not None and match.ignored
+
+
 class TestPolicyContract(RepositoryCase):
+    @pytest.mark.parametrize("native", [False, True])
+    def test_pathlike_inputs_and_path_outputs(self, native: bool) -> None:
+        root = TextPath(str(self.root))
+        if native:
+            self.init()
+            executable = shutil.which("git")
+            assert executable is not None
+            policy = GitStandardPolicy(root, git_executable=TextPath(executable))
+            assert policy.git_executable == executable
+        else:
+            policy = GitIgnorePolicy(root)
+        self.write(".gitignore", "*.log\n")
+        log = self.write("src/a.log")
+        keep = self.write("src/b.py")
+        target = TextPath("src/a.log")
+        assert is_gitignored(root, target)
+        assert policy.trace(target).decision.path == log
+        assert policy.explain(target).path == log
+        assert policy.is_ignored_many([target, "src/b.py", log]) == [True, False, True]
+        assert [d.path for d in policy.iter_explain([target, keep])] == [log, keep]
+        walker = GitIgnoreWalker(root, policy=policy)
+        assert list(walker.iter_files(TextPath("src"))) == [keep]
+        assert next(walker.walk(TextPath("src"))).directory == keep.parent
+
     @pytest.mark.parametrize("native", [False, True])
     def test_directory_negation_only_reopens_parent(self, native: bool) -> None:
         if native:

@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, NamedTuple
 
+from ._paths import PathInput
+
 
 class _PatternSyntax:
     """Named symbols for the Git-ignore syntax markers handled by this parser."""
@@ -47,7 +49,7 @@ class GitIgnorePattern:
     expression: re.Pattern[str]
     first_literal: str | None = None
 
-    def matches(self, relative: str | os.PathLike[str], *, is_directory: bool) -> bool:
+    def matches(self, relative: PathInput, *, is_directory: bool) -> bool:
         """Return whether this rule matches a path relative to its ignore-file scope."""
 
         path = normalize_relative_path(relative)
@@ -55,16 +57,26 @@ class GitIgnorePattern:
             return False
         parts = path.split("/")
         return any(
-            self.matches_entry("/".join(parts[:end]), is_directory=end < len(parts) or is_directory)
+            match_normalized_entry(
+                self, "/".join(parts[:end]), is_directory=end < len(parts) or is_directory
+            )
             for end in range(1, len(parts) + 1)
         )
 
-    def matches_entry(self, path: str, *, is_directory: bool) -> bool:
-        """Match one normalized entry without inheriting a decision from a parent."""
-        if self.directory_only and not is_directory:
-            return False
-        candidate = path.rpartition("/")[2] if self.basename_only else path
-        return self.expression.fullmatch(candidate) is not None
+    def matches_entry(self, path: PathInput, *, is_directory: bool) -> bool:
+        """Check one relative entry without testing its parents."""
+        normalized = normalize_relative_path(path)
+        return bool(normalized) and match_normalized_entry(
+            self, normalized, is_directory=is_directory
+        )
+
+
+def match_normalized_entry(pattern: GitIgnorePattern, path: str, *, is_directory: bool) -> bool:
+    """Match one normalized entry without inheriting a decision from a parent."""
+    if pattern.directory_only and not is_directory:
+        return False
+    candidate = path.rpartition("/")[2] if pattern.basename_only else path
+    return pattern.expression.fullmatch(candidate) is not None
 
 
 class _CharacterClass(NamedTuple):
@@ -251,7 +263,7 @@ def _character_class(pattern: str, start: int) -> _CharacterClass:
     return _CharacterClass(f"(?!/)[{'^' if negate else ''}{''.join(content)}]", close)
 
 
-def normalize_relative_path(relative: str | os.PathLike[str]) -> str:
+def normalize_relative_path(relative: PathInput) -> str:
     """Normalize a relative ignore candidate to slash-separated form.
 
     Empty paths stay empty. Absolute paths, drive-qualified paths, and parent traversal are
