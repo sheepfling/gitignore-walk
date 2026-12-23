@@ -2,17 +2,15 @@
 
 from __future__ import annotations
 
-# Internal implementation modules share private policy hooks, not public APIs.
-# pyright: reportPrivateUsage=false
 import errno
 import os
 import stat
 import sys
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Final, Literal, NamedTuple, cast
+from typing import Any, Final, Literal, NamedTuple, TypeAlias, get_args
 
 from ._ignore_file import DEFAULT_MATCHER, match_gitignore_file, match_ignore_entry
 from ._ignore_loader import load_gitignore
@@ -22,7 +20,10 @@ from ._paths import PathInput
 from .environment import EnvVar
 from .errors import GitIgnoreError
 
-_DEFAULT_INITIAL_EXCLUDES: Final = (".git",)
+WalkSelection: TypeAlias = Literal["included", "ignored", "all"]
+
+DEFAULT_INITIAL_EXCLUDES: Final = (".git",)
+_INITIAL_SOURCE: Final = "initial Git-ignore exclusions"
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,7 +31,7 @@ class GitIgnoreDecision:
     """Explain one target's effective Git-ignore decision.
 
     Attributes:
-        path: Resolved target path.
+        path: Target converted to a Path. Policy queries supply a resolved path.
         ignored: Whether the effective rule excludes the target.
         source: Origin of the effective rule, or ``None`` when no rule matched.
         pattern: Text of the effective rule, or ``None`` when no rule matched.
@@ -51,6 +52,7 @@ class GitIgnoreDecision:
         pattern: str | None = None,
         line: int | None = None,
     ) -> None:
+        """Accept general path inputs while keeping the frozen path field concrete."""
         object.__setattr__(self, "path", path if isinstance(path, Path) else Path(path))
         object.__setattr__(self, "ignored", ignored)
         object.__setattr__(self, "source", source)
@@ -112,6 +114,7 @@ class GitIgnoreWalkEntry(_WalkEntry):
     def __new__(
         cls, directory: PathInput, dir_names: list[str], file_names: list[str]
     ) -> GitIgnoreWalkEntry:
+        """Normalize the directory and preserve the caller's mutable pruning list."""
         path = directory if isinstance(directory, Path) else Path(directory)
         return super().__new__(cls, path, dir_names, file_names)
 
@@ -123,18 +126,18 @@ class _RepositoryMetadata(NamedTuple):
 
 class _WalkStackEntry(NamedTuple):
     directory: str
-    names: list[str] | None
-    files: list[str] | None
+    names: list[str]
+    files: list[str]
 
 
-def _validate_targets(targets: Iterable[PathInput]) -> None:
+def validate_targets(targets: Iterable[PathInput]) -> None:
     if isinstance(targets, str):
         raise TypeError(
             "pass a collection of targets such as [path], or use explain() or is_ignored()"
         )
 
 
-def _validate_batch_size(batch_size: object) -> None:
+def validate_batch_size(batch_size: object) -> None:
     if isinstance(batch_size, bool) or not isinstance(batch_size, int):
         raise TypeError("batch_size must be an integer")
     if not 1 <= batch_size <= sys.maxsize:
@@ -153,19 +156,21 @@ class IgnorePolicy(ABC):
         self,
         root: PathInput,
         *,
-        initial_excludes: Sequence[str] = _DEFAULT_INITIAL_EXCLUDES,
+        initial_excludes: Iterable[str] = DEFAULT_INITIAL_EXCLUDES,
         matcher: GitIgnoreMatcher[Any] | None = None,
     ) -> None:
         """Set the policy root, baseline exclusions, and optional matcher backend."""
         if isinstance(initial_excludes, str):
             raise TypeError(
-                "initial_excludes must be a sequence of rules such as ('.git', '*.log')"
+                "initial_excludes must be an iterable of rules such as ('.git', '*.log')"
             )
+        # A policy accepts any backend's compiled spec. Each GitIgnoreFile keeps
+        # the parsed value paired with the matcher that produced it.
         self.matcher: GitIgnoreMatcher[Any] = DEFAULT_MATCHER if matcher is None else matcher
         self.root: Path = _resolve_root(root)
         self._initial_excludes: GitIgnoreFile[Any] = GitIgnoreFile(
-            source="initial Git-ignore exclusions",
-            spec=self.matcher.parse(initial_excludes, source="initial Git-ignore exclusions"),
+            source=_INITIAL_SOURCE,
+            spec=self.matcher.parse(initial_excludes, source=_INITIAL_SOURCE),
             matcher=self.matcher,
         )
 
@@ -177,7 +182,11 @@ class IgnorePolicy(ABC):
     def iter_explain(
         self, targets: Iterable[PathInput], *, batch_size: int = 256
     ) -> Iterator[GitIgnoreDecision]:
-        """Lazily explain targets in input order."""
+        """Lazily explain targets in input order.
+
+        Implementations may group queries into batches. The built-in policies require
+        an integer batch size between 1 and sys.maxsize, excluding booleans.
+        """
 
     def explain_many(self, targets: Iterable[PathInput]) -> list[GitIgnoreDecision]:
         """Explain targets in input order."""
@@ -187,17 +196,17 @@ class IgnorePolicy(ABC):
         """Return the decision and matching-rule trace for one target.
 
         Backends that cannot enumerate every matching rule return their winning rule with
-        ``complete=False``.
+        ``complete=False``. A decision without complete rule provenance has no trace match.
         """
         decision = self.explain(target)
         matches = (
             ()
-            if decision.source is None
+            if decision.source is None or decision.pattern is None or decision.line is None
             else (
                 GitIgnoreTraceMatch(
                     source=decision.source,
-                    pattern=decision.pattern or "",
-                    line=decision.line or 0,
+                    pattern=decision.pattern,
+                    line=decision.line,
                     ignored=decision.ignored,
                     effective=True,
                 ),
@@ -242,7 +251,7 @@ class GitIgnorePolicy(IgnorePolicy):
     overrides and conditional includes are intentionally outside this portable scope.
 
     ``initial_excludes`` are applied as a hard baseline before those sources and default to
-    ``(".git",)``. Supplying a sequence replaces that default; use an empty sequence to remove it.
+    ``(".git",)``. An iterable replaces that default. Pass an empty iterable to remove it.
     A matching baseline exclusion remains ignored regardless of later ignore rules.
     """
 
@@ -250,7 +259,7 @@ class GitIgnorePolicy(IgnorePolicy):
         self,
         root: PathInput,
         *,
-        initial_excludes: Sequence[str] = _DEFAULT_INITIAL_EXCLUDES,
+        initial_excludes: Iterable[str] = DEFAULT_INITIAL_EXCLUDES,
         matcher: GitIgnoreMatcher[Any] | None = None,
     ) -> None:
         """Create a portable policy rooted at ``root`` with optional baseline rules and matcher."""
@@ -264,14 +273,13 @@ class GitIgnorePolicy(IgnorePolicy):
 
     def explain(self, target: PathInput) -> GitIgnoreDecision:
         """Return the effective decision and matching policy source for one target."""
-
         resolved_target = self.resolve_target(target)
-        return self._decision(target=resolved_target, snapshot=_IgnoreSnapshot())
+        return self._decision(target=resolved_target, snapshot=_IgnoreSnapshot(self.matcher))
 
     def trace(self, target: PathInput) -> GitIgnoreTrace:
-        """Return matching source rules and identify the effective overlay."""
+        """Return matching rules by source, marking the rule that determines inclusion."""
         resolved = self.resolve_target(target)
-        snapshot = _IgnoreSnapshot()
+        snapshot = _IgnoreSnapshot(self.matcher)
         relative = resolved.relative_to(self.root).as_posix()
         matches: list[GitIgnoreMatch] = []
         initial = match_gitignore_file(
@@ -286,20 +294,12 @@ class GitIgnorePolicy(IgnorePolicy):
                 snapshot=snapshot,
                 global_excludes=self._global_excludes,
                 repository_excludes=self._repository_excludes,
-                matcher=self.matcher,
             )
         )
-        effective_index = next(
-            (
-                i
-                for i, match in enumerate(matches)
-                if match.source == "initial Git-ignore exclusions" and match.ignored
-            ),
-            len(matches) - 1,
-        )
+        effective_index = 0 if initial is not None and initial.ignored else len(matches) - 1
         if matches:
             match = matches[effective_index]
-            decision = _decision_from_match(path=resolved, match=match)
+            decision = decision_from_match(path=resolved, match=match)
         else:
             decision = GitIgnoreDecision(path=resolved, ignored=False)
         trace_matches = tuple(
@@ -318,9 +318,9 @@ class GitIgnorePolicy(IgnorePolicy):
         self, targets: Iterable[PathInput], *, batch_size: int = 256
     ) -> Iterator[GitIgnoreDecision]:
         """Lazily evaluate targets against a shared per-iteration ignore snapshot."""
-        _validate_targets(targets)
-        _validate_batch_size(batch_size)
-        snapshot = _IgnoreSnapshot()
+        validate_targets(targets)
+        validate_batch_size(batch_size)
+        snapshot = _IgnoreSnapshot(self.matcher)
         yield from (
             self._decision(target=self.resolve_target(target), snapshot=snapshot)
             for target in targets
@@ -335,29 +335,25 @@ class GitIgnorePolicy(IgnorePolicy):
             is_directory=target.is_dir(),
         )
         if initial_match is not None and initial_match.ignored:
-            return _decision_from_match(path=target, match=initial_match)
+            return decision_from_match(path=target, match=initial_match)
 
-        policy_match = _gitignore_path_decision(
+        matches = _gitignore_path_matches(
             root=self._repository_root,
             target=target,
             snapshot=snapshot,
             global_excludes=self._global_excludes,
             repository_excludes=self._repository_excludes,
-            matcher=self.matcher,
         )
-        if policy_match is not None:
-            return _decision_from_match(path=target, match=policy_match)
+        if matches:
+            return decision_from_match(path=target, match=matches[-1])
         if initial_match is not None:
-            return _decision_from_match(path=target, match=initial_match)
+            return decision_from_match(path=target, match=initial_match)
         return GitIgnoreDecision(path=target, ignored=False)
 
     def _decisions(
         self, targets: Sequence[Path], snapshot: _IgnoreSnapshot
     ) -> tuple[GitIgnoreDecision, ...]:
         return tuple(self._decision(target=target, snapshot=snapshot) for target in targets)
-
-    def _walk_top(self, target: PathInput) -> Path:
-        return self.resolve_target(target)
 
     def resolve_target(self, target: PathInput) -> Path:
         """Resolve a target through symlinks and reject paths outside this policy root."""
@@ -367,7 +363,11 @@ class GitIgnorePolicy(IgnorePolicy):
         try:
             target_path = target_path.resolve()
         except (OSError, RuntimeError) as error:
-            raise GitIgnoreError(f"unable to resolve Git-ignore target: {error}") from error
+            raise GitIgnoreError(
+                f"unable to resolve Git-ignore target: {error}",
+                operation="resolve",
+                path=target_path,
+            ) from error
         if not target_path.is_relative_to(self.root):
             raise ValueError(f"target must be inside repository root: {target_path}")
         return target_path
@@ -386,7 +386,7 @@ class GitIgnoreWalker:
         root: PathInput,
         *,
         policy: IgnorePolicy | None = None,
-        initial_excludes: Sequence[str] | None = None,
+        initial_excludes: Iterable[str] | None = None,
         matcher: GitIgnoreMatcher[Any] | None = None,
     ) -> None:
         """Bind a root to a policy, or create a portable policy for that root."""
@@ -397,7 +397,7 @@ class GitIgnoreWalker:
             policy = GitIgnorePolicy(
                 resolved_root,
                 initial_excludes=(
-                    _DEFAULT_INITIAL_EXCLUDES if initial_excludes is None else initial_excludes
+                    DEFAULT_INITIAL_EXCLUDES if initial_excludes is None else initial_excludes
                 ),
                 matcher=matcher,
             )
@@ -412,10 +412,9 @@ class GitIgnoreWalker:
         *,
         topdown: bool = True,
         onerror: Callable[[OSError], object] | None = None,
-        selection: Literal["included", "ignored", "all"] = "included",
+        selection: WalkSelection = "included",
     ) -> Iterator[Path]:
-        """Yield files from :meth:`walk` without exposing directory lists."""
-
+        """Yield files from `walk` without exposing directory lists."""
         for directory, _, filenames in self.walk(
             top,
             topdown=topdown,
@@ -430,20 +429,27 @@ class GitIgnoreWalker:
         *,
         topdown: bool = True,
         onerror: Callable[[OSError], object] | None = None,
-        selection: Literal["included", "ignored", "all"] = "included",
+        selection: WalkSelection = "included",
     ) -> Iterator[GitIgnoreWalkEntry]:
         """Walk regular repository entries with an ``os.walk``-style result.
 
         Select included entries by default, ignored entries with ``selection="ignored"``, or both
         with ``selection="all"``. Symlinks and special files are always omitted. An ignored-only
         walk still traverses unignored directories to find ignored descendants.
-        A missing or non-directory start raises OSError unless handled by onerror.
-        """
 
-        if selection not in ("included", "ignored", "all"):
+        Raises:
+            ValueError: The selection is unknown or the start is outside the policy root.
+            OSError: The start is invalid and no error callback handles the failure.
+            GitIgnoreError: Matching or inspecting a discovered entry fails.
+        """
+        if selection not in get_args(WalkSelection):
             raise ValueError(f"unknown walk selection: {selection!r}")
         ignored = None if selection == "all" else selection == "ignored"
-        top_path = self.policy._walk_top(self.root if top is None else top)
+        # These two policy hooks are shared only with the walker. Exposing them would
+        # require downstream policies to know about the private snapshot type.
+        walk_top = self.policy._walk_top  # pyright: ignore[reportPrivateUsage]
+        decide = self.policy._decisions  # pyright: ignore[reportPrivateUsage]
+        top_path = walk_top(self.root if top is None else top)
         try:
             if not stat.S_ISDIR(top_path.stat().st_mode):
                 raise NotADirectoryError(errno.ENOTDIR, os.strerror(errno.ENOTDIR), str(top_path))
@@ -452,12 +458,8 @@ class GitIgnoreWalker:
                 raise
             onerror(error)
             return
-        snapshot = _IgnoreSnapshot()
-        if (
-            ignored is False
-            and top_path != self.root
-            and self.policy._decisions((top_path,), snapshot)[0].ignored
-        ):
+        snapshot = _IgnoreSnapshot(self.policy.matcher)
+        if ignored is False and top_path != self.root and decide((top_path,), snapshot)[0].ignored:
             return
 
         def included_directories(parent_directory: str, child_names: list[str]) -> list[str]:
@@ -465,12 +467,12 @@ class GitIgnoreWalker:
             regular_children = [
                 name
                 for name in child_names
-                if _is_regular_directory(parent_path / name, onerror=onerror)
+                if stat.S_ISDIR(_entry_mode(parent_path / name, onerror=onerror))
             ]
             child_paths = [
                 self.policy.resolve_target(parent_path / name) for name in regular_children
             ]
-            child_decisions = self.policy._decisions(child_paths, snapshot)
+            child_decisions = decide(child_paths, snapshot)
             return [
                 name
                 for name, decision in zip(regular_children, child_decisions, strict=True)
@@ -487,10 +489,14 @@ class GitIgnoreWalker:
         for directory, dir_names, filenames in entries:
             current = Path(directory)
             safe_dir_names = [
-                name for name in dir_names if _is_regular_directory(current / name, onerror=onerror)
+                name
+                for name in dir_names
+                if stat.S_ISDIR(_entry_mode(current / name, onerror=onerror))
             ]
             safe_filenames = [
-                name for name in filenames if _is_regular_file(current / name, onerror=onerror)
+                name
+                for name in filenames
+                if stat.S_ISREG(_entry_mode(current / name, onerror=onerror))
             ]
             dir_names[:] = safe_dir_names
 
@@ -502,7 +508,7 @@ class GitIgnoreWalker:
                 self.policy.resolve_target(current / name)
                 for name in (*safe_dir_names, *safe_filenames)
             )
-            decisions = self.policy._decisions(paths, snapshot)
+            decisions = decide(paths, snapshot)
             directory_decisions = decisions[: len(safe_dir_names)]
             file_decisions = decisions[len(safe_dir_names) :]
             matching_dirs = [
@@ -531,28 +537,22 @@ def _walk_pruned_bottom_up(
     included_directories: Callable[[str, list[str]], list[str]],
 ) -> Iterator[tuple[str, list[str], list[str]]]:
     """Yield bottom-up rows while pruning excluded directories before descent."""
-    stack = [_WalkStackEntry(os.fspath(top), None, None)]
+    stack: list[str | _WalkStackEntry] = [os.fspath(top)]
     while stack:
-        directory, names, files = stack.pop()
-        if names is not None and files is not None:
-            yield directory, names, files
+        directory = stack.pop()
+        if isinstance(directory, _WalkStackEntry):
+            yield directory
             continue
-        walk = cast(
-            Generator[tuple[str, list[str], list[str]], None, None],
-            os.walk(directory, topdown=True, onerror=onerror, followlinks=False),
-        )
-        try:
-            _, names, files = next(walk)
-        except StopIteration:
+        row = next(os.walk(directory, onerror=onerror, followlinks=False), None)
+        if row is None:
             continue
-        finally:
-            walk.close()
+        _, names, files = row
         names[:] = included_directories(directory, names)
         stack.append(_WalkStackEntry(directory, names, files))
         for name in reversed(names):
             child = os.path.join(directory, name)
             if not os.path.islink(child):
-                stack.append(_WalkStackEntry(child, None, None))
+                stack.append(child)
 
 
 def _resolve_root(root: PathInput) -> Path:
@@ -561,13 +561,14 @@ def _resolve_root(root: PathInput) -> Path:
         if not root_path.is_dir():
             raise ValueError(f"repository root must be a directory: {root_path}")
     except (OSError, RuntimeError) as error:
-        raise GitIgnoreError(f"unable to resolve Git-ignore path: {error}") from error
+        raise GitIgnoreError(
+            f"unable to resolve Git-ignore path: {error}", operation="resolve", path=root
+        ) from error
     return root_path
 
 
 def _find_repository_metadata(start: Path) -> _RepositoryMetadata | None:
     """Find a worktree marker at ``start`` or an ancestor without invoking Git."""
-
     for candidate_root in (start, *start.parents):
         marker = candidate_root / ".git"
         if marker.is_dir():
@@ -627,28 +628,19 @@ def _default_global_excludes_path() -> Path | None:
         return None
 
 
-def _is_regular_directory(path: Path, *, onerror: Callable[[OSError], object] | None) -> bool:
+def _entry_mode(path: Path, *, onerror: Callable[[OSError], object] | None) -> int:
+    """Inspect the entry itself so symlinks never inherit their target's type."""
     try:
-        if path.is_symlink():
-            return False
-        return stat.S_ISDIR(path.stat().st_mode)
+        return path.lstat().st_mode
     except OSError as error:
         if onerror is not None:
             onerror(error)
-            return False
-        raise GitIgnoreError(f"unable to inspect Git-ignore walk entry: {path}: {error}") from error
-
-
-def _is_regular_file(path: Path, *, onerror: Callable[[OSError], object] | None) -> bool:
-    try:
-        if path.is_symlink():
-            return False
-        return stat.S_ISREG(path.stat().st_mode) and path.is_file()
-    except OSError as error:
-        if onerror is not None:
-            onerror(error)
-            return False
-        raise GitIgnoreError(f"unable to inspect Git-ignore walk entry: {path}: {error}") from error
+            return 0
+        raise GitIgnoreError(
+            f"unable to inspect Git-ignore walk entry: {path}: {error}",
+            operation="inspect",
+            path=path,
+        ) from error
 
 
 def _new_ignore_specs() -> dict[tuple[Path, bool], GitIgnoreFile[Any] | None]:
@@ -659,6 +651,7 @@ def _new_ignore_specs() -> dict[tuple[Path, bool], GitIgnoreFile[Any] | None]:
 class _IgnoreSnapshot:
     """One consistent, per-operation view of repository ignore files."""
 
+    matcher: GitIgnoreMatcher[Any]
     specs: dict[tuple[Path, bool], GitIgnoreFile[Any] | None] = field(
         default_factory=_new_ignore_specs
     )
@@ -667,14 +660,13 @@ class _IgnoreSnapshot:
         self,
         path: Path,
         *,
-        matcher: GitIgnoreMatcher[Any] = DEFAULT_MATCHER,
         allow_symlink: bool = False,
     ) -> GitIgnoreFile[Any] | None:
         key = path, allow_symlink
         if key not in self.specs:
             self.specs[key] = load_gitignore(
                 path,
-                matcher=matcher,
+                matcher=self.matcher,
                 allow_symlink=allow_symlink,
             )
         return self.specs[key]
@@ -682,7 +674,6 @@ class _IgnoreSnapshot:
 
 def _ancestor_directories(*, root: Path, target: Path) -> tuple[Path, ...]:
     """Return target-parent directories from the repository root outward."""
-
     directories: list[Path] = []
     current = target.parent
     while current.is_relative_to(root):
@@ -703,45 +694,22 @@ def is_gitignored(
     ``root`` and ``target`` may be strings or path-like objects. Relative targets are interpreted
     relative to ``root``. When an enclosing Git worktree is found, its applicable ancestor
     ``.gitignore`` files and ``info/exclude`` are considered along with the conventional user-global
-    ignore file. The target must be inside ``root``; passing an outside path
-    raises :class:`ValueError`.
-    Ignore-file read and parse failures raise :class:`GitIgnoreError`.
+    ignore file.
+
+    Raises:
+        ValueError: The root is invalid or the target lies outside it.
+        GitIgnoreError: Path resolution, reading or parsing fails.
     """
-
     return GitIgnorePolicy(root).is_ignored(target)
-
-
-def _gitignore_path_decision(
-    *,
-    root: Path,
-    target: Path,
-    snapshot: _IgnoreSnapshot | None = None,
-    global_excludes: Path | None = None,
-    repository_excludes: Path | None = None,
-    matcher: GitIgnoreMatcher[Any] = DEFAULT_MATCHER,
-) -> GitIgnoreMatch | None:
-    """Return the effective match for one target, including a negation."""
-    matches = _gitignore_path_matches(
-        root=root,
-        target=target,
-        snapshot=snapshot,
-        global_excludes=global_excludes,
-        repository_excludes=repository_excludes,
-        matcher=matcher,
-    )
-    if not matches:
-        return None
-    return matches[-1]
 
 
 def _gitignore_path_matches(
     *,
     root: Path,
     target: Path,
-    snapshot: _IgnoreSnapshot | None,
+    snapshot: _IgnoreSnapshot,
     global_excludes: Path | None,
     repository_excludes: Path | None,
-    matcher: GitIgnoreMatcher[Any],
 ) -> list[GitIgnoreMatch]:
     """Collect each applicable source's final matching rule in precedence order."""
     directories = _ancestor_directories(root=root, target=target)
@@ -757,7 +725,6 @@ def _gitignore_path_matches(
             root=root,
             global_excludes=global_excludes,
             repository_excludes=repository_excludes,
-            matcher=matcher,
         )
         if ancestor_matches and ancestor_matches[-1].ignored:
             return ancestor_matches
@@ -769,7 +736,6 @@ def _gitignore_path_matches(
         root=root,
         global_excludes=global_excludes,
         repository_excludes=repository_excludes,
-        matcher=matcher,
     )
 
 
@@ -778,32 +744,23 @@ def _gitignore_matches_for_path(
     roots: Sequence[Path],
     path: Path,
     is_directory: bool,
-    snapshot: _IgnoreSnapshot | None,
+    snapshot: _IgnoreSnapshot,
     root: Path,
     global_excludes: Path | None,
     repository_excludes: Path | None,
-    matcher: GitIgnoreMatcher[Any],
 ) -> list[GitIgnoreMatch]:
     matches: list[GitIgnoreMatch] = []
     relative_to_root = path.relative_to(root).as_posix()
     for exclude_path in (global_excludes, repository_excludes):
         if exclude_path is None:
             continue
-        loaded = (
-            load_gitignore(exclude_path, matcher=matcher, allow_symlink=True)
-            if snapshot is None
-            else snapshot.load(exclude_path, matcher=matcher, allow_symlink=True)
-        )
+        loaded = snapshot.load(exclude_path, allow_symlink=True)
         if loaded is not None:
             matched = match_ignore_entry(loaded, relative_to_root, is_directory=is_directory)
             if matched is not None:
                 matches.append(matched)
     for ignore_root in roots:
-        loaded = (
-            load_gitignore(ignore_root / ".gitignore", matcher=matcher)
-            if snapshot is None
-            else snapshot.load(ignore_root / ".gitignore", matcher=matcher)
-        )
+        loaded = snapshot.load(ignore_root / ".gitignore")
         if loaded is not None:
             matched = match_ignore_entry(
                 loaded, path.relative_to(ignore_root).as_posix(), is_directory=is_directory
@@ -813,7 +770,7 @@ def _gitignore_matches_for_path(
     return matches
 
 
-def _decision_from_match(*, path: Path, match: GitIgnoreMatch) -> GitIgnoreDecision:
+def decision_from_match(*, path: Path, match: GitIgnoreMatch) -> GitIgnoreDecision:
     return GitIgnoreDecision(
         path=path,
         ignored=match.ignored,

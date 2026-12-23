@@ -14,6 +14,7 @@ from ._portable import (
     GitIgnoreWalkEntry,
     GitIgnoreWalker,
     IgnorePolicy,
+    WalkSelection,
     is_gitignored,
 )
 from .errors import GitIgnoreError, GitIgnoreParseError
@@ -35,6 +36,7 @@ __all__ = [
     "IgnorePolicy",
     "PathInput",
     "RegexMatcher",
+    "WalkSelection",
     "is_gitignored",
     "matches_gitignore",
     "parse_gitignore",

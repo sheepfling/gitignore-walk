@@ -208,7 +208,7 @@ for directory, dir_names, file_names in walker.walk():
     print(directory, file_names)
 ```
 
-The `selection` parameter controls which entries are returned:
+The `selection` parameter accepts the values defined by `gitignore_walk.WalkSelection`.
 
 | Value        | Behavior                           |
 | ------------ | ---------------------------------- |
@@ -332,7 +332,8 @@ excluded. Use `src/*` followed by `!src/debug.log` to keep just that file. Conve
 reopens the directory without cancelling a rule like `*.log` on its contents. The same parent
 rule applies within `initial_excludes`.
 
-**Baseline exclusions.** Both policies treat `initial_excludes` as hard exclusions. A positive
+**Baseline exclusions.** Both policies accept an iterable of rules for `initial_excludes`,
+including a generator. The built-in matcher consumes it once at construction. A positive
 baseline match cannot be overridden by later Git-ignore negation rules.
 
 **Symlinks.** Discovered symlinks are omitted from traversal. Following symlinks is unsupported.
@@ -347,8 +348,15 @@ not provide an atomic snapshot of a changing directory tree.
 scan failures are skipped by default. Supply an `onerror` callback that raises the error if
 your application requires a complete scan.
 
-**Errors.** Matching, decoding, configuration, and subprocess failures are reported rather than
-silently ignored. The Git-native policy does not automatically fall back to portable evaluation.
+**Policy errors.** Catch `GitIgnoreError` for ignore-file and Git failures. Its `operation`
+identifies the failed step, such as `read`, `inspect`, `rev-parse` or `check-ignore`.
+The optional `path` identifies the affected entry, ignore file or working directory.
+The optional `source` is a human-readable rule source. Treat diagnostics as read-only.
+The original exception is available as `__cause__` when a lower-level exception was translated.
+
+Catch `GitIgnoreParseError` before its base class `GitIgnoreError` for malformed patterns.
+It provides a required `source`, one-based `line`, offending `pattern` and a `reason`.
+The Git-native policy never falls back to portable evaluation.
 
 **Platform differences.** Pathname interpretation and filesystem behavior can differ between POSIX
 and Windows, particularly for filenames Windows cannot ordinarily represent.

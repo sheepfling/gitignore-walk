@@ -32,7 +32,7 @@ class RegexMatcher:
     name: str = "regex"
 
     def parse(self, lines: Iterable[str], *, source: str) -> GitIgnoreSpec:
-        """Parse ignore-file lines into the bundled :class:`GitIgnoreSpec`."""
+        """Parse ignore-file lines into the bundled `GitIgnoreSpec`."""
         return parse_gitignore(lines, source=source)
 
     def match(
@@ -64,8 +64,16 @@ DEFAULT_MATCHER: Final = RegexMatcher()
 
 
 def parse_gitignore(lines: Iterable[str], *, source: str) -> GitIgnoreSpec:
-    """Parse an ignore file and report malformed patterns with their source."""
+    """Compile ignore lines in order, preserving one-based line numbers.
 
+    Args:
+        lines: Individual rules, including any comments and blank lines.
+        source: A label identifying the input in diagnostics.
+
+    Raises:
+        TypeError: The caller passed unsplit text.
+        GitIgnoreParseError: A pattern could not be compiled.
+    """
     if isinstance(lines, str):
         raise TypeError("pass an iterable of lines such as text.splitlines()")
     patterns: list[GitIgnorePattern] = []
@@ -92,7 +100,6 @@ def matches_gitignore(
     is_directory: bool,
 ) -> bool:
     """Return whether the final matching pattern in one file ignores a path."""
-
     matched = DEFAULT_MATCHER.match(
         spec,
         relative,
@@ -109,7 +116,6 @@ def match_gitignore_file(
     is_directory: bool,
 ) -> GitIgnoreMatch | None:
     """Combine a file's ordered rules and return its final matching rule."""
-
     return ignore_file.matcher.match(
         ignore_file.spec,
         normalize_relative_path(relative),

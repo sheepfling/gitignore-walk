@@ -51,7 +51,6 @@ class GitIgnorePattern:
 
     def matches(self, relative: PathInput, *, is_directory: bool) -> bool:
         """Return whether this rule matches a path relative to its ignore-file scope."""
-
         path = normalize_relative_path(relative)
         if not path or path == ".":
             return False
@@ -86,7 +85,6 @@ class _CharacterClass(NamedTuple):
 
 def parse_pattern_line(line: str, *, source_line: int) -> GitIgnorePattern | None:
     """Parse one nonempty source line into a compiled pattern, if it is active."""
-
     value = line.rstrip("\r\n")
     if not value or value.startswith(_PatternSyntax.COMMENT):
         return None

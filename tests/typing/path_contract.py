@@ -13,6 +13,7 @@ from gitignore_walk import (
     GitIgnoreError,
     GitIgnoreMatch,
     GitIgnoreMatcher,
+    GitIgnoreParseError,
     GitIgnorePattern,
     GitIgnorePolicy,
     GitIgnoreSpec,
@@ -23,6 +24,7 @@ from gitignore_walk import (
     IgnorePolicy,
     PathInput,
     RegexMatcher,
+    WalkSelection,
     is_gitignored,
     matches_gitignore,
 )
@@ -45,11 +47,11 @@ def check_inputs(
     path: str | os.PathLike[str], spec: GitIgnoreSpec, matcher: GitIgnoreMatcher[GitIgnoreSpec]
 ) -> None:
     # Keep the input union independent of the alias so narrowing it fails this fixture.
-    check_policy(GitIgnorePolicy(path), path)
-    native = GitStandardPolicy(path, git_executable=path)
+    check_policy(GitIgnorePolicy(path, initial_excludes=iter([".git"])), path)
+    native = GitStandardPolicy(path, git_executable=path, initial_excludes=iter([".git"]))
     check_policy(native, path)
     assert_type(native.git_executable, str)
-    walker = GitIgnoreWalker(path)
+    walker = GitIgnoreWalker(path, initial_excludes=iter([".git"]))
     assert_type(walker.walk(path), Iterator[GitIgnoreWalkEntry])
     assert_type(walker.iter_files(path), Iterator[Path])
     assert_type(is_gitignored(path, path), bool)
@@ -63,6 +65,7 @@ def check_inputs(
             backend.match(spec, path, source="fixture", is_directory=False), GitIgnoreMatch | None
         )
     assert_type(GitIgnoreError("read", path=path).path, Path | None)
+    assert_type(GitIgnoreError("read").source, str | None)
     assert_type(GitIgnoreDecision(path, False).path, Path)
     row = GitIgnoreWalkEntry(path, [], [])
     assert_type(row.directory, Path)
@@ -70,3 +73,12 @@ def check_inputs(
     assert_type(directory, Path)
     assert_type(names, list[str])
     assert_type(files, list[str])
+
+
+def check_diagnostics_and_selection(
+    error: GitIgnoreParseError, walker: GitIgnoreWalker, selection: WalkSelection
+) -> None:
+    assert_type(error.source, str)
+    assert_type(error.line, int)
+    assert_type(walker.walk(selection=selection), Iterator[GitIgnoreWalkEntry])
+    assert_type(walker.iter_files(selection=selection), Iterator[Path])

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-# Internal implementation modules share private policy hooks, not public APIs.
-# pyright: reportPrivateUsage=false
 import math
 import os
 import subprocess
@@ -16,12 +14,12 @@ from typing import Final
 from ._ignore_file import match_gitignore_file
 from ._paths import PathInput
 from ._portable import (
-    _DEFAULT_INITIAL_EXCLUDES,
+    DEFAULT_INITIAL_EXCLUDES,
     GitIgnoreDecision,
     IgnorePolicy,
-    _decision_from_match,
-    _validate_batch_size,
-    _validate_targets,
+    decision_from_match,
+    validate_batch_size,
+    validate_targets,
 )
 from .environment import EnvVar
 from .errors import GitIgnoreError
@@ -66,7 +64,7 @@ class GitStandardPolicy(IgnorePolicy):
         self,
         root: PathInput,
         *,
-        initial_excludes: Sequence[str] = _DEFAULT_INITIAL_EXCLUDES,
+        initial_excludes: Iterable[str] = DEFAULT_INITIAL_EXCLUDES,
         git_executable: PathInput = "git",
         environment: Mapping[str, str] | None = None,
         timeout: float = 30.0,
@@ -76,7 +74,7 @@ class GitStandardPolicy(IgnorePolicy):
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be finite and positive")
         self.git_executable: str = os.fspath(git_executable)
-        self.timeout = timeout
+        self.timeout: float = timeout
         self._environment = dict(os.environ if environment is None else environment)
         for name in _REPOSITORY_ENVIRONMENT:
             self._environment.pop(name, None)
@@ -90,7 +88,6 @@ class GitStandardPolicy(IgnorePolicy):
 
     def resolve_target(self, target: PathInput) -> Path:
         """Keep Git's pathname identity; never traverse an intermediate symlink."""
-
         target_path = Path(target).expanduser()
         if not target_path.is_absolute():
             target_path = self.root / target_path
@@ -111,21 +108,19 @@ class GitStandardPolicy(IgnorePolicy):
         return path
 
     def explain(self, target: PathInput) -> GitIgnoreDecision:
-        """Explain one path using a fresh Git process."""
-
+        """Explain one path, invoking Git unless a baseline rule excludes it."""
         return self.explain_many((target,))[0]
 
     def explain_many(
         self,
         targets: Iterable[PathInput],
     ) -> list[GitIgnoreDecision]:
-        """Explain an ordered batch in one Git process using NUL-safe input/output.
+        """Explain an ordered batch in at most one Git process using NUL-safe input/output.
 
         This does not freeze the filesystem. A later batch sees changed ignore files.
         Caller baseline exclusions remain authoritative.
         """
-
-        _validate_targets(targets)
+        validate_targets(targets)
         resolved = tuple(self.resolve_target(target) for target in targets)
         if not resolved:
             return []
@@ -138,7 +133,7 @@ class GitStandardPolicy(IgnorePolicy):
                 is_directory=not path.is_symlink() and path.is_dir(),
             )
             if baseline is not None and baseline.ignored:
-                decisions[index] = _decision_from_match(path=path, match=baseline)
+                decisions[index] = decision_from_match(path=path, match=baseline)
             else:
                 pending.append((index, path))
         if not pending:
@@ -154,18 +149,34 @@ class GitStandardPolicy(IgnorePolicy):
         result = self._run(arguments, data=b"\0".join(relative) + b"\0", accepted=(0, 1))
         fields = result.stdout.split(b"\0")
         if fields[-1] != b"" or len(fields) != 4 * len(pending) + 1:
-            raise GitIgnoreError("Git returned an incomplete check-ignore response")
+            raise GitIgnoreError(
+                "Git returned an incomplete check-ignore response",
+                operation=arguments[0],
+                path=self.root,
+            )
         for batch_index, (original_index, path) in enumerate(pending):
             source, line, pattern, echoed = fields[batch_index * 4 : batch_index * 4 + 4]
             if echoed != relative[batch_index]:
-                raise GitIgnoreError("Git returned an unexpected check-ignore path")
+                raise GitIgnoreError(
+                    "Git returned an unexpected check-ignore path",
+                    operation=arguments[0],
+                    path=path,
+                )
             if source:
                 try:
                     line_number = int(line)
                 except ValueError as error:
-                    raise GitIgnoreError("Git returned an invalid ignore line number") from error
+                    raise GitIgnoreError(
+                        "Git returned an invalid ignore line number",
+                        operation=arguments[0],
+                        path=path,
+                    ) from error
                 if line_number < 1 or not pattern:
-                    raise GitIgnoreError("Git returned invalid ignore provenance")
+                    raise GitIgnoreError(
+                        "Git returned invalid ignore provenance",
+                        operation=arguments[0],
+                        path=path,
+                    )
                 decision = GitIgnoreDecision(
                     path=path,
                     ignored=not pattern.startswith(b"!"),
@@ -174,7 +185,9 @@ class GitStandardPolicy(IgnorePolicy):
                     line=line_number,
                 )
             elif line or pattern:
-                raise GitIgnoreError("Git returned incomplete ignore provenance")
+                raise GitIgnoreError(
+                    "Git returned incomplete ignore provenance", operation=arguments[0], path=path
+                )
             else:
                 decision = GitIgnoreDecision(path=path, ignored=False)
             decisions[original_index] = decision
@@ -184,18 +197,11 @@ class GitStandardPolicy(IgnorePolicy):
         self, targets: Iterable[PathInput], *, batch_size: int = 256
     ) -> Iterator[GitIgnoreDecision]:
         """Query bounded batches lazily; each batch observes Git's current rules."""
-        _validate_targets(targets)
-        _validate_batch_size(batch_size)
+        validate_targets(targets)
+        validate_batch_size(batch_size)
         iterator = iter(targets)
         while batch := list(islice(iterator, batch_size)):
             yield from self.explain_many(batch)
-
-    def is_ignored_many(
-        self,
-        targets: Iterable[PathInput],
-    ) -> list[bool]:
-        """Return rule decisions in input order using one Git process."""
-        return [decision.ignored for decision in self.explain_many(targets)]
 
     def _run(
         self,
@@ -214,8 +220,14 @@ class GitStandardPolicy(IgnorePolicy):
                 check=False,
             )
         except (OSError, subprocess.TimeoutExpired) as error:
-            raise GitIgnoreError(f"unable to execute Git ignore policy: {error}") from error
+            raise GitIgnoreError(
+                f"unable to execute Git ignore policy: {error}",
+                operation=arguments[0],
+                path=self.root,
+            ) from error
         if result.returncode not in accepted or result.stderr:
             detail = _decode_git_output(result.stderr).strip() or f"exit status {result.returncode}"
-            raise GitIgnoreError(f"Git ignore policy failed: {detail}")
+            raise GitIgnoreError(
+                f"Git ignore policy failed: {detail}", operation=arguments[0], path=self.root
+            )
         return result

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Final
 
 from ._paths import PathInput
 
@@ -28,8 +29,9 @@ class GitIgnoreError(RuntimeError):
     ) -> None:
         """Create an error with optional operation, path, and source context."""
         super().__init__(message)
-        self.operation = operation
-        self.path: Path | None = None if path is None else Path(path)
+        self.operation: Final[str | None] = operation
+        self.path: Final[Path | None] = None if path is None else Path(path)
+        # Preserve the public instance attribute and its serialized spelling.
         self.source = source
 
 
@@ -54,7 +56,7 @@ class GitIgnoreParseError(GitIgnoreError):
     ) -> None:
         """Create a parse error with source location and pattern details."""
         super().__init__(message, operation="parse", source=source)
-        self.source = source
-        self.line = line
-        self.pattern = pattern
-        self.reason = reason
+        self.source: str = source
+        self.line: Final[int] = line
+        self.pattern: Final[str] = pattern
+        self.reason: Final[str] = reason

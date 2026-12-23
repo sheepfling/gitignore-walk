@@ -34,12 +34,10 @@ class GitIgnoreMatcher(Protocol[SpecT]):
     @property
     def name(self) -> str:
         """Return a stable display name for the selected backend."""
-
         ...
 
     def parse(self, lines: Iterable[str], *, source: str) -> SpecT:
         """Compile ordered rules from one ignore file into this backend's spec type."""
-
         ...
 
     def match(
@@ -51,5 +49,4 @@ class GitIgnoreMatcher(Protocol[SpecT]):
         is_directory: bool,
     ) -> GitIgnoreMatch | None:
         """Return the final matching rule and provenance, or ``None`` if none match."""
-
         ...

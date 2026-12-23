@@ -53,6 +53,23 @@ The strict Pyright check covers the package and consumer examples under `tests/t
 The separate `--verifytypes` check inspects the public interface of the typed package.
 Tests also check public export lists and exercise a custom policy using only supported imports.
 
+## Python compatibility and API checks
+
+Python 3.12 is the development baseline. The published library supports Python 3.10 and 3.11,
+so project metadata, Ruff and Pyright target 3.10. Use `TypeAlias` and `TypeVar` until the
+minimum supported interpreter can parse Python 3.12 type statements and type parameters.
+Raising the minimum requires a deliberate compatibility change across packaging and CI.
+
+Ruff checks annotations, export ordering and Google-style docstrings. Tests check documentation
+on public re-exports whose definitions live in private modules. Review changes to supported
+imports, parameter types, return guarantees and diagnostics for compatibility, even when the
+type completeness score stays at 100%.
+
+The path record constructors accept general path inputs while storing concrete paths.
+Generated constructors cannot express both types. Walk entries also preserve tuple unpacking
+and mutable directory lists. Custom matchers own their compiled type. The policy accepts any
+such type and keeps each compiled value with its originating matcher.
+
 ## Commands
 
 | Command                                | Checks                                                                                                           |

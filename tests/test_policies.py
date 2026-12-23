@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import os
 import pkgutil
 import shutil
@@ -18,6 +19,7 @@ import gitignore_walk
 from gitignore_walk import (
     GitIgnoreDecision,
     GitIgnoreError,
+    GitIgnoreParseError,
     GitIgnorePattern,
     GitIgnorePolicy,
     GitIgnoreSpec,
@@ -136,8 +138,17 @@ def test_public_modules_declare_supported_exports() -> None:
             modules.append(import_module(f"gitignore_walk.{info.name}"))
     for module in modules:
         assert len(module.__all__) == len(set(module.__all__))
+        assert inspect.getdoc(module)
         for name in module.__all__:
-            assert hasattr(module, name), (module.__name__, name)
+            symbol = getattr(module, name)
+            if inspect.isfunction(symbol) or inspect.isclass(symbol):
+                assert inspect.getdoc(symbol), name
+            if inspect.isclass(symbol):
+                for member, value in inspect.getmembers(symbol):
+                    if not member.startswith("_") and (
+                        inspect.isfunction(value) or isinstance(value, property)
+                    ):
+                        assert inspect.getdoc(value), (name, member)
     assert "EnvVar" in gitignore_walk.environment.__all__
     for error in ("GitIgnoreError", "GitIgnoreParseError"):
         assert error in gitignore_walk.errors.__all__
@@ -166,9 +177,52 @@ def test_walker_accepts_policy_implemented_with_public_api(tmp_path: Path) -> No
     (policy.root / "main.py").touch()
     assert list(walker.iter_files()) == [policy.root / "main.py"]
     assert list(walker.iter_files(selection="ignored")) == [policy.root / "debug.log"]
+    partial = GitIgnoreDecision("debug.log", True, source="external policy")
+    with patch.object(policy, "explain", return_value=partial):
+        trace = policy.trace("debug.log")
+        assert trace.decision == partial
+        assert not trace.complete and not trace.matches
+
+
+def test_exception_diagnostics_preserve_exception_behavior() -> None:
+    error = GitIgnoreParseError("bad rule", source="rules", line=3, pattern="[", reason="unclosed")
+    assert (error.operation, error.source, error.line) == ("parse", "rules", 3)
+    assert (error.pattern, error.reason) == ("[", "unclosed")
+    if sys.version_info >= (3, 11):
+        error.add_note("generated fixture")
+        assert error.__notes__ == ["generated fixture"]
+    with pytest.raises(GitIgnoreError) as caught:
+        raise error
+    assert caught.value.__traceback__ is not None
 
 
 class TestPolicyContract(RepositoryCase):
+    def test_walk_entry_error_identifies_operation_and_path(self) -> None:
+        target = self.write("file.txt")
+        walker = GitIgnoreWalker(self.root)
+        with patch.object(Path, "lstat", side_effect=PermissionError("denied")):
+            with pytest.raises(GitIgnoreError) as caught:
+                list(walker.iter_files(selection="all"))
+            errors: list[OSError] = []
+            assert list(walker.iter_files(selection="all", onerror=errors.append)) == []
+        assert caught.value.operation == "inspect"
+        assert caught.value.path == target
+        assert isinstance(caught.value.__cause__, PermissionError)
+        assert len(errors) == 1 and isinstance(errors[0], PermissionError)
+
+    @pytest.mark.parametrize("native", [False, True])
+    def test_exclusions_accept_one_shot_iterables(self, native: bool) -> None:
+        if native:
+            self.init()
+        factory = GitStandardPolicy if native else GitIgnorePolicy
+        policy = factory(self.root, initial_excludes=iter([".git", "*.log", "!keep.log"]))
+        assert policy.is_ignored_many(["a.log", "keep.log"]) == [True, False]
+        assert policy.explain("a.log").line == 2
+        self.write("a.log")
+        self.write("keep.log")
+        walker = GitIgnoreWalker(self.root, initial_excludes=iter([".git", "*.log", "!keep.log"]))
+        assert list(walker.iter_files()) == [self.root / "keep.log"]
+
     @pytest.mark.parametrize("native", [False, True])
     def test_pathlike_inputs_and_path_outputs(self, native: bool) -> None:
         root = TextPath(str(self.root))
@@ -651,9 +705,9 @@ class TestPortable(RepositoryCase):
         scanned: list[Path] = []
         scandir = os.scandir
 
-        def record_scandir(path: object) -> object:
-            scanned.append(Path(os.fsdecode(path)))  # type: ignore[arg-type]
-            return scandir(path)  # type: ignore[call-overload]
+        def record_scandir(path: PathInput) -> Iterator[os.DirEntry[str]]:
+            scanned.append(Path(path))
+            return scandir(path)
 
         policy = self.native() if native else GitIgnorePolicy(self.root)
         walker = GitIgnoreWalker(self.root, policy=policy)
@@ -713,9 +767,12 @@ class TestPortable(RepositoryCase):
         self.write(".gitignore", "*.tmp\n")
         with (
             patch.object(Path, "read_text", side_effect=PermissionError("denied")),
-            pytest.raises(GitIgnoreError),
+            pytest.raises(GitIgnoreError) as caught,
         ):
             GitIgnorePolicy(self.root).is_ignored("drop.tmp")
+        assert caught.value.operation == "read"
+        assert caught.value.path == self.root / ".gitignore"
+        assert isinstance(caught.value.__cause__, PermissionError)
 
 
 class TestNative(RepositoryCase):
@@ -950,11 +1007,17 @@ class TestNative(RepositoryCase):
         policy = self.native()
         with (
             patch("subprocess.run", side_effect=subprocess.TimeoutExpired("git", 1)),
-            pytest.raises(GitIgnoreError),
+            pytest.raises(GitIgnoreError) as caught,
         ):
             policy.is_ignored("x")
-        with pytest.raises(GitIgnoreError):
+        assert caught.value.operation == "check-ignore"
+        assert caught.value.path == self.root
+        assert isinstance(caught.value.__cause__, subprocess.TimeoutExpired)
+        with pytest.raises(GitIgnoreError) as missing:
             self.native(git_executable=str(self.base / "missing-git"))
+        assert missing.value.operation == "rev-parse"
+        assert missing.value.path == self.root
+        assert isinstance(missing.value.__cause__, OSError)
         with pytest.raises(ValueError):
             self.native(timeout=0)
 
