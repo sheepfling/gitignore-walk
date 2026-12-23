@@ -95,6 +95,24 @@ It honors Git configuration, including `core.excludesFile`, linked worktrees, an
 Because matching uses `--no-index`, tracked files can still match ignore rules. **Ignore-rule
 evaluation is not the same as Git status.**
 
+### Environment and configuration
+
+Use `EnvVar` from `gitignore_walk.environment` for environment variable names.
+
+- `GitIgnorePolicy` resolves the global ignore location at construction. A nonempty
+  `XDG_CONFIG_HOME` selects `git/ignore` beneath that directory. Relative values are anchored
+  to the current directory at construction. Otherwise the policy looks in `~/.config/git/ignore`.
+  New operations can still observe edits to that file.
+- `GitStandardPolicy` snapshots the process environment at construction. Supplying
+  `environment=` replaces the entire child environment. The policy removes `GIT_DIR`,
+  `GIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_INDEX_FILE` and `GIT_PREFIX` so the selected repository
+  comes from the policy root. Git still reads its configuration files when invoked.
+
+Use a trusted Git executable. It receives the remaining environment values, which may include
+credentials. Pass a limited environment if the child should receive fewer values. Git failures
+report the operation and exit status without echoing stderr. Timeout exceptions retain the
+command and timeout with captured output removed.
+
 ## Understand why a path is ignored
 
 Consider a repository with two ignore files:

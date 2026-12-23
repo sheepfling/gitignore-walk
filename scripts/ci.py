@@ -7,13 +7,16 @@ import shlex
 import subprocess
 import sys
 from argparse import ArgumentParser
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from shutil import which
 from tempfile import TemporaryDirectory, gettempdir
 from typing import Final
 
 from gitignore_walk.environment import EnvVar
+
+_DEFAULT_PYTHON_VERSIONS: Final[tuple[str, ...]] = ("3.10", "3.11", "3.12", "3.13", "3.14", "3.15")
+_DEFAULT_LINUX_DOCKER_VERSIONS: Final[tuple[str, ...]] = ("3.10", "3.12", "3.14", "3.15")
 
 
 def project_root() -> Path:
@@ -28,17 +31,17 @@ def is_windows() -> bool:
     return os.name == "nt"
 
 
-def _writable_temp_root() -> Path:
+def _writable_temp_root(environment: Mapping[str, str]) -> Path:
     candidates: list[Path] = []
     if os.name == "nt":
-        user_profile = os.environ.get(EnvVar.USERPROFILE)
+        user_profile = environment.get(EnvVar.USERPROFILE)
         if user_profile:
             candidates.append(Path(user_profile) / "AppData" / "Local" / "Temp")
-        local_app_data = os.environ.get(EnvVar.LOCALAPPDATA)
+        local_app_data = environment.get(EnvVar.LOCALAPPDATA)
         if local_app_data:
             candidates.append(Path(local_app_data) / "Temp")
     for variable in (EnvVar.TMPDIR, EnvVar.TEMP, EnvVar.TMP):
-        value = os.environ.get(variable)
+        value = environment.get(variable)
         if value:
             candidates.append(Path(value))
     candidates.append(Path(gettempdir()))
@@ -54,27 +57,7 @@ def _writable_temp_root() -> Path:
     raise RuntimeError("no writable temporary directory is available")
 
 
-def temp_root() -> Path:
-    return _writable_temp_root()
-
-
-def test_temp() -> Path:
-    return temp_root() / "gitignore-walk-ci"
-
-
-def setup_env() -> None:
-    TEMP_ROOT = temp_root()
-    os.environ[EnvVar.TEMP] = str(TEMP_ROOT)
-    os.environ[EnvVar.TMP] = str(TEMP_ROOT)
-    if not is_windows():
-        os.environ[EnvVar.TMPDIR] = str(TEMP_ROOT)
-
-
 def main(argv: Sequence[str] | None = None) -> int:
-    setup_env()
-    DEFAULT_PYTHON_VERSIONS: Final = ("3.10", "3.11", "3.12", "3.13", "3.14", "3.15")
-    DEFAULT_LINUX_DOCKER_VERSIONS: Final = ("3.10", "3.12", "3.14", "3.15")
-
     parser = ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
 
@@ -84,7 +67,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "matrix", help="run tests on locally installed Python versions"
     )
     matrix_command.add_argument(
-        "--versions", nargs="+", default=DEFAULT_PYTHON_VERSIONS, metavar="MAJOR.MINOR"
+        "--versions", nargs="+", default=_DEFAULT_PYTHON_VERSIONS, metavar="MAJOR.MINOR"
     )
 
     local_command = commands.add_parser(
@@ -94,13 +77,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     local_command.add_argument(
         "--windows-versions",
         nargs="+",
-        default=DEFAULT_PYTHON_VERSIONS,
+        default=_DEFAULT_PYTHON_VERSIONS,
         metavar="MAJOR.MINOR",
     )
     local_command.add_argument(
         "--linux-versions",
         nargs="+",
-        default=DEFAULT_LINUX_DOCKER_VERSIONS,
+        default=_DEFAULT_LINUX_DOCKER_VERSIONS,
         metavar="MAJOR.MINOR",
     )
     local_command.add_argument("--skip-windows", action="store_true")
@@ -111,13 +94,20 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     commands.add_parser("all", help="run tests, quality checks, and package validation")
     arguments = parser.parse_args(argv)
+    names = (EnvVar.TEMP, EnvVar.TMP) if is_windows() else (EnvVar.TEMP, EnvVar.TMP, EnvVar.TMPDIR)
+    previous = {name: os.environ.get(name) for name in names}
     try:
+        temp_root = _writable_temp_root(os.environ)
+        for name in names:
+            os.environ[name] = str(temp_root)
+        work_dir = temp_root / "gitignore-walk-ci"
         if arguments.command == "test":
-            return _test(sys.executable)
+            return _test(sys.executable, work_dir)
         if arguments.command == "matrix":
-            return _matrix(arguments.versions)
+            return _matrix(arguments.versions, work_dir)
         if arguments.command == "local":
             return _local(
+                work_dir=work_dir,
                 windows_versions=arguments.windows_versions,
                 linux_versions=arguments.linux_versions,
                 skip_windows=arguments.skip_windows,
@@ -126,28 +116,33 @@ def main(argv: Sequence[str] | None = None) -> int:
         if arguments.command == "quality":
             return _quality()
         if arguments.command == "package":
-            return _package()
+            return _package(work_dir)
         if arguments.command == "all":
-            result = _test(sys.executable)
+            result = _test(sys.executable, work_dir)
             if result:
                 return result
             result = _quality()
             if result:
                 return result
-            result = _package()
+            result = _package(work_dir)
             if result:
                 return result
             return 0
     except (OSError, RuntimeError, ValueError) as error:
         print(f"CI verification failed: {error}", file=sys.stderr)
         return 1
+    finally:
+        for name, value in previous.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
     return 2
 
 
-def _test(python: str) -> int:
+def _test(python: str, work_dir: Path) -> int:
     version = _python_version(python)
-    TEST_TEMP: Final = test_temp()
-    basetemp = TEST_TEMP / f"pytest-{version}"
+    basetemp = work_dir / f"pytest-{version}"
     basetemp.parent.mkdir(parents=True, exist_ok=True)
     environment = _environment_with_source()
     print(f"Running pytest on Python {version}", flush=True)
@@ -166,10 +161,10 @@ def _test(python: str) -> int:
     )
 
 
-def _matrix(versions: Sequence[str]) -> int:
+def _matrix(versions: Sequence[str], work_dir: Path) -> int:
     for version in versions:
         python = _find_python(version)
-        result = _test(python)
+        result = _test(python, work_dir)
         if result:
             print(f"Python {version} failed with exit code {result}", file=sys.stderr)
             return result
@@ -178,6 +173,7 @@ def _matrix(versions: Sequence[str]) -> int:
 
 def _local(
     *,
+    work_dir: Path,
     windows_versions: Sequence[str],
     linux_versions: Sequence[str],
     skip_windows: bool,
@@ -192,8 +188,8 @@ def _local(
         else:
             for version in windows_versions:
                 base_python = _find_python(version)
-                python = _prepare_windows_test_environment(base_python, version)
-                result = _test(python)
+                python = _prepare_windows_test_environment(base_python, version, work_dir)
+                result = _test(python, work_dir)
                 if result:
                     print(
                         f"Windows Python {version} failed with exit code {result}",
@@ -218,9 +214,9 @@ def _local(
     return 0
 
 
-def _prepare_windows_test_environment(base_python: str, version: str) -> str:
+def _prepare_windows_test_environment(base_python: str, version: str, work_dir: Path) -> str:
     """Create and provision a reusable isolated pytest venv for one Windows interpreter."""
-    environment = test_temp() / "local-venvs" / version
+    environment = work_dir / "local-venvs" / version
     python = environment / "Scripts" / "python.exe"
     if not python.is_file():
         result = _run([base_python, "-m", "venv", str(environment)])
@@ -293,13 +289,13 @@ def _find_python(version: str) -> str:
             return executable
 
     uv = which("uv")
-    ROOT = project_root()
     if uv:
+        root = project_root()
         environment = os.environ.copy()
-        environment.setdefault(EnvVar.UV_CACHE_DIR, str(ROOT / ".uv-cache-gitignorewalk"))
+        environment.setdefault(EnvVar.UV_CACHE_DIR, str(root / ".uv-cache-gitignorewalk"))
         result = subprocess.run(
             [uv, "python", "find", version],
-            cwd=ROOT,
+            cwd=root,
             env=environment,
             capture_output=True,
             text=True,
@@ -341,10 +337,9 @@ def _quality() -> int:
     return 0
 
 
-def _package() -> int:
-    TEST_TEMP = test_temp()
-    TEST_TEMP.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix="package-", dir=TEST_TEMP) as temporary:
+def _package(work_dir: Path) -> int:
+    work_dir.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix="package-", dir=work_dir) as temporary:
         artifact_dir = Path(temporary)
         result = _run(
             [
@@ -434,7 +429,7 @@ def _run(
     *,
     label: str | None = None,
     cwd: Path | None = None,
-    environment: dict[str, str] | None = None,
+    environment: Mapping[str, str] | None = None,
 ) -> int:
     printable_command = subprocess.list2cmdline(command) if is_windows() else shlex.join(command)
     step = label or printable_command

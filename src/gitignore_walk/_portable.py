@@ -10,13 +10,13 @@ from os import strerror
 from pathlib import Path
 from typing import Generic, Literal, NamedTuple, TypeAlias, TypeVar, get_args
 
+from ._configuration import DEFAULT_INITIAL_EXCLUDES, global_excludes_path
 from ._ignore_file import match_gitignore_file, match_ignore_entry
 from ._ignore_loader import load_gitignore
 from ._ignore_protocols import GitIgnoreMatch, GitIgnoreMatcher
 from ._ignore_types import GitIgnoreFile
 from ._paths import PathInput, as_path
 from ._policy import (
-    DEFAULT_INITIAL_EXCLUDES,
     GitIgnoreDecision,
     GitIgnoreTrace,
     GitIgnoreTraceMatch,
@@ -26,7 +26,6 @@ from ._policy import (
     validate_batch_size,
     validate_targets,
 )
-from .environment import EnvVar
 from .errors import GitIgnoreError
 
 _SpecT = TypeVar("_SpecT")
@@ -122,7 +121,7 @@ class GitIgnorePolicy(IgnorePolicy):
         self._repository_excludes = (
             None if metadata is None else metadata.common_dir / "info" / "exclude"
         )
-        self._global_excludes = _default_global_excludes_path()
+        self._global_excludes = global_excludes_path()
 
     def explain(self, target: PathInput) -> GitIgnoreDecision:
         """Return the effective decision and matching policy source for one target."""
@@ -467,16 +466,6 @@ def _find_repository_metadata(start: Path) -> _RepositoryMetadata | None:
             common_dir = git_dir
         return _RepositoryMetadata(root=candidate_root, common_dir=common_dir)
     return None
-
-
-def _default_global_excludes_path() -> Path | None:
-    """Return Git's conventional XDG/home global-ignore path, without reading Git config."""
-    if xdg_config_home := os.environ.get(EnvVar.XDG_CONFIG_HOME):
-        return Path(xdg_config_home).expanduser() / "git" / "ignore"
-    try:
-        return Path.home() / ".config" / "git" / "ignore"
-    except (OSError, RuntimeError):
-        return None
 
 
 def _entry_mode(path: Path, *, onerror: Callable[[OSError], object] | None) -> int:

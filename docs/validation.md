@@ -96,6 +96,20 @@ the package types reachable from annotations. `tests/test_pattern_index.py` comp
 matching with a scan of every rule and ancestor using the compiled expressions directly.
 The Git comparisons separately exercise parsing and matching against Git.
 
+## Configuration and state
+
+Declare environment names once in `EnvVar`. Resolve library settings in `_configuration.py`
+when constructing a policy. The shared immutable `DEFAULT_INITIAL_EXCLUDES` is available to
+both backends and the walker inside the package. It is outside the supported package exports.
+
+Keep rule snapshots local to each operation. The parser caches one immutable compilation
+result because parsing and constructor validation request the same rule consecutively.
+The cache contains no environment mappings or policy objects.
+
+The CI entry point selects a writable temporary directory once per invocation and restores
+the caller's temporary-directory variables on success and failure. Keep subprocess-specific
+overrides such as `PYTHONPATH` in the child environment.
+
 ## Commands
 
 | Command                                | Checks                                                                                                           |

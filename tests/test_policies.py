@@ -653,6 +653,18 @@ class TestPortable(RepositoryCase):
         spec = parse_gitignore(["a/**"], source="test")
         assert matches_gitignore(spec, "a/line\nbreak", is_directory=False)
 
+    def test_global_path_is_bound_at_construction(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        config = self.home / "xdg" / "git"
+        config.mkdir(parents=True)
+        monkeypatch.chdir(self.home)
+        monkeypatch.setenv(EnvVar.XDG_CONFIG_HOME, "xdg")
+        policy = GitIgnorePolicy(self.root)
+        monkeypatch.chdir(self.root)
+        monkeypatch.setenv(EnvVar.XDG_CONFIG_HOME, str(self.home / "another"))
+        (config / "ignore").write_text("*.tmp\n", encoding="utf-8")
+        assert policy.is_ignored("output.tmp")
+        assert not GitIgnorePolicy(self.root).is_ignored("output.tmp")
+
     def test_global_excludes_fall_back_to_home_config(self) -> None:
         os.environ.pop(EnvVar.XDG_CONFIG_HOME)
         global_excludes = self.home / ".config" / "git" / "ignore"
@@ -1186,6 +1198,42 @@ class TestNative(RepositoryCase):
         child.mkdir()
         with pytest.raises(ValueError, match="iter_files"):
             GitStandardPolicy(child, environment=self.environment)
+
+    @pytest.mark.parametrize("explicit", [False, True])
+    def test_git_environment_is_an_isolated_snapshot(self, explicit: bool) -> None:
+        supplied = self.environment if explicit else os.environ
+        supplied[EnvVar.GIT_DIR] = "wrong-repository"
+        supplied[EnvVar.GIT_WORK_TREE] = "wrong-tree"
+        supplied[EnvVar.GIT_AUTHOR_NAME] = "original"
+        policy = GitStandardPolicy(self.root, environment=supplied if explicit else None)
+        supplied[EnvVar.GIT_AUTHOR_NAME] = "changed"
+        with patch("subprocess.run", wraps=subprocess.run) as run:
+            assert not policy.is_ignored("plain")
+        child = run.call_args.kwargs["env"]
+        assert child[EnvVar.GIT_AUTHOR_NAME] == "original"
+        assert EnvVar.GIT_DIR not in child
+        assert EnvVar.GIT_WORK_TREE not in child
+        assert supplied[EnvVar.GIT_DIR] == "wrong-repository"
+        with pytest.raises(TypeError):
+            child[EnvVar.GIT_AUTHOR_NAME] = "changed"
+
+    def test_git_diagnostics_withhold_configuration_values(self) -> None:
+        token = "synthetic-test-credential"
+        self.environment[EnvVar.GIT_CONFIG_VALUE_0] = token
+        policy = self.native()
+        assert token not in repr(policy)
+        failure = CompletedProcess([], 128, b"", f"fatal: {token}".encode())
+        with patch("subprocess.run", return_value=failure), pytest.raises(GitIgnoreError) as caught:
+            policy.is_ignored("plain")
+        assert token not in str(caught.value)
+        assert "exit status 128" in str(caught.value)
+        assert caught.value.operation == "check-ignore"
+        timeout = TimeoutExpired("git", 1, output=token.encode(), stderr=token.encode())
+        with patch("subprocess.run", side_effect=timeout), pytest.raises(GitIgnoreError) as caught:
+            policy.is_ignored("plain")
+        assert caught.value.__cause__ is timeout
+        assert timeout.output is None and timeout.stderr is None
+        assert token not in str(caught.value)
 
     def test_git_failure_and_timeout_raise(self) -> None:
         policy = self.native()

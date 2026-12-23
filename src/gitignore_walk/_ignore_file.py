@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Final, TypeVar
+from typing import TypeVar
 
 from ._ignore_protocols import GitIgnoreMatch
 from ._ignore_types import GitIgnoreFile, GitIgnoreSpec
@@ -57,10 +57,6 @@ def _as_match(pattern: GitIgnorePattern | None, source: str) -> GitIgnoreMatch |
     )
 
 
-DEFAULT_MATCHER: Final = RegexMatcher()
-"""Portable default matcher used when no backend is supplied."""
-
-
 def parse_gitignore(lines: Iterable[str], *, source: str) -> GitIgnoreSpec:
     """Compile ignore lines in order, preserving one-based line numbers.
 
@@ -89,13 +85,8 @@ def matches_gitignore(
     is_directory: bool,
 ) -> bool:
     """Return whether the final matching pattern in one file ignores a path."""
-    matched = DEFAULT_MATCHER.match(
-        spec,
-        relative,
-        source="",
-        is_directory=is_directory,
-    )
-    return matched is not None and matched.ignored
+    pattern = _last_matching_pattern(spec, relative, is_directory=is_directory)
+    return pattern is not None and pattern.include
 
 
 def match_gitignore_file(

@@ -12,12 +12,13 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from statistics import median
 from timeit import repeat
+from typing import Final
 
 from gitignore_walk import parse_gitignore
 
-DEFAULT_RULE_COUNT = 2_000
-DEFAULT_TARGET_COUNT = 1_000
-DEFAULT_REPEATS = 5
+_DEFAULT_RULE_COUNT: Final[int] = 2_000
+_DEFAULT_TARGET_COUNT: Final[int] = 1_000
+_DEFAULT_REPEATS: Final[int] = 5
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -68,9 +69,9 @@ def _positive_count(text: str) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument("--rules", type=_positive_count, default=DEFAULT_RULE_COUNT)
-    parser.add_argument("--targets", type=_positive_count, default=DEFAULT_TARGET_COUNT)
-    parser.add_argument("--repeats", type=_positive_count, default=DEFAULT_REPEATS)
+    parser.add_argument("--rules", type=_positive_count, default=_DEFAULT_RULE_COUNT)
+    parser.add_argument("--targets", type=_positive_count, default=_DEFAULT_TARGET_COUNT)
+    parser.add_argument("--repeats", type=_positive_count, default=_DEFAULT_REPEATS)
     arguments = parser.parse_args(argv)
 
     rule_count = arguments.rules

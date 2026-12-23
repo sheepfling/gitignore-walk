@@ -17,17 +17,17 @@ from .errors import GitIgnoreParseError
 class _PatternSyntax:
     """Named symbols for the Git-ignore syntax markers handled by this parser."""
 
-    COMMENT: Final = "#"
-    NEGATION: Final = "!"
-    ANCHOR: Final = "/"
-    SEPARATOR: Final = "/"
-    ESCAPE: Final = "\\"
-    STAR: Final = "*"
-    QUESTION: Final = "?"
-    CLASS_START: Final = "["
-    CLASS_END: Final = "]"
-    CLASS_NEGATION: Final = "^"
-    SPACE: Final = " "
+    COMMENT: Final[str] = "#"
+    NEGATION: Final[str] = "!"
+    ANCHOR: Final[str] = "/"
+    SEPARATOR: Final[str] = "/"
+    ESCAPE: Final[str] = "\\"
+    STAR: Final[str] = "*"
+    QUESTION: Final[str] = "?"
+    CLASS_START: Final[str] = "["
+    CLASS_END: Final[str] = "]"
+    CLASS_NEGATION: Final[str] = "^"
+    SPACE: Final[str] = " "
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,8 +130,9 @@ class _CompiledRule:
     first_literal: str | None
 
 
-# Parsing and direct constructor checks share the same immutable compiled metadata.
-@lru_cache(maxsize=128)
+# Parsing and constructor validation request the same immutable metadata back to back.
+# Retain only the most recent rule so validation need not compile it twice.
+@lru_cache(maxsize=1)
 def _compile_rule(pattern: str) -> _CompiledRule | None:
     if pattern.startswith(_PatternSyntax.COMMENT):
         return None
@@ -185,7 +186,7 @@ def _is_escaped(value: str, index: int) -> bool:
     return backslashes % 2 == 1
 
 
-_begin_escape_group: Final = frozenset(
+_BEGIN_ESCAPE_GROUP: Final[frozenset[str]] = frozenset(
     {
         _PatternSyntax.ESCAPE,
         _PatternSyntax.STAR,
@@ -201,7 +202,7 @@ def _glob_to_regex(pattern: str) -> str:
     literal_start = 0
     while index < len(pattern):
         char = pattern[index]
-        if char not in _begin_escape_group:
+        if char not in _BEGIN_ESCAPE_GROUP:
             index += 1
             continue
         if literal_start < index:

@@ -7,7 +7,8 @@ from pathlib import Path
 from sys import maxsize
 from typing import Any, Final, TypeVar
 
-from ._ignore_file import DEFAULT_MATCHER
+from ._configuration import DEFAULT_INITIAL_EXCLUDES
+from ._ignore_file import RegexMatcher
 from ._ignore_protocols import GitIgnoreMatch, GitIgnoreMatcher
 from ._ignore_types import GitIgnoreFile
 from ._paths import PathInput, as_path
@@ -15,8 +16,7 @@ from ._validation import validate_line
 from .errors import GitIgnoreError
 
 _SpecT = TypeVar("_SpecT")
-DEFAULT_INITIAL_EXCLUDES: Final = (".git",)
-_INITIAL_SOURCE: Final = "initial Git-ignore exclusions"
+_INITIAL_SOURCE: Final[str] = "initial Git-ignore exclusions"
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,7 +151,7 @@ class IgnorePolicy(ABC):
             )
         # A policy accepts any backend's compiled spec. Each GitIgnoreFile keeps
         # the parsed value paired with the matcher that produced it.
-        self.matcher: GitIgnoreMatcher[Any] = DEFAULT_MATCHER if matcher is None else matcher
+        self.matcher: GitIgnoreMatcher[Any] = RegexMatcher() if matcher is None else matcher
         self.root: Path = resolve_root(root)
         self._initial_excludes: GitIgnoreFile[Any] = GitIgnoreFile(
             source=_INITIAL_SOURCE,

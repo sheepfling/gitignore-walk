@@ -14,27 +14,17 @@ from subprocess import CompletedProcess, TimeoutExpired
 from sys import getfilesystemencoding
 from typing import Final
 
+from ._configuration import DEFAULT_INITIAL_EXCLUDES, git_environment
 from ._ignore_file import match_gitignore_file
 from ._paths import PathInput, as_path
 from ._policy import (
-    DEFAULT_INITIAL_EXCLUDES,
     GitIgnoreDecision,
     IgnorePolicy,
     decision_from_match,
     validate_batch_size,
     validate_targets,
 )
-from .environment import EnvVar
 from .errors import GitIgnoreError
-
-# Repository selection must come from root, not an unrelated invoking Git process.
-_REPOSITORY_ENVIRONMENT: Final = (
-    EnvVar.GIT_DIR,
-    EnvVar.GIT_WORK_TREE,
-    EnvVar.GIT_COMMON_DIR,
-    EnvVar.GIT_INDEX_FILE,
-    EnvVar.GIT_PREFIX,
-)
 
 
 def _decode_git_output(data: bytes) -> str:
@@ -62,7 +52,8 @@ class GitStandardPolicy(IgnorePolicy):
     ``environment`` is a complete subprocess environment, not an overlay. Omit it
     to copy the current environment at construction. Repository-selection variables
     are removed; Git configuration and HOME/XDG variables remain effective.
-    Nonempty Git diagnostics raise instead of silently returning partial results. The hard
+    Nonempty Git diagnostics raise an error. Captured output is withheld because Git
+    may echo sensitive configuration values. The hard
     ``initial_excludes`` baseline defaults to ``(".git",)`` and is evaluated before invoking Git.
 
     Attributes:
@@ -85,9 +76,7 @@ class GitStandardPolicy(IgnorePolicy):
             raise ValueError("timeout must be finite and positive")
         self.git_executable: str = fspath(git_executable)
         self.timeout: float = timeout
-        self._environment = dict(os.environ if environment is None else environment)
-        for name in _REPOSITORY_ENVIRONMENT:
-            self._environment.pop(name, None)
+        self._environment: Final[Mapping[str, str]] = git_environment(environment)
         result = self._run(("rev-parse", "--show-toplevel"), accepted=(0,))
         worktree = Path(_decode_git_output(result.stdout.removesuffix(b"\n"))).resolve()
         if worktree != self.root:
@@ -220,14 +209,22 @@ class GitStandardPolicy(IgnorePolicy):
                 check=False,
             )
         except (OSError, TimeoutExpired) as error:
+            if isinstance(error, TimeoutExpired):
+                # Keep the original cause without propagating captured configuration data.
+                error.output = error.stderr = None
             raise GitIgnoreError(
                 f"unable to execute Git ignore policy: {error}",
                 operation=arguments[0],
                 path=self.root,
             ) from error
         if result.returncode not in accepted or result.stderr:
-            detail = _decode_git_output(result.stderr).strip() or f"exit status {result.returncode}"
+            # Git can echo configuration values, including credentials, in diagnostics.
+            detail = f"exit status {result.returncode}"
+            if result.stderr:
+                detail += ", Git wrote to stderr (output withheld)"
             raise GitIgnoreError(
-                f"Git ignore policy failed: {detail}", operation=arguments[0], path=self.root
+                f"Git ignore policy failed during {arguments[0]}: {detail}",
+                operation=arguments[0],
+                path=self.root,
             )
         return result
