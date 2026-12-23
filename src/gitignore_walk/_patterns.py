@@ -97,7 +97,7 @@ def match_normalized_entry(pattern: GitIgnorePattern, path: str, *, is_directory
     return pattern.expression.fullmatch(candidate) is not None
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class _CharacterClass:
     expression: str
     end_index: int
@@ -128,7 +128,7 @@ def parse_pattern_line(line: str, *, source_line: int) -> GitIgnorePattern | Non
     )
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class _CompiledRule:
     include: bool
     directory_only: bool
@@ -268,7 +268,7 @@ def _character_class(pattern: str, start: int) -> _CharacterClass:
             break
         close += 1
     if close >= len(pattern):
-        return _CharacterClass(re.escape("["), start)
+        return _CharacterClass(expression=re.escape("["), end_index=start)
 
     content: list[str] = []
     index = content_start
@@ -288,7 +288,9 @@ def _character_class(pattern: str, start: int) -> _CharacterClass:
         else:
             content.append(char)
         index += 1
-    return _CharacterClass(f"(?!/)[{'^' if negate else ''}{''.join(content)}]", close)
+    return _CharacterClass(
+        expression=f"(?!/)[{'^' if negate else ''}{''.join(content)}]", end_index=close
+    )
 
 
 def normalize_relative_path(relative: PathInput) -> str:

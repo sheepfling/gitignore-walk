@@ -1,10 +1,8 @@
 """Parse one ignore file and combine its ordered pattern decisions."""
 
-from __future__ import annotations
-
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Final, TypeVar
+from typing import Final
 
 from ._ignore_protocols import GitIgnoreMatch
 from ._ignore_types import GitIgnoreFile, GitIgnoreSpec
@@ -17,8 +15,6 @@ from ._patterns import (
     parse_pattern_line,
 )
 from .errors import GitIgnoreParseError
-
-SpecT = TypeVar("SpecT")
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,7 +105,7 @@ def matches_gitignore(
     return matched is not None and matched.ignored
 
 
-def match_gitignore_file(
+def match_gitignore_file[SpecT](
     ignore_file: GitIgnoreFile[SpecT],
     relative: PathInput,
     *,
@@ -124,7 +120,7 @@ def match_gitignore_file(
     )
 
 
-def match_ignore_entry(
+def match_ignore_entry[SpecT](
     ignore_file: GitIgnoreFile[SpecT], relative: PathInput, *, is_directory: bool
 ) -> GitIgnoreMatch | None:
     """Match a single entry after the policy has resolved parents across all sources."""

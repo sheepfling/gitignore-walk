@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import os
 import shlex
 import shutil
@@ -73,8 +72,8 @@ def setup_env() -> None:
 
 def main(argv: Sequence[str] | None = None) -> int:
     setup_env()
-    DEFAULT_PYTHON_VERSIONS: Final = ("3.10", "3.11", "3.12", "3.13", "3.14", "3.15")
-    DEFAULT_LINUX_DOCKER_VERSIONS: Final = ("3.10", "3.12", "3.15")
+    DEFAULT_PYTHON_VERSIONS: Final = ("3.12", "3.13", "3.14", "3.15")
+    DEFAULT_LINUX_DOCKER_VERSIONS: Final = ("3.12", "3.14", "3.15")
 
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -325,18 +324,12 @@ def _quality() -> int:
         "Pyright": pyright,
         "Public API type completeness": [*pyright, "--verifytypes", "gitignore_walk"],
         "Markdown style (rumdl)": ["rumdl", "check", "."],
+        "Markdown repository policy (mdrepo)": [sys.executable, "-m", "mdrepo", "check", "."],
     }
     for label, command in checks.items():
         result = _run(command, label=label)
         if result:
             return result
-    # The dev extra only installs mdrepo on interpreters supported by that release.
-    if importlib.util.find_spec("mdrepo") is not None:
-        return _run(
-            [sys.executable, "-m", "mdrepo", "check", "."],
-            label="Markdown repository policy (mdrepo)",
-        )
-    print("Skipping mdrepo repository checks: mdrepo is not installed for this interpreter.")
     return 0
 
 

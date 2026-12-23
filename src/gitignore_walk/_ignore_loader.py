@@ -1,18 +1,12 @@
 """Read ignore files and attach source labels to their compiled rules."""
 
-from __future__ import annotations
-
-from typing import TypeVar
-
 from ._ignore_protocols import GitIgnoreMatcher
 from ._ignore_types import GitIgnoreFile
 from ._paths import PathInput, as_path
 from .errors import GitIgnoreError
 
-SpecT = TypeVar("SpecT")
 
-
-def load_gitignore(
+def load_gitignore[SpecT](
     path: PathInput,
     *,
     matcher: GitIgnoreMatcher[SpecT],

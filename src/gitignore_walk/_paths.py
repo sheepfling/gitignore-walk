@@ -2,9 +2,8 @@
 
 import os
 from pathlib import Path
-from typing import TypeAlias
 
-PathInput: TypeAlias = str | os.PathLike[str]
+type PathInput = str | os.PathLike[str]
 
 
 def as_path(value: PathInput) -> Path:

@@ -1,17 +1,12 @@
 """Data records and matcher protocol shared by ignore parsing and policy code."""
 
-from __future__ import annotations
-
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from itertools import chain
 from types import MappingProxyType
-from typing import Generic, TypeVar
 
 from ._ignore_protocols import GitIgnoreMatcher
 from ._patterns import GitIgnorePattern
-
-SpecT = TypeVar("SpecT")
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,8 +53,8 @@ class GitIgnoreSpec:
         return tuple(chain(self._fallback_patterns, chain.from_iterable(groups)))
 
 
-@dataclass(frozen=True, slots=True)
-class GitIgnoreFile(Generic[SpecT]):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class GitIgnoreFile[SpecT]:
     """An ignore file's provenance, backend-specific compiled rules, and matcher.
 
     Attributes:

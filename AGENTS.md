@@ -2,7 +2,7 @@
 
 ## Start here
 
-- Work from the repository root. The library supports Python 3.10 and newer.
+- Work from the repository root. The library supports Python 3.12 and newer.
 - Read [README.md](README.md) for the public behavior and [validation.md](docs/validation.md) for
   the local CI workflow.
 - Before changing files, inspect `git status --short --branch` and the relevant staged and unstaged
@@ -44,7 +44,7 @@ Before pushing, run the full local check:
 python -m scripts.ci all
 ```
 
-It runs pytest, Ruff lint and formatting, strict Pyright, rumdl, mdrepo on Python 3.11+, and
+It runs pytest, Ruff lint and formatting, strict Pyright, rumdl, mdrepo, and
 package validation. The runner labels each phase and stops at the first failure. To isolate a
 failure, rerun `python -m scripts.ci test`, `python -m scripts.ci quality`, or
 `python -m scripts.ci package`.
@@ -53,7 +53,7 @@ When editing Markdown, run the fixers before the read-only checks:
 
 ```sh
 rumdl check --fix .
-python -m mdrepo fix .  # Python 3.11+
+python -m mdrepo fix .
 python -m scripts.ci all
 ```
 
@@ -66,7 +66,7 @@ results.
 - Keep text files UTF-8 with LF endings; `.editorconfig` and `.gitattributes` enforce this.
 - Keep the portable Python policy and Git-native policy behavior distinct; do not add silent
   fallback between them.
-- Keep type annotations compatible with Python 3.10 and pass strict Pyright.
+- Keep type annotations compatible with Python 3.12 and pass strict Pyright.
 - Add or update focused tests in `tests/test_policies.py` when changing observable behavior.
 - Keep user-facing guidance in README/docs. Use this file for durable repository conventions and
   agent entry points.

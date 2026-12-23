@@ -206,9 +206,8 @@ def test_exception_diagnostics_preserve_exception_behavior() -> None:
     error = GitIgnoreParseError("bad rule", source="rules", line=3, pattern="[", reason="unclosed")
     assert (error.operation, error.source, error.line) == ("parse", "rules", 3)
     assert (error.pattern, error.reason) == ("[", "unclosed")
-    if sys.version_info >= (3, 11):
-        error.add_note("generated fixture")
-        assert error.__notes__ == ["generated fixture"]
+    error.add_note("generated fixture")
+    assert error.__notes__ == ["generated fixture"]
     with pytest.raises(GitIgnoreError) as caught:
         raise error
     assert caught.value.__traceback__ is not None
@@ -224,8 +223,7 @@ def test_error_restores_legacy_source_state() -> None:
 @pytest.mark.parametrize("protocol", [0, pickle.HIGHEST_PROTOCOL])
 def test_exception_round_trip(protocol: int) -> None:
     error = GitIgnoreParseError("bad rule", source="rules", line=3, pattern="[", reason="bad")
-    if sys.version_info >= (3, 11):
-        error.add_note("context")
+    error.add_note("context")
     restored = pickle.loads(pickle.dumps(error, protocol=protocol))
     assert type(restored) is GitIgnoreParseError
     assert restored.args == error.args
@@ -236,8 +234,7 @@ def test_exception_round_trip(protocol: int) -> None:
         "[",
         "bad",
     )
-    if sys.version_info >= (3, 11):
-        assert restored.__notes__ == ["context"]
+    assert restored.__notes__ == ["context"]
     with pytest.raises(AttributeError):
         restored.source = "new"
 

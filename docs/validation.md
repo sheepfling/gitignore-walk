@@ -30,8 +30,8 @@ python -m scripts.ci all
 ```
 
 This runs, in order, `pytest tests -q`, `ruff check .`, `ruff format --check .`, `pyright`,
-`pyright --verifytypes gitignore_walk`, `rumdl check .`, then `python -m mdrepo check .` on
-Python 3.11 or newer. Package validation builds a wheel and source archive, checks both with
+`pyright --verifytypes gitignore_walk`, `rumdl check .`, then `python -m mdrepo check .`.
+Package validation builds a wheel and source archive, checks both with
 Twine, installs the wheel into a temporary directory, and imports it there.
 Each step uses the active Python interpreter, and the command
 stops at the first failure. The test suite includes portable matcher tests and Git differential
@@ -45,7 +45,7 @@ When editing Markdown, apply safe fixes before the read-only check:
 
 ```sh
 rumdl check --fix .
-python -m mdrepo fix .  # Python 3.11+
+python -m mdrepo fix .
 python -m scripts.ci all
 ```
 
@@ -55,10 +55,15 @@ Tests also check public export lists and exercise a custom policy using only sup
 
 ## Python compatibility and API checks
 
-Python 3.12 is the development baseline. The published library supports Python 3.10 and 3.11,
-so project metadata, Ruff and Pyright target 3.10. Use `TypeAlias` and `TypeVar` until the
-minimum supported interpreter can parse Python 3.12 type statements and type parameters.
-Raising the minimum requires a deliberate compatibility change across packaging and CI.
+Python 3.12 is the minimum supported version for the package and its development tools.
+Use native type aliases and type parameters. Keep imports at module scope. Ruff checks
+local imports with `PLC0415` and Pyright reports import cycles as errors. Shared matcher
+contracts depend only on path types and validation. Both policy implementations consume
+these contracts, and the package initializer exposes the supported API.
+
+Private records use keyword construction. Public records retain their positional arguments
+for compatibility. The internal bottom-up row shares the positional layout of `os.walk`
+so both traversal paths can use the same loop.
 
 Ruff checks annotations, export ordering and Google-style docstrings. Tests check documentation
 on public re-exports whose definitions live in private modules. Review changes to supported
@@ -87,10 +92,10 @@ The Git comparisons separately exercise parsing and matching against Git.
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `python -m scripts.ci test`            | Test the active interpreter                                                                                      |
 | `python -m scripts.ci all`             | Pre-push checks on the active interpreter: pytest, Ruff, strict Pyright, Markdown checks, and package validation |
-| `python -m scripts.ci matrix`          | Test locally installed Python 3.10–3.15 interpreters                                                             |
+| `python -m scripts.ci matrix`          | Test locally installed Python 3.12–3.15 interpreters                                                             |
 | `python -m scripts.ci local`           | Windows Python matrix and Linux Docker matrix                                                                    |
 | `python -m scripts.test_python_matrix` | Windows Python matrix only; accepts `--windows-versions MAJOR.MINOR ...`                                         |
-| `python -m scripts.ci quality`         | Ruff lint/format, strict Pyright, public API type completeness, rumdl, and mdrepo (Python 3.11+)                 |
+| `python -m scripts.ci quality`         | Ruff lint/format, strict Pyright, public API type completeness, rumdl, and mdrepo                                |
 | `python -m scripts.ci package`         | Build wheel/sdist, run Twine, import the installed wheel                                                         |
 
 GitHub Actions uses this same coordinator: matrix entries call `test`, and the Ubuntu Python 3.12

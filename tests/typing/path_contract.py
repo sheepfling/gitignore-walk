@@ -5,8 +5,7 @@ from __future__ import annotations
 import os
 from collections.abc import Iterator
 from pathlib import Path
-
-from typing_extensions import assert_type
+from typing import assert_type
 
 from gitignore_walk import (
     GitIgnoreDecision,
@@ -82,3 +81,10 @@ def check_diagnostics_and_selection(
     assert_type(error.line, int)
     assert_type(walker.walk(selection=selection), Iterator[GitIgnoreWalkEntry])
     assert_type(walker.iter_files(selection=selection), Iterator[Path])
+
+
+class CustomEntry(GitIgnoreWalkEntry):
+    """A walk row with an inherited constructor."""
+
+
+assert_type(CustomEntry(".", [], []), CustomEntry)

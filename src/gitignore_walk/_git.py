@@ -6,7 +6,7 @@ import math
 import os
 import subprocess
 import sys
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Container, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import islice
 from pathlib import Path
@@ -41,7 +41,7 @@ def _decode_git_output(data: bytes) -> str:
     return data.decode(sys.getfilesystemencoding(), errors="surrogateescape")
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class _PendingQuery:
     index: int
     path: Path
@@ -138,7 +138,7 @@ class GitStandardPolicy(IgnorePolicy):
             encoded = os.fsencode("./" + name if name.startswith(":") else name)
             if b"\0" in encoded:
                 raise ValueError("Git-ignore paths cannot contain NUL")
-            pending.append(_PendingQuery(index, path, encoded))
+            pending.append(_PendingQuery(index=index, path=path, encoded_name=encoded))
         if not pending:
             return list(decisions.values())
         arguments = ["check-ignore", "--verbose", "--non-matching", "-z", "--stdin", "--no-index"]
@@ -205,7 +205,7 @@ class GitStandardPolicy(IgnorePolicy):
         self,
         arguments: Sequence[str],
         *,
-        accepted: tuple[int, ...],
+        accepted: Container[int],
         data: bytes | None = None,
     ) -> subprocess.CompletedProcess[bytes]:
         try:
