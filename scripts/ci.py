@@ -318,10 +318,12 @@ def _find_python(version: str) -> str:
 
 
 def _quality() -> int:
+    pyright = [sys.executable, "-m", "pyright", "--pythonpath", sys.executable]
     for label, command in (
         ("Ruff lint", [sys.executable, "-m", "ruff", "check", "."]),
         ("Ruff format", [sys.executable, "-m", "ruff", "format", "--check", "."]),
-        ("Pyright", [sys.executable, "-m", "pyright", "--pythonpath", sys.executable]),
+        ("Pyright", pyright),
+        ("Public API type completeness", [*pyright, "--verifytypes", "gitignore_walk"]),
         ("Markdown style (rumdl)", ["rumdl", "check", "."]),
     ):
         result = _run(command, label=label)

@@ -2,9 +2,10 @@
 
 from ._git import GitStandardPolicy
 from ._ignore_file import RegexMatcher, matches_gitignore, parse_gitignore
-from ._ignore_protocols import GitIgnoreMatcher
-from ._ignore_types import GitIgnoreMatch, GitIgnoreSpec
+from ._ignore_protocols import GitIgnoreMatch, GitIgnoreMatcher
+from ._ignore_types import GitIgnoreSpec
 from ._paths import PathInput
+from ._patterns import GitIgnorePattern
 from ._portable import (
     GitIgnoreDecision,
     GitIgnorePolicy,
@@ -23,6 +24,7 @@ __all__ = [
     "GitIgnoreMatch",
     "GitIgnoreMatcher",
     "GitIgnoreParseError",
+    "GitIgnorePattern",
     "GitIgnorePolicy",
     "GitIgnoreSpec",
     "GitIgnoreTrace",

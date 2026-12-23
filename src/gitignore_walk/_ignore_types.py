@@ -7,12 +7,10 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Generic, TypeVar
 
-from ._ignore_protocols import GitIgnoreMatch, GitIgnoreMatcher
+from ._ignore_protocols import GitIgnoreMatcher
 from ._patterns import GitIgnorePattern
 
 SpecT = TypeVar("SpecT")
-
-__all__ = ["GitIgnoreFile", "GitIgnoreMatch", "GitIgnoreSpec"]
 
 
 @dataclass(frozen=True, slots=True)

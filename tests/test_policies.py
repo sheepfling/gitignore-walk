@@ -3,18 +3,22 @@
 from __future__ import annotations
 
 import os
+import pkgutil
 import shutil
 import subprocess
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
+from importlib import import_module
 from pathlib import Path, PureWindowsPath
 from unittest.mock import patch
 
 import pytest
 
+import gitignore_walk
 from gitignore_walk import (
     GitIgnoreDecision,
     GitIgnoreError,
+    GitIgnorePattern,
     GitIgnorePolicy,
     GitIgnoreSpec,
     GitIgnoreWalkEntry,
@@ -123,6 +127,45 @@ def test_public_path_inputs(value: PathInput) -> None:
     assert spec.patterns[0].matches_entry(value, is_directory=False)
     match = matcher.match(spec, value, source="fixture", is_directory=False)
     assert match is not None and match.ignored
+
+
+def test_public_modules_declare_supported_exports() -> None:
+    modules = [gitignore_walk]
+    for info in pkgutil.iter_modules(gitignore_walk.__path__):
+        if not info.name.startswith("_"):
+            modules.append(import_module(f"gitignore_walk.{info.name}"))
+    for module in modules:
+        assert len(module.__all__) == len(set(module.__all__))
+        for name in module.__all__:
+            assert hasattr(module, name), (module.__name__, name)
+    assert "EnvVar" in gitignore_walk.environment.__all__
+    for error in ("GitIgnoreError", "GitIgnoreParseError"):
+        assert error in gitignore_walk.errors.__all__
+        assert getattr(gitignore_walk.errors, error) is getattr(gitignore_walk, error)
+    assert "GitIgnorePattern" in gitignore_walk.__all__
+    assert isinstance(parse_gitignore(["*.log"], source="test").patterns[0], GitIgnorePattern)
+
+
+def test_walker_accepts_policy_implemented_with_public_api(tmp_path: Path) -> None:
+    class LogPolicy(IgnorePolicy):
+        def resolve_target(self, target: PathInput) -> Path:
+            return self.root / target
+
+        def explain(self, target: PathInput) -> GitIgnoreDecision:
+            path = self.resolve_target(target)
+            return GitIgnoreDecision(path, ignored=path.suffix == ".log")
+
+        def iter_explain(
+            self, targets: Iterable[PathInput], *, batch_size: int = 256
+        ) -> Iterator[GitIgnoreDecision]:
+            return map(self.explain, targets)
+
+    policy = LogPolicy(tmp_path)
+    walker = GitIgnoreWalker(tmp_path, policy=policy)
+    (policy.root / "debug.log").touch()
+    (policy.root / "main.py").touch()
+    assert list(walker.iter_files()) == [policy.root / "main.py"]
+    assert list(walker.iter_files(selection="ignored")) == [policy.root / "debug.log"]
 
 
 class TestPolicyContract(RepositoryCase):

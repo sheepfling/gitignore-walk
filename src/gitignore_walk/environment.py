@@ -2,6 +2,8 @@
 
 from typing import Final
 
+__all__ = ["EnvVar"]
+
 
 class EnvVar:
     """Symbolic registry for environment-variable names used by the package.

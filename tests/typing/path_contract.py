@@ -13,6 +13,7 @@ from gitignore_walk import (
     GitIgnoreError,
     GitIgnoreMatch,
     GitIgnoreMatcher,
+    GitIgnorePattern,
     GitIgnorePolicy,
     GitIgnoreSpec,
     GitIgnoreTrace,
@@ -53,6 +54,8 @@ def check_inputs(
     assert_type(walker.iter_files(path), Iterator[Path])
     assert_type(is_gitignored(path, path), bool)
     assert_type(matches_gitignore(spec, path, is_directory=False), bool)
+    assert_type(spec.patterns, tuple[GitIgnorePattern, ...])
+    assert_type(spec.candidate_patterns(["a"]), tuple[GitIgnorePattern, ...])
     assert_type(spec.patterns[0].matches(path, is_directory=False), bool)
     assert_type(spec.patterns[0].matches_entry(path, is_directory=False), bool)
     for backend in (matcher, RegexMatcher()):

@@ -287,6 +287,20 @@ targets per Git process (256 by default). Both policies require an integer `batc
 raise `ValueError` when iteration starts. Git can observe changes between batches. Errors are raised
 when iteration reaches the affected target or batch; neither mode freezes the filesystem.
 
+## Public imports and extension points
+
+Use the names in `gitignore_walk.__all__` for the package API. For example, import
+`GitIgnorePattern` from `gitignore_walk` to annotate elements of `GitIgnoreSpec.patterns`.
+The exception classes are also available from `gitignore_walk.errors`. Import `EnvVar`
+from `gitignore_walk.environment` for environment variable names. Each module's `__all__`
+defines its supported imports. Changes that break those imports or their type contracts
+are breaking changes.
+
+To supply a custom policy to `GitIgnoreWalker`, subclass `IgnorePolicy` and implement
+`resolve_target()`, `explain()` and `iter_explain()`. The walker uses the policy's
+`explain_many()` method, which collects decisions from `iter_explain()` by default.
+The library manages traversal snapshots internally.
+
 ## Path inputs and outputs
 
 Import `PathInput` from `gitignore_walk` to annotate a path accepted by the library.
@@ -373,11 +387,10 @@ python -m scripts.ci all
 ```
 
 Run this from the repository root before pushing. It uses the active Python interpreter and runs
-the pytest suite, Ruff lint and format checks, strict Pyright, Markdown formatting checks with
-rumdl, repository Markdown policy checks with mdrepo on Python 3.11+, and package validation (wheel
-and source archive builds, Twine checks, and an import smoke test against the built wheel). Install
-the development dependencies first with the command above. A successful run is the local pre-push
-check; CI also runs tests on other Python versions and operating systems.
+the pytest suite, Ruff lint and format checks, strict Pyright, public API type completeness,
+Markdown checks with rumdl and mdrepo (Python 3.11+ for mdrepo), and package validation.
+Package validation builds the wheel and source archive, checks both with Twine, and tests
+importing the installed wheel. CI also runs tests on other Python versions and operating systems.
 
 GitHub Actions delegates each matrix entry to this same runner: other platform and Python entries
 run `test`, while Ubuntu Python 3.12 runs `all`. That job is the hosted counterpart to the complete

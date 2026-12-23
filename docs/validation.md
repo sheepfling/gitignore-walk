@@ -30,9 +30,10 @@ python -m scripts.ci all
 ```
 
 This runs, in order, `pytest tests -q`, `ruff check .`, `ruff format --check .`, `pyright`,
-`rumdl check .`, then `python -m mdrepo check .` on Python 3.11 or newer. Package validation then
-builds a wheel and source archive, checks both with Twine, installs the wheel into a temporary
-directory, and imports it there. Each step uses the active Python interpreter, and the command
+`pyright --verifytypes gitignore_walk`, `rumdl check .`, then `python -m mdrepo check .` on
+Python 3.11 or newer. Package validation builds a wheel and source archive, checks both with
+Twine, installs the wheel into a temporary directory, and imports it there.
+Each step uses the active Python interpreter, and the command
 stops at the first failure. The test suite includes portable matcher tests and Git differential
 tests when Git is available.
 
@@ -48,6 +49,10 @@ python -m mdrepo fix .  # Python 3.11+
 python -m scripts.ci all
 ```
 
+The strict Pyright check covers the package and consumer examples under `tests/typing/`.
+The separate `--verifytypes` check inspects the public interface of the typed package.
+Tests also check public export lists and exercise a custom policy using only supported imports.
+
 ## Commands
 
 | Command                                | Checks                                                                                                           |
@@ -57,7 +62,7 @@ python -m scripts.ci all
 | `python -m scripts.ci matrix`          | Test locally installed Python 3.10–3.15 interpreters                                                             |
 | `python -m scripts.ci local`           | Windows Python matrix and Linux Docker matrix                                                                    |
 | `python -m scripts.test_python_matrix` | Windows Python matrix only; accepts `--windows-versions MAJOR.MINOR ...`                                         |
-| `python -m scripts.ci quality`         | Ruff lint/format, strict Pyright, rumdl, and mdrepo (Python 3.11+)                                               |
+| `python -m scripts.ci quality`         | Ruff lint/format, strict Pyright, public API type completeness, rumdl, and mdrepo (Python 3.11+)                 |
 | `python -m scripts.ci package`         | Build wheel/sdist, run Twine, import the installed wheel                                                         |
 
 GitHub Actions uses this same coordinator: matrix entries call `test`, and the Ubuntu Python 3.12

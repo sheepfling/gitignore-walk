@@ -13,19 +13,18 @@ from itertools import islice
 from pathlib import Path
 from typing import Final
 
+from ._ignore_file import match_gitignore_file
 from ._paths import PathInput
 from ._portable import (
     _DEFAULT_INITIAL_EXCLUDES,
     GitIgnoreDecision,
-    GitIgnoreError,
     IgnorePolicy,
     _decision_from_match,
-    _IgnoreSnapshot,
-    _match_loaded_ignore,
     _validate_batch_size,
     _validate_targets,
 )
 from .environment import EnvVar
+from .errors import GitIgnoreError
 
 # Repository selection must come from root, not an unrelated invoking Git process.
 _REPOSITORY_ENVIRONMENT: Final = (
@@ -76,7 +75,7 @@ class GitStandardPolicy(IgnorePolicy):
         super().__init__(root, initial_excludes=initial_excludes)
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be finite and positive")
-        self.git_executable = os.fspath(git_executable)
+        self.git_executable: str = os.fspath(git_executable)
         self.timeout = timeout
         self._environment = dict(os.environ if environment is None else environment)
         for name in _REPOSITORY_ENVIRONMENT:
@@ -133,7 +132,7 @@ class GitStandardPolicy(IgnorePolicy):
         decisions: dict[int, GitIgnoreDecision] = {}
         pending: list[tuple[int, Path]] = []
         for index, path in enumerate(resolved):
-            baseline = _match_loaded_ignore(
+            baseline = match_gitignore_file(
                 self._initial_excludes,
                 path.relative_to(self.root).as_posix(),
                 is_directory=not path.is_symlink() and path.is_dir(),
@@ -197,11 +196,6 @@ class GitStandardPolicy(IgnorePolicy):
     ) -> list[bool]:
         """Return rule decisions in input order using one Git process."""
         return [decision.ignored for decision in self.explain_many(targets)]
-
-    def _decisions(
-        self, targets: Sequence[Path], snapshot: _IgnoreSnapshot
-    ) -> list[GitIgnoreDecision]:
-        return self.explain_many(targets)
 
     def _run(
         self,

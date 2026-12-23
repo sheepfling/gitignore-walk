@@ -13,8 +13,6 @@ from .errors import GitIgnoreError
 
 SpecT = TypeVar("SpecT")
 
-__all__ = ["load_gitignore"]
-
 
 @overload
 def load_gitignore(

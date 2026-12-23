@@ -6,6 +6,8 @@ from pathlib import Path
 
 from ._paths import PathInput
 
+__all__ = ["GitIgnoreError", "GitIgnoreParseError"]
+
 
 class GitIgnoreError(RuntimeError):
     """Raised when an ignore policy cannot be interpreted safely.
@@ -27,7 +29,7 @@ class GitIgnoreError(RuntimeError):
         """Create an error with optional operation, path, and source context."""
         super().__init__(message)
         self.operation = operation
-        self.path = None if path is None else Path(path)
+        self.path: Path | None = None if path is None else Path(path)
         self.source = source
 
 

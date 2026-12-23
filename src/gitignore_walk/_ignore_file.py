@@ -6,8 +6,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Final, TypeVar
 
-from ._ignore_protocols import GitIgnoreMatcher
-from ._ignore_types import GitIgnoreFile, GitIgnoreMatch, GitIgnoreSpec
+from ._ignore_protocols import GitIgnoreMatch
+from ._ignore_types import GitIgnoreFile, GitIgnoreSpec
 from ._paths import PathInput
 from ._patterns import (
     GitIgnorePattern,
@@ -19,18 +19,6 @@ from ._patterns import (
 from .errors import GitIgnoreParseError
 
 SpecT = TypeVar("SpecT")
-
-__all__ = [
-    "DEFAULT_MATCHER",
-    "GitIgnoreFile",
-    "GitIgnoreMatch",
-    "GitIgnoreMatcher",
-    "GitIgnoreSpec",
-    "RegexMatcher",
-    "match_gitignore_file",
-    "matches_gitignore",
-    "parse_gitignore",
-]
 
 
 @dataclass(frozen=True, slots=True)

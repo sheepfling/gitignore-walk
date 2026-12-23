@@ -8,8 +8,6 @@ from typing import Protocol, TypeVar
 
 from ._paths import PathInput
 
-__all__ = ["GitIgnoreMatcher"]
-
 SpecT = TypeVar("SpecT")
 
 
