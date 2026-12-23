@@ -11,12 +11,10 @@ from ._ignore_types import GitIgnoreFile, GitIgnoreSpec
 from ._paths import PathInput
 from ._patterns import (
     GitIgnorePattern,
-    GitIgnorePatternError,
     match_normalized_entry,
     normalize_relative_path,
     parse_pattern_line,
 )
-from .errors import GitIgnoreParseError
 
 SpecT = TypeVar("SpecT")
 
@@ -77,19 +75,10 @@ def parse_gitignore(lines: Iterable[str], *, source: str) -> GitIgnoreSpec:
     if isinstance(lines, str):
         raise TypeError("pass an iterable of lines such as text.splitlines()")
     patterns: list[GitIgnorePattern] = []
-    try:
-        for source_line, line in enumerate(lines, start=1):
-            pattern = parse_pattern_line(line, source_line=source_line)
-            if pattern is not None:
-                patterns.append(pattern)
-    except GitIgnorePatternError as error:
-        raise GitIgnoreParseError(
-            f"invalid Git-ignore pattern in {source}: {error}",
-            source=source,
-            line=error.line,
-            pattern=error.pattern,
-            reason=error.reason,
-        ) from error
+    for source_line, line in enumerate(lines, start=1):
+        pattern = parse_pattern_line(line, source=source, source_line=source_line)
+        if pattern is not None:
+            patterns.append(pattern)
     return GitIgnoreSpec(patterns)
 
 

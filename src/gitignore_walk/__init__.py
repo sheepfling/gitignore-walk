@@ -6,14 +6,11 @@ from ._ignore_protocols import GitIgnoreMatch, GitIgnoreMatcher
 from ._ignore_types import GitIgnoreSpec
 from ._paths import PathInput
 from ._patterns import GitIgnorePattern
+from ._policy import GitIgnoreDecision, GitIgnoreTrace, GitIgnoreTraceMatch, IgnorePolicy
 from ._portable import (
-    GitIgnoreDecision,
     GitIgnorePolicy,
-    GitIgnoreTrace,
-    GitIgnoreTraceMatch,
     GitIgnoreWalkEntry,
     GitIgnoreWalker,
-    IgnorePolicy,
     WalkSelection,
     is_gitignored,
 )

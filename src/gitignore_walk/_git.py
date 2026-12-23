@@ -16,7 +16,7 @@ from typing import Final
 
 from ._ignore_file import match_gitignore_file
 from ._paths import PathInput, as_path
-from ._portable import (
+from ._policy import (
     DEFAULT_INITIAL_EXCLUDES,
     GitIgnoreDecision,
     IgnorePolicy,

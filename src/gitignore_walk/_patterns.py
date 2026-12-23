@@ -11,6 +11,7 @@ from typing import Final
 
 from ._paths import PathInput, as_path
 from ._validation import validate_line
+from .errors import GitIgnoreParseError
 
 
 class _PatternSyntax:
@@ -27,16 +28,6 @@ class _PatternSyntax:
     CLASS_END: Final = "]"
     CLASS_NEGATION: Final = "^"
     SPACE: Final = " "
-
-
-class GitIgnorePatternError(ValueError):
-    """Raised when a Git-ignore pattern cannot be compiled."""
-
-    def __init__(self, message: str, *, line: int, pattern: str, reason: str) -> None:
-        super().__init__(message)
-        self.line = line
-        self.pattern = pattern
-        self.reason = reason
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,14 +95,15 @@ class _CharacterClass:
     end_index: int
 
 
-def parse_pattern_line(line: str, *, source_line: int) -> GitIgnorePattern | None:
+def parse_pattern_line(line: str, *, source: str, source_line: int) -> GitIgnorePattern | None:
     """Parse one nonempty source line into a compiled pattern, if it is active."""
     source_pattern = _strip_unescaped_trailing_spaces(line.rstrip("\r\n"))
     try:
         rule = _compile_rule(source_pattern)
     except re.error as error:
-        raise GitIgnorePatternError(
-            f"line {source_line}: {error}",
+        raise GitIgnoreParseError(
+            f"invalid Git-ignore pattern in {source}: line {source_line}: {error}",
+            source=source,
             line=source_line,
             pattern=source_pattern,
             reason=str(error),

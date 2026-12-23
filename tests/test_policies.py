@@ -205,6 +205,19 @@ def test_walker_accepts_policy_implemented_with_public_api(tmp_path: Path) -> No
         assert not trace.complete and not trace.matches
 
 
+def test_parser_raises_public_error_from_regex_failure() -> None:
+    with pytest.raises(GitIgnoreParseError) as caught:
+        parse_gitignore(["# header", "[z-a]"], source="rules")
+    error = caught.value
+    assert type(error) is gitignore_walk.errors.GitIgnoreParseError
+    assert error.source == "rules"
+    assert error.line == 2
+    assert error.pattern == "[z-a]"
+    assert isinstance(error.__cause__, re.error)
+    assert error.reason == str(error.__cause__)
+    assert str(error) == f"invalid Git-ignore pattern in rules: line 2: {error.reason}"
+
+
 def test_exception_diagnostics_preserve_exception_behavior() -> None:
     error = GitIgnoreParseError("bad rule", source="rules", line=3, pattern="[", reason="unclosed")
     assert (error.operation, error.source, error.line) == ("parse", "rules", 3)
@@ -331,6 +344,26 @@ def test_trace_requires_one_consistent_winner() -> None:
 
 
 class TestPolicyContract(RepositoryCase):
+    @pytest.mark.parametrize("native", [False, True])
+    def test_backend_returns_exported_domain_types(self, native: bool) -> None:
+        if native:
+            self.init()
+        self.write(".gitignore", "*.tmp\n")
+        self.write("src/output.tmp")
+        policy = self.native() if native else GitIgnorePolicy(self.root)
+        assert isinstance(policy, IgnorePolicy)
+        decision = policy.explain("src/output.tmp")
+        trace = policy.trace("src/output.tmp")
+        assert type(decision) is GitIgnoreDecision
+        assert type(trace) is GitIgnoreTrace
+        assert type(trace.decision) is GitIgnoreDecision
+        assert trace.decision == decision
+        assert len(trace.matches) == 1
+        assert type(trace.matches[0]) is GitIgnoreTraceMatch
+        walker = GitIgnoreWalker(self.root, policy=policy)
+        for topdown in (True, False):
+            assert type(next(walker.walk(topdown=topdown))) is GitIgnoreWalkEntry
+
     def test_walk_entry_error_identifies_operation_and_path(self) -> None:
         target = self.write("file.txt")
         walker = GitIgnoreWalker(self.root)

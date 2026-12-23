@@ -66,12 +66,14 @@ Import unambiguous symbols directly at module scope. Keep the namespace when it 
 an operation, as in `subprocess.run` and `re.compile`. Each public module's `__all__`
 defines its exports independently of import style. Ruff sorts imports and checks for local
 imports with `PLC0415`. Pyright reports import cycles as errors. Shared matcher
-contracts depend only on path types and validation. Both policy implementations consume
-these contracts, and the package initializer exposes the supported API.
+contracts depend only on path types and validation. Both backends import the same `IgnorePolicy`, decision
+and trace types from `_policy.py`. The package initializer exports those definitions directly.
+Keep the shared contract independent of either backend. Only the portable evaluator needs
+a per-walk rule snapshot.
 
 Private records use keyword construction. Public records retain their positional arguments
-for compatibility. The internal bottom-up row shares the positional layout of `os.walk`
-so both traversal paths can use the same loop.
+for compatibility. Bottom-up traversal reuses `GitIgnoreWalkEntry` on its stack. The tuple
+base provides unpacking while the public constructor normalizes the directory path.
 
 Ruff checks annotations, export ordering and Google-style docstrings. Tests check documentation
 on public re-exports whose definitions live in private modules. Review changes to supported
