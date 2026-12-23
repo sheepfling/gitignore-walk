@@ -90,7 +90,7 @@ def parse_gitignore(lines: Iterable[str], *, source: str) -> GitIgnoreSpec:
             pattern=error.pattern,
             reason=error.reason,
         ) from error
-    return GitIgnoreSpec(tuple(patterns))
+    return GitIgnoreSpec(patterns)
 
 
 def matches_gitignore(

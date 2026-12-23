@@ -5,10 +5,12 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Final, NamedTuple
 
 from ._paths import PathInput
+from ._validation import validate_line
 
 
 class _PatternSyntax:
@@ -39,7 +41,12 @@ class GitIgnorePatternError(ValueError):
 
 @dataclass(frozen=True, slots=True)
 class GitIgnorePattern:
-    """One parsed pattern, retaining its source spelling and compiled expression."""
+    """One active rule with its compiled expression and candidate index key.
+
+    Prefer `parse_gitignore` for construction. Direct inputs must describe the same
+    rule as `pattern`, including negation, scope and directory-only matching.
+    An omitted `first_literal` is derived from the rule.
+    """
 
     include: bool
     pattern: str
@@ -48,6 +55,19 @@ class GitIgnorePattern:
     basename_only: bool
     expression: re.Pattern[str]
     first_literal: str | None = None
+
+    def __post_init__(self) -> None:
+        validate_line(self.source_line)
+        rule = _compile_rule(self.pattern)
+        if rule is None or (
+            self.include is not rule.include
+            or self.directory_only is not rule.directory_only
+            or self.basename_only is not rule.basename_only
+            or self.expression != rule.expression
+            or (self.first_literal is not None and self.first_literal != rule.first_literal)
+        ):
+            raise ValueError("compiled pattern metadata must agree with the rule text")
+        object.__setattr__(self, "first_literal", rule.first_literal)
 
     def matches(self, relative: PathInput, *, is_directory: bool) -> bool:
         """Return whether this rule matches a path relative to its ignore-file scope."""
@@ -85,35 +105,9 @@ class _CharacterClass(NamedTuple):
 
 def parse_pattern_line(line: str, *, source_line: int) -> GitIgnorePattern | None:
     """Parse one nonempty source line into a compiled pattern, if it is active."""
-    value = line.rstrip("\r\n")
-    if not value or value.startswith(_PatternSyntax.COMMENT):
-        return None
-
-    negated = value.startswith(_PatternSyntax.NEGATION)
-    if negated:
-        value = value[1:]
-    if not value:
-        return None
-
-    value = _strip_unescaped_trailing_spaces(value)
-    if not value:
-        return None
-    source_pattern = "!" + value if negated else value
-
-    anchored = value.startswith(_PatternSyntax.ANCHOR)
-    if anchored:
-        value = value[1:]
-    directory_only = value.endswith(_PatternSyntax.SEPARATOR) and not _is_escaped(
-        value, len(value) - 1
-    )
-    if directory_only:
-        value = value[:-1]
-    if not value:
-        return None
-
-    basename_only = not anchored and _PatternSyntax.SEPARATOR not in value
+    source_pattern = _strip_unescaped_trailing_spaces(line.rstrip("\r\n"))
     try:
-        expression = re.compile(_glob_to_regex(value))
+        rule = _compile_rule(source_pattern)
     except re.error as error:
         raise GitIgnorePatternError(
             f"line {source_line}: {error}",
@@ -121,13 +115,48 @@ def parse_pattern_line(line: str, *, source_line: int) -> GitIgnorePattern | Non
             pattern=source_pattern,
             reason=str(error),
         ) from error
+    if rule is None:
+        return None
     return GitIgnorePattern(
-        include=not negated,
+        include=rule.include,
         pattern=source_pattern,
         source_line=source_line,
+        directory_only=rule.directory_only,
+        basename_only=rule.basename_only,
+        expression=rule.expression,
+        first_literal=rule.first_literal,
+    )
+
+
+class _CompiledRule(NamedTuple):
+    include: bool
+    directory_only: bool
+    basename_only: bool
+    expression: re.Pattern[str]
+    first_literal: str | None
+
+
+# Parsing and direct constructor checks share the same immutable compiled metadata.
+@lru_cache(maxsize=128)
+def _compile_rule(pattern: str) -> _CompiledRule | None:
+    if pattern.startswith(_PatternSyntax.COMMENT):
+        return None
+    negated = pattern.startswith(_PatternSyntax.NEGATION)
+    value = pattern.removeprefix(_PatternSyntax.NEGATION)
+    anchored = value.startswith(_PatternSyntax.ANCHOR)
+    value = value.removeprefix(_PatternSyntax.ANCHOR)
+    directory_only = value.endswith(_PatternSyntax.SEPARATOR) and not _is_escaped(
+        value, len(value) - 1
+    )
+    if directory_only:
+        value = value[:-1]
+    if not value:
+        return None
+    return _CompiledRule(
+        include=not negated,
         directory_only=directory_only,
-        basename_only=basename_only,
-        expression=expression,
+        basename_only=not anchored and _PatternSyntax.SEPARATOR not in value,
+        expression=re.compile(_glob_to_regex(value)),
         first_literal=_first_literal(value),
     )
 

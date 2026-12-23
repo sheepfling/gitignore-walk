@@ -301,6 +301,22 @@ To supply a custom policy to `GitIgnoreWalker`, subclass `IgnorePolicy` and impl
 `explain_many()` method, which collects decisions from `iter_explain()` by default.
 The library manages traversal snapshots internally.
 
+## Constructing rules and diagnostics
+
+Prefer `parse_gitignore()` when starting from text. `GitIgnoreSpec` consumes its input once
+and stores a tuple of rules in strictly increasing source-line order. Directly constructed
+`GitIgnorePattern` objects must agree with the rule text, including the compiled expression
+and matching flags. Omit `first_literal` to let the parser derive the index key.
+
+Source lines must be positive integers. A decision with a line must identify its source.
+Custom policies can report a source alone and return an incomplete trace. A nonempty trace
+must have exactly one effective match whose source, line, pattern and ignored flag agree
+with the decision. Inconsistent records now raise `ValueError`.
+
+Treat exception diagnostics as read-only. Assigning to `GitIgnoreError.source` now raises
+`AttributeError`. Pickling a `GitIgnoreParseError` preserves its rule diagnostics and any
+exception notes.
+
 ## Path inputs and outputs
 
 Import `PathInput` from `gitignore_walk` to annotate a path accepted by the library.

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Protocol, TypeVar
 
 from ._paths import PathInput
+from ._validation import validate_line
 
 SpecT = TypeVar("SpecT")
 
@@ -26,6 +27,9 @@ class GitIgnoreMatch:
     source: str
     pattern: str
     line: int
+
+    def __post_init__(self) -> None:
+        validate_line(self.line)
 
 
 class GitIgnoreMatcher(Protocol[SpecT]):

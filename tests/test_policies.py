@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import inspect
 import os
+import pickle
 import pkgutil
+import re
 import shutil
 import subprocess
 import sys
 from collections.abc import Iterable, Iterator
+from dataclasses import replace
 from importlib import import_module
 from pathlib import Path, PureWindowsPath
 from unittest.mock import patch
@@ -19,10 +22,13 @@ import gitignore_walk
 from gitignore_walk import (
     GitIgnoreDecision,
     GitIgnoreError,
+    GitIgnoreMatch,
     GitIgnoreParseError,
     GitIgnorePattern,
     GitIgnorePolicy,
     GitIgnoreSpec,
+    GitIgnoreTrace,
+    GitIgnoreTraceMatch,
     GitIgnoreWalkEntry,
     GitIgnoreWalker,
     GitStandardPolicy,
@@ -89,8 +95,20 @@ class RepositoryCase:
             pytest.skip("Git is required for oracle comparisons")
         self.git("init", "--quiet")
 
-    def native(self, **kwargs: object) -> GitStandardPolicy:
-        return GitStandardPolicy(self.root, environment=self.environment, **kwargs)
+    def native(
+        self,
+        *,
+        git_executable: PathInput = "git",
+        timeout: float = 30.0,
+        initial_excludes: Iterable[str] = (".git",),
+    ) -> GitStandardPolicy:
+        return GitStandardPolicy(
+            self.root,
+            environment=self.environment,
+            git_executable=git_executable,
+            timeout=timeout,
+            initial_excludes=initial_excludes,
+        )
 
     def symlink(self, target: Path, name: str) -> Path:
         path = self.root / name
@@ -194,6 +212,97 @@ def test_exception_diagnostics_preserve_exception_behavior() -> None:
     with pytest.raises(GitIgnoreError) as caught:
         raise error
     assert caught.value.__traceback__ is not None
+
+
+def test_error_restores_legacy_source_state() -> None:
+    error = GitIgnoreError("read failed")
+    error.__setstate__({"source": "rules", "operation": "read"})
+    restored = pickle.loads(pickle.dumps(error))
+    assert (restored.source, restored.operation) == ("rules", "read")
+
+
+@pytest.mark.parametrize("protocol", [0, pickle.HIGHEST_PROTOCOL])
+def test_exception_round_trip(protocol: int) -> None:
+    error = GitIgnoreParseError("bad rule", source="rules", line=3, pattern="[", reason="bad")
+    if sys.version_info >= (3, 11):
+        error.add_note("context")
+    restored = pickle.loads(pickle.dumps(error, protocol=protocol))
+    assert type(restored) is GitIgnoreParseError
+    assert restored.args == error.args
+    assert restored.operation == "parse"
+    assert (restored.source, restored.line, restored.pattern, restored.reason) == (
+        "rules",
+        3,
+        "[",
+        "bad",
+    )
+    if sys.version_info >= (3, 11):
+        assert restored.__notes__ == ["context"]
+    with pytest.raises(AttributeError):
+        restored.source = "new"
+
+
+def test_spec_owns_its_rules_and_requires_source_order() -> None:
+    rules = list(parse_gitignore(["*.log", "!keep.log"], source="test").patterns)
+    spec = GitIgnoreSpec(rules)
+    rules.clear()
+    assert len(spec.patterns) == 2
+    assert matches_gitignore(spec, "debug.log", is_directory=False)
+    assert not matches_gitignore(spec, "keep.log", is_directory=False)
+    with pytest.raises(ValueError, match="increasing"):
+        GitIgnoreSpec(reversed(spec.patterns))
+    with pytest.raises(ValueError, match="increasing"):
+        GitIgnoreSpec([spec.patterns[0], spec.patterns[0]])
+
+
+def test_pattern_metadata_cannot_contradict_rule_text() -> None:
+    rule = parse_gitignore(["/src/*.log"], source="test").patterns[0]
+    assert replace(rule, first_literal=None).first_literal == "s"
+    with pytest.raises(ValueError, match="metadata"):
+        replace(rule, first_literal="z")
+    with pytest.raises(ValueError, match="metadata"):
+        replace(rule, expression=re.compile(".*"))
+    with pytest.raises(ValueError, match="metadata"):
+        replace(rule, basename_only=True)
+    with pytest.raises(ValueError, match="metadata"):
+        replace(rule, directory_only=True)
+    with pytest.raises(ValueError, match="metadata"):
+        replace(rule, include=False)
+
+
+@pytest.mark.parametrize("line", [0, -1, True, 1.5])
+def test_provenance_lines_are_positive_integers(line: int) -> None:
+    with pytest.raises(ValueError, match="positive integer"):
+        GitIgnoreDecision("x", True, "rules", "x", line)
+    with pytest.raises(ValueError, match="positive integer"):
+        GitIgnoreTraceMatch("rules", "x", line, True, True)
+    with pytest.raises(ValueError, match="positive integer"):
+        GitIgnoreMatch(True, "rules", "x", line)
+    with pytest.raises(ValueError, match="positive integer"):
+        GitIgnoreParseError("bad", source="rules", line=line, pattern="x", reason="bad")
+    with pytest.raises(ValueError, match="positive integer"):
+        replace(parse_gitignore(["x"], source="test").patterns[0], source_line=line)
+
+
+def test_trace_requires_one_consistent_winner() -> None:
+    with pytest.raises(ValueError, match="source"):
+        GitIgnoreDecision("x", True, line=1)
+    decision = GitIgnoreDecision("x", True, "rules", "x", 1)
+    match = GitIgnoreTraceMatch("rules", "x", 1, True, True)
+    assert GitIgnoreTrace(decision, (match,)).decision == decision
+    with pytest.raises(ValueError, match="complete trace"):
+        GitIgnoreTrace(decision, ())
+    for matches in ((match, match), (replace(match, effective=False),)):
+        with pytest.raises(ValueError, match="exactly one"):
+            GitIgnoreTrace(decision, matches)
+    for other in (
+        replace(match, ignored=False),
+        replace(match, line=2),
+        replace(match, pattern="*"),
+        replace(match, source="other"),
+    ):
+        with pytest.raises(ValueError, match="agree"):
+            GitIgnoreTrace(decision, (other,), complete=False)
 
 
 class TestPolicyContract(RepositoryCase):
@@ -643,6 +752,16 @@ class TestPortable(RepositoryCase):
         self.symlink(outside, "escape")
         with pytest.raises(ValueError):
             GitIgnorePolicy(self.root).is_ignored("escape/file")
+
+    def test_walk_reuses_rules_until_the_next_walk(self) -> None:
+        self.write(".gitignore", "*.tmp\n")
+        target = self.write("src/sub/output.tmp")
+        walker = GitIgnoreWalker(self.root)
+        rows = walker.walk()
+        assert next(rows).directory == self.root
+        self.write(".gitignore", "")
+        assert all(target.name not in row.file_names for row in rows)
+        assert target in walker.iter_files()
 
     def test_walk_default_filter_and_ignored_descendants(self) -> None:
         self.write(".gitignore", "*.tmp\nbuild/\n")

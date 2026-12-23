@@ -101,12 +101,6 @@ class GitStandardPolicy(IgnorePolicy):
             parent = parent.parent
         return target_path
 
-    def _walk_top(self, target: PathInput) -> Path:
-        path = self.resolve_target(target)
-        if path.is_symlink():
-            raise ValueError("GitStandardPolicy walks cannot start at a symlink")
-        return path
-
     def explain(self, target: PathInput) -> GitIgnoreDecision:
         """Explain one path, invoking Git unless a baseline rule excludes it."""
         return self.explain_many((target,))[0]

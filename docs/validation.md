@@ -70,6 +70,17 @@ Generated constructors cannot express both types. Walk entries also preserve tup
 and mutable directory lists. Custom matchers own their compiled type. The policy accepts any
 such type and keeps each compiled value with its originating matcher.
 
+The policy stores the selected backend and its baseline rules with an erased specification
+type because callers can supply unrelated compiled types. Within a snapshot the matcher
+and its cache share a type parameter. The walker uses one private policy method to reuse
+that snapshot across directories. A regression test changes rules during a walk and checks
+that the next walk picks up the change.
+
+`tests/test_public_api.py` checks supported imports, representative call signatures and
+the package types reachable from annotations. `tests/test_pattern_index.py` compares indexed
+matching with a scan of every rule and ancestor using the compiled expressions directly.
+The Git comparisons separately exercise parsing and matching against Git.
+
 ## Commands
 
 | Command                                | Checks                                                                                                           |

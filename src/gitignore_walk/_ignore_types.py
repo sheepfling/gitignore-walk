@@ -30,10 +30,16 @@ class GitIgnoreSpec:
         init=False, repr=False, compare=False, hash=False
     )
 
-    def __post_init__(self) -> None:
+    def __init__(self, patterns: Iterable[GitIgnorePattern]) -> None:
+        """Freeze the input before indexing. Source lines must increase strictly."""
+        object.__setattr__(self, "patterns", tuple(patterns))
         groups: dict[str, list[GitIgnorePattern]] = {}
         fallback: list[GitIgnorePattern] = []
+        previous = 0
         for pattern in self.patterns:
+            if pattern.source_line <= previous:
+                raise ValueError("patterns must have strictly increasing source lines")
+            previous = pattern.source_line
             if pattern.first_literal is None:
                 fallback.append(pattern)
             else:
