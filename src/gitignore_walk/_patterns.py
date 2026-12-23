@@ -6,10 +6,9 @@ import os
 import re
 from dataclasses import dataclass
 from functools import lru_cache
-from pathlib import Path
-from typing import Final, NamedTuple
+from typing import Final
 
-from ._paths import PathInput
+from ._paths import PathInput, as_path
 from ._validation import validate_line
 
 
@@ -98,7 +97,8 @@ def match_normalized_entry(pattern: GitIgnorePattern, path: str, *, is_directory
     return pattern.expression.fullmatch(candidate) is not None
 
 
-class _CharacterClass(NamedTuple):
+@dataclass(frozen=True, slots=True)
+class _CharacterClass:
     expression: str
     end_index: int
 
@@ -128,7 +128,8 @@ def parse_pattern_line(line: str, *, source_line: int) -> GitIgnorePattern | Non
     )
 
 
-class _CompiledRule(NamedTuple):
+@dataclass(frozen=True, slots=True)
+class _CompiledRule:
     include: bool
     directory_only: bool
     basename_only: bool
@@ -296,7 +297,7 @@ def normalize_relative_path(relative: PathInput) -> str:
     Empty paths stay empty. Absolute paths, drive-qualified paths, and parent traversal are
     rejected so matching cannot escape the caller's policy root.
     """
-    value = os.fspath(Path(relative))
+    value = os.fspath(as_path(relative))
     path = value.replace(_PatternSyntax.ESCAPE, _PatternSyntax.SEPARATOR)
     if path.startswith("/") or re.match(r"^[A-Za-z]:", path):
         raise ValueError("path must be relative to the ignore-file scope")

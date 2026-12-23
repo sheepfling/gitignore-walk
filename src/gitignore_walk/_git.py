@@ -7,12 +7,13 @@ import os
 import subprocess
 import sys
 from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from itertools import islice
 from pathlib import Path
 from typing import Final
 
 from ._ignore_file import match_gitignore_file
-from ._paths import PathInput
+from ._paths import PathInput, as_path
 from ._portable import (
     DEFAULT_INITIAL_EXCLUDES,
     GitIgnoreDecision,
@@ -38,6 +39,13 @@ def _decode_git_output(data: bytes) -> str:
     # Windows' os.fsdecode uses surrogatepass; Git may return arbitrary ignore-file
     # bytes. Preserve those bytes in provenance without failing unrelated decisions.
     return data.decode(sys.getfilesystemencoding(), errors="surrogateescape")
+
+
+@dataclass(frozen=True, slots=True)
+class _PendingQuery:
+    index: int
+    path: Path
+    encoded_name: bytes
 
 
 class GitStandardPolicy(IgnorePolicy):
@@ -88,7 +96,7 @@ class GitStandardPolicy(IgnorePolicy):
 
     def resolve_target(self, target: PathInput) -> Path:
         """Keep Git's pathname identity; never traverse an intermediate symlink."""
-        target_path = Path(target).expanduser()
+        target_path = as_path(target).expanduser()
         if not target_path.is_absolute():
             target_path = self.root / target_path
         target_path = Path(os.path.abspath(target_path))
@@ -115,32 +123,27 @@ class GitStandardPolicy(IgnorePolicy):
         Caller baseline exclusions remain authoritative.
         """
         validate_targets(targets)
-        resolved = tuple(self.resolve_target(target) for target in targets)
-        if not resolved:
-            return []
         decisions: dict[int, GitIgnoreDecision] = {}
-        pending: list[tuple[int, Path]] = []
-        for index, path in enumerate(resolved):
+        pending: list[_PendingQuery] = []
+        for index, target in enumerate(targets):
+            path = self.resolve_target(target)
+            name = path.relative_to(self.root).as_posix()
             baseline = match_gitignore_file(
-                self._initial_excludes,
-                path.relative_to(self.root).as_posix(),
-                is_directory=not path.is_symlink() and path.is_dir(),
+                self._initial_excludes, name, is_directory=not path.is_symlink() and path.is_dir()
             )
             if baseline is not None and baseline.ignored:
                 decisions[index] = decision_from_match(path=path, match=baseline)
-            else:
-                pending.append((index, path))
+                continue
+            # Git parses leading colons as pathspec magic even with --literal-pathspecs.
+            encoded = os.fsencode("./" + name if name.startswith(":") else name)
+            if b"\0" in encoded:
+                raise ValueError("Git-ignore paths cannot contain NUL")
+            pending.append(_PendingQuery(index, path, encoded))
         if not pending:
-            return [decisions[index] for index in range(len(resolved))]
+            return list(decisions.values())
         arguments = ["check-ignore", "--verbose", "--non-matching", "-z", "--stdin", "--no-index"]
-        # check-ignore parses leading colons as pathspec magic even with --literal-pathspecs.
-        names = (path.relative_to(self.root).as_posix() for _, path in pending)
-        relative = tuple(
-            os.fsencode("./" + name if name.startswith(":") else name) for name in names
-        )
-        if any(b"\0" in path for path in relative):
-            raise ValueError("Git-ignore paths cannot contain NUL")
-        result = self._run(arguments, data=b"\0".join(relative) + b"\0", accepted=(0, 1))
+        data = b"\0".join(query.encoded_name for query in pending) + b"\0"
+        result = self._run(arguments, data=data, accepted=(0, 1))
         fields = result.stdout.split(b"\0")
         if fields[-1] != b"" or len(fields) != 4 * len(pending) + 1:
             raise GitIgnoreError(
@@ -148,9 +151,10 @@ class GitStandardPolicy(IgnorePolicy):
                 operation=arguments[0],
                 path=self.root,
             )
-        for batch_index, (original_index, path) in enumerate(pending):
+        for batch_index, query in enumerate(pending):
+            path = query.path
             source, line, pattern, echoed = fields[batch_index * 4 : batch_index * 4 + 4]
-            if echoed != relative[batch_index]:
+            if echoed != query.encoded_name:
                 raise GitIgnoreError(
                     "Git returned an unexpected check-ignore path",
                     operation=arguments[0],
@@ -184,8 +188,8 @@ class GitStandardPolicy(IgnorePolicy):
                 )
             else:
                 decision = GitIgnoreDecision(path=path, ignored=False)
-            decisions[original_index] = decision
-        return [decisions[index] for index in range(len(resolved))]
+            decisions[query.index] = decision
+        return [decisions[index] for index in range(len(decisions))]
 
     def iter_explain(
         self, targets: Iterable[PathInput], *, batch_size: int = 256

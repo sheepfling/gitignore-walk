@@ -102,8 +102,10 @@ def test_candidate_groups_match_full_scan_for_quirky_rules() -> None:
                 source="quirky benchmark corpus",
                 is_directory=is_directory,
             )
-            expected_result = (
-                (expected.pattern, expected.source_line, expected.include) if expected else None
-            )
-            actual_result = (actual.pattern, actual.line, actual.ignored) if actual else None
-            assert actual_result == expected_result, target
+            if expected is None:
+                assert actual is None, target
+            else:
+                assert actual is not None, target
+                assert actual.pattern == expected.pattern, target
+                assert actual.line == expected.source_line, target
+                assert actual.ignored == expected.include, target

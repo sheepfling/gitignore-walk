@@ -227,7 +227,10 @@ for directory, dir_names, file_names in walker.walk():
 ```
 
 `walk()` yields `GitIgnoreWalkEntry` named tuples, supporting both named attributes and familiar
-three-value unpacking.
+three-value unpacking. The row retains the supplied lists so changes to `dir_names` reach
+the active top-down walk. Each portable walk caches ignore files as it first reads them.
+A new walk reads the rules again. This snapshot covers ignore rules only, and directory
+contents can still change during traversal.
 
 `iter_files()` provides a simpler interface when only file paths are needed.
 

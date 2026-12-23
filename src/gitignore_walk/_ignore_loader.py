@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TypeVar
 
 from ._ignore_protocols import GitIgnoreMatcher
 from ._ignore_types import GitIgnoreFile
-from ._paths import PathInput
+from ._paths import PathInput, as_path
 from .errors import GitIgnoreError
 
 SpecT = TypeVar("SpecT")
@@ -20,8 +19,7 @@ def load_gitignore(
     allow_symlink: bool = False,
 ) -> GitIgnoreFile[SpecT] | None:
     """Read and compile one ignore file, following symlinks only when requested."""
-    if not isinstance(path, Path):
-        path = Path(path)
+    path = as_path(path)
 
     try:
         if not path.is_file() or (path.is_symlink() and not allow_symlink):

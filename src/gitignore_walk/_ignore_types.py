@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from itertools import chain
 from types import MappingProxyType
 from typing import Generic, TypeVar
 
@@ -53,10 +54,8 @@ class GitIgnoreSpec:
 
     def candidate_patterns(self, first_characters: Iterable[str]) -> tuple[GitIgnorePattern, ...]:
         """Return rules that could match candidates beginning with these characters."""
-        candidates = list(self._fallback_patterns)
-        for character in first_characters:
-            candidates.extend(self._first_character_groups.get(character, ()))
-        return tuple(candidates)
+        groups = (self._first_character_groups.get(char, ()) for char in first_characters)
+        return tuple(chain(self._fallback_patterns, chain.from_iterable(groups)))
 
 
 @dataclass(frozen=True, slots=True)

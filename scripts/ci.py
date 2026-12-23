@@ -319,13 +319,14 @@ def _find_python(version: str) -> str:
 
 def _quality() -> int:
     pyright = [sys.executable, "-m", "pyright", "--pythonpath", sys.executable]
-    for label, command in (
-        ("Ruff lint", [sys.executable, "-m", "ruff", "check", "."]),
-        ("Ruff format", [sys.executable, "-m", "ruff", "format", "--check", "."]),
-        ("Pyright", pyright),
-        ("Public API type completeness", [*pyright, "--verifytypes", "gitignore_walk"]),
-        ("Markdown style (rumdl)", ["rumdl", "check", "."]),
-    ):
+    checks = {
+        "Ruff lint": [sys.executable, "-m", "ruff", "check", "."],
+        "Ruff format": [sys.executable, "-m", "ruff", "format", "--check", "."],
+        "Pyright": pyright,
+        "Public API type completeness": [*pyright, "--verifytypes", "gitignore_walk"],
+        "Markdown style (rumdl)": ["rumdl", "check", "."],
+    }
+    for label, command in checks.items():
         result = _run(command, label=label)
         if result:
             return result
@@ -434,9 +435,7 @@ def _run(
     cwd: Path | None = None,
     environment: dict[str, str] | None = None,
 ) -> int:
-    printable_command = (
-        subprocess.list2cmdline(list(command)) if is_windows() else shlex.join(command)
-    )
+    printable_command = subprocess.list2cmdline(command) if is_windows() else shlex.join(command)
     step = label or printable_command
     print(f"\n==> {step}", flush=True)
     print("+ " + printable_command, flush=True)

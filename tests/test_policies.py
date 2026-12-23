@@ -242,6 +242,28 @@ def test_exception_round_trip(protocol: int) -> None:
         restored.source = "new"
 
 
+def test_records_reuse_paths_and_keep_pruning_lists_live(tmp_path: Path) -> None:
+    directories = ["src"]
+    files = ["README.md"]
+    row = GitIgnoreWalkEntry(tmp_path, directories, files)
+    assert row.directory is tmp_path
+    assert row.dir_names is directories
+    assert row.file_names is files
+    assert GitIgnoreDecision(tmp_path, False).path is tmp_path
+    assert GitIgnoreError("read failed", path=tmp_path).path is tmp_path
+
+
+def test_snapshots_reuse_immutable_rules_and_matches() -> None:
+    rules = parse_gitignore(["*.tmp"], source="rules").patterns
+    assert GitIgnoreSpec(iter(rules)).patterns[0] is rules[0]
+    decision = GitIgnoreDecision("x.tmp", True, "rules", "*.tmp", 1)
+    match = GitIgnoreTraceMatch("rules", "*.tmp", 1, True, True)
+    trace = GitIgnoreTrace(decision, (match,))
+    assert trace.matches[0] is match
+    assert trace.decision is decision
+    assert replace(trace, complete=False).matches is trace.matches
+
+
 def test_spec_owns_its_rules_and_requires_source_order() -> None:
     rules = list(parse_gitignore(["*.log", "!keep.log"], source="test").patterns)
     spec = GitIgnoreSpec(rules)
@@ -489,7 +511,7 @@ class TestPolicyContract(RepositoryCase):
         self.write("file.txt")
         (self.root / "empty").mkdir()
         assert list(walker.iter_files("empty")) == []
-        for top, expected in (("missing", FileNotFoundError), ("file.txt", NotADirectoryError)):
+        for top, expected in {"missing": FileNotFoundError, "file.txt": NotADirectoryError}.items():
             with pytest.raises(expected):
                 list(walker.iter_files(top, topdown=topdown))
             errors: list[OSError] = []
@@ -1052,6 +1074,13 @@ class TestNative(RepositoryCase):
             assert run.call_count == 1
             assert [item.ignored for item in decisions] == [True, True]
             assert run.call_count == 2
+
+    def test_git_batch_preserves_interleaved_query_order(self) -> None:
+        self.write(".gitignore", "*.tmp\n")
+        names = ["keep", ".git/config", "drop.tmp", "keep", ".git/HEAD"]
+        decisions = self.native().explain_many(iter(names))
+        assert [item.path for item in decisions] == [self.root / name for name in names]
+        assert [item.ignored for item in decisions] == [False, True, True, False, True]
 
     def test_baseline_paths_are_not_sent_to_git(self) -> None:
         self.write(".gitignore", "*.tmp\n")

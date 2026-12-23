@@ -7,7 +7,7 @@ from functools import partial
 from pathlib import Path
 from typing import Final
 
-from ._paths import PathInput
+from ._paths import PathInput, as_path
 from ._validation import validate_line
 
 __all__ = ["GitIgnoreError", "GitIgnoreParseError"]
@@ -33,7 +33,7 @@ class GitIgnoreError(RuntimeError):
         """Create an error with optional operation, path, and source context."""
         super().__init__(message)
         self.operation: Final[str | None] = operation
-        self.path: Final[Path | None] = None if path is None else Path(path)
+        self.path: Final[Path | None] = None if path is None else as_path(path)
         self._source: Final[str | None] = source
 
     @property
