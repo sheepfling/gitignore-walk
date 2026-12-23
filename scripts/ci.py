@@ -72,8 +72,8 @@ def setup_env() -> None:
 
 def main(argv: Sequence[str] | None = None) -> int:
     setup_env()
-    DEFAULT_PYTHON_VERSIONS: Final = ("3.12", "3.13", "3.14", "3.15")
-    DEFAULT_LINUX_DOCKER_VERSIONS: Final = ("3.12", "3.14", "3.15")
+    DEFAULT_PYTHON_VERSIONS: Final = ("3.10", "3.11", "3.12", "3.13", "3.14", "3.15")
+    DEFAULT_LINUX_DOCKER_VERSIONS: Final = ("3.10", "3.12", "3.14", "3.15")
 
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -324,8 +324,16 @@ def _quality() -> int:
         "Pyright": pyright,
         "Public API type completeness": [*pyright, "--verifytypes", "gitignore_walk"],
         "Markdown style (rumdl)": ["rumdl", "check", "."],
-        "Markdown repository policy (mdrepo)": [sys.executable, "-m", "mdrepo", "check", "."],
     }
+    # The pinned mdrepo development tool requires Python 3.11 or newer.
+    if sys.version_info >= (3, 11):
+        checks["Markdown repository policy (mdrepo)"] = [
+            sys.executable,
+            "-m",
+            "mdrepo",
+            "check",
+            ".",
+        ]
     for label, command in checks.items():
         result = _run(command, label=label)
         if result:

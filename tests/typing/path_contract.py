@@ -5,7 +5,8 @@ from __future__ import annotations
 import os
 from collections.abc import Iterator
 from pathlib import Path
-from typing import assert_type
+
+from typing_extensions import assert_type
 
 from gitignore_walk import (
     GitIgnoreDecision,

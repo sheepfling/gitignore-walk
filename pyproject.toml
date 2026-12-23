@@ -7,11 +7,13 @@ name = "gitignore-walk"
 dynamic = ["version"]
 description = "Explain and traverse Git-ignore rules with explicit portable or Git-native scope."
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 classifiers = [
     "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
@@ -25,7 +27,8 @@ dev = [
     "ruff>=0.9",
     "pyright>=1.1.390",
     "pytest>=8.3",
-    "mdrepo==0.0.1",
+    "typing_extensions>=4.1",
+    "mdrepo==0.0.1; python_version >= '3.11'",
     "rumdl>=0.2.49,<0.3",
     "twine>=6.1",
     "setuptools>=77",
@@ -42,7 +45,7 @@ gitignore_walk = ["py.typed"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+target-version = "py310"
 
 [tool.ruff.lint]
 select = ["ANN", "B", "D", "E", "F", "I", "PLC0415", "RUF", "SIM", "UP"]
@@ -58,7 +61,7 @@ convention = "google"
 
 [tool.pyright]
 include = ["src", "tests/typing"]
-pythonVersion = "3.12"
+pythonVersion = "3.10"
 typeCheckingMode = "strict"
 reportImportCycles = "error"
 

@@ -2,7 +2,7 @@
 
 **Evaluate Git-ignore rules, explain matching decisions, and traverse directory trees from Python.**
 
-`gitignore-walk` is a Python 3.12+ library for tools that need predictable, inspectable file
+`gitignore-walk` is a Python 3.10+ library for tools that need predictable, inspectable file
 discovery. It supports nested `.gitignore` rules, batch matching, rule provenance, and directory
 traversal with optional ignore filtering.
 
@@ -19,8 +19,7 @@ Designed for repository analyzers, code indexers, documentation generators, lint
 
 ## Quick start
 
-This version drops support for Python 3.10 and 3.11. Install from the repository root in an
-activated Python 3.12+ environment.
+Install from the repository root in an activated Python 3.10+ environment.
 
 ```sh
 python -m pip install .
@@ -323,10 +322,6 @@ exception notes.
 
 ## Path inputs and outputs
 
-`PathInput` and `WalkSelection` are now Python 3.12 type aliases. Use them in annotations.
-For runtime inspection, use `typing.get_args(WalkSelection.__value__)` to list the supported
-selections. Passing the alias itself to `typing.get_args()` now returns an empty tuple.
-
 Import `PathInput` from `gitignore_walk` to annotate a path accepted by the library.
 It means `str | os.PathLike[str]`, including `pathlib.Path` and custom text path-like objects.
 Batch inputs can mix these types. Patterns and source labels are strings.
@@ -420,7 +415,7 @@ python -m scripts.ci all
 
 Run this from the repository root before pushing. It uses the active Python interpreter and runs
 the pytest suite, Ruff lint and format checks, strict Pyright, public API type completeness,
-Markdown checks with rumdl and mdrepo, and package validation.
+Markdown checks with rumdl and mdrepo (Python 3.11+ for mdrepo), and package validation.
 Package validation builds the wheel and source archive, checks both with Twine, and tests
 importing the installed wheel. CI also runs tests on other Python versions and operating systems.
 
@@ -432,7 +427,7 @@ When editing Markdown, apply safe formatting fixes before the final check:
 
 ```sh
 rumdl check --fix .
-python -m mdrepo fix .
+python -m mdrepo fix .  # Python 3.11+
 python -m scripts.ci all
 ```
 
@@ -451,7 +446,8 @@ python -m scripts.ci matrix
 | `matrix`  | Test across locally installed supported interpreters         |
 | `local`   | Windows interpreter matrix and Linux Docker matrix           |
 
-GitHub Actions covers Python 3.12, 3.14, and 3.15 on Ubuntu, plus Python 3.12 on Windows and macOS.
+GitHub Actions covers Python 3.10, 3.12, 3.14, and 3.15 on Ubuntu, plus Python 3.12 on Windows
+and macOS.
 
 Tests isolate Git configuration and HOME/XDG settings. Differential fixtures compare portable
 matching with Git's own evaluator.

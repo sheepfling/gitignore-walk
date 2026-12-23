@@ -1,11 +1,15 @@
 """Protocols for pluggable ignore-rule parsing and matching backends."""
 
+from __future__ import annotations
+
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Protocol, TypeVar
 
 from ._paths import PathInput
 from ._validation import validate_line
+
+SpecT = TypeVar("SpecT")
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,7 +32,7 @@ class GitIgnoreMatch:
         validate_line(self.line)
 
 
-class GitIgnoreMatcher[SpecT](Protocol):
+class GitIgnoreMatcher(Protocol[SpecT]):
     """Backend contract for compiling one ignore file and checking paths against it."""
 
     @property

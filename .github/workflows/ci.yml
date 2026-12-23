@@ -9,6 +9,9 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
+            python: '3.10'
+            checks: test
+          - os: ubuntu-latest
             python: '3.12'
             checks: all
           - os: ubuntu-latest

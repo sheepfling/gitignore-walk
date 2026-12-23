@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import inspect
-from typing import TypeAliasType, get_args, get_origin, get_type_hints
+from typing import get_args, get_origin, get_type_hints
 
 import gitignore_walk as api
 from gitignore_walk import environment, errors
@@ -61,9 +61,6 @@ def test_package_types_in_public_annotations_have_public_imports() -> None:
     }
 
     def check_type(annotation: object) -> None:
-        if isinstance(annotation, TypeAliasType):
-            check_type(annotation.__value__)
-            return
         # Callable parameter lists are represented as lists inside get_args().
         if isinstance(annotation, list):
             for parameter in annotation:
