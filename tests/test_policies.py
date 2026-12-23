@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
-import inspect
 import os
 import pickle
-import pkgutil
 import re
-import shutil
 import subprocess
 import sys
 from collections.abc import Iterable, Iterator
 from dataclasses import replace
 from importlib import import_module
+from inspect import getdoc, getmembers, isclass, isfunction
+from os import DirEntry
 from pathlib import Path, PureWindowsPath
+from pkgutil import iter_modules
+from shutil import which
+from subprocess import CompletedProcess, TimeoutExpired
+from sys import maxsize
 from unittest.mock import patch
 
 import pytest
@@ -82,7 +85,7 @@ class RepositoryCase:
         path.write_text(text, encoding="utf-8")
         return path
 
-    def git(self, *arguments: str) -> subprocess.CompletedProcess[bytes]:
+    def git(self, *arguments: str) -> CompletedProcess[bytes]:
         return subprocess.run(
             ["git", "-C", str(self.root), *arguments],
             env=self.environment,
@@ -91,7 +94,7 @@ class RepositoryCase:
         )
 
     def init(self) -> None:
-        if not shutil.which("git"):
+        if not which("git"):
             pytest.skip("Git is required for oracle comparisons")
         self.git("init", "--quiet")
 
@@ -151,22 +154,22 @@ def test_public_path_inputs(value: PathInput) -> None:
 
 def test_public_modules_declare_supported_exports() -> None:
     modules = [gitignore_walk]
-    for info in pkgutil.iter_modules(gitignore_walk.__path__):
+    for info in iter_modules(gitignore_walk.__path__):
         if not info.name.startswith("_"):
             modules.append(import_module(f"gitignore_walk.{info.name}"))
     for module in modules:
         assert len(module.__all__) == len(set(module.__all__))
-        assert inspect.getdoc(module)
+        assert getdoc(module)
         for name in module.__all__:
             symbol = getattr(module, name)
-            if inspect.isfunction(symbol) or inspect.isclass(symbol):
-                assert inspect.getdoc(symbol), name
-            if inspect.isclass(symbol):
-                for member, value in inspect.getmembers(symbol):
+            if isfunction(symbol) or isclass(symbol):
+                assert getdoc(symbol), name
+            if isclass(symbol):
+                for member, value in getmembers(symbol):
                     if not member.startswith("_") and (
-                        inspect.isfunction(value) or isinstance(value, property)
+                        isfunction(value) or isinstance(value, property)
                     ):
-                        assert inspect.getdoc(value), (name, member)
+                        assert getdoc(value), (name, member)
     assert "EnvVar" in gitignore_walk.environment.__all__
     for error in ("GitIgnoreError", "GitIgnoreParseError"):
         assert error in gitignore_walk.errors.__all__
@@ -359,7 +362,7 @@ class TestPolicyContract(RepositoryCase):
         root = TextPath(str(self.root))
         if native:
             self.init()
-            executable = shutil.which("git")
+            executable = which("git")
             assert executable is not None
             policy = GitStandardPolicy(root, git_executable=TextPath(executable))
             assert policy.git_executable == executable
@@ -451,7 +454,7 @@ class TestPolicyContract(RepositoryCase):
             for invalid in (1.5, True, "2", None):
                 with pytest.raises(TypeError, match="batch_size"):
                     list(query([], batch_size=invalid))
-            for invalid_size in (0, -1, sys.maxsize + 1):
+            for invalid_size in (0, -1, maxsize + 1):
                 with pytest.raises(ValueError, match="batch_size"):
                     list(query([], batch_size=invalid_size))
 
@@ -846,7 +849,7 @@ class TestPortable(RepositoryCase):
         scanned: list[Path] = []
         scandir = os.scandir
 
-        def record_scandir(path: PathInput) -> Iterator[os.DirEntry[str]]:
+        def record_scandir(path: PathInput) -> Iterator[DirEntry[str]]:
             scanned.append(Path(path))
             return scandir(path)
 
@@ -1154,13 +1157,13 @@ class TestNative(RepositoryCase):
     def test_git_failure_and_timeout_raise(self) -> None:
         policy = self.native()
         with (
-            patch("subprocess.run", side_effect=subprocess.TimeoutExpired("git", 1)),
+            patch("subprocess.run", side_effect=TimeoutExpired("git", 1)),
             pytest.raises(GitIgnoreError) as caught,
         ):
             policy.is_ignored("x")
         assert caught.value.operation == "check-ignore"
         assert caught.value.path == self.root
-        assert isinstance(caught.value.__cause__, subprocess.TimeoutExpired)
+        assert isinstance(caught.value.__cause__, TimeoutExpired)
         with pytest.raises(GitIgnoreError) as missing:
             self.native(git_executable=str(self.base / "missing-git"))
         assert missing.value.operation == "rev-parse"
@@ -1172,11 +1175,11 @@ class TestNative(RepositoryCase):
     def test_nonzero_or_warning_never_returns_partial_result(self) -> None:
         policy = self.native()
         for result in [
-            subprocess.CompletedProcess([], 128, b"", b"fatal: failure"),
-            subprocess.CompletedProcess([], 0, b"", b"warning: could not read rules"),
-            subprocess.CompletedProcess([], 0, b"partial", b""),
-            subprocess.CompletedProcess([], 0, b".gitignore\x00x\x00*.tmp\x00x.tmp\x00", b""),
-            subprocess.CompletedProcess([], 0, b".gitignore\x001\x00*.tmp\x00wrong\x00", b""),
+            CompletedProcess([], 128, b"", b"fatal: failure"),
+            CompletedProcess([], 0, b"", b"warning: could not read rules"),
+            CompletedProcess([], 0, b"partial", b""),
+            CompletedProcess([], 0, b".gitignore\x00x\x00*.tmp\x00x.tmp\x00", b""),
+            CompletedProcess([], 0, b".gitignore\x001\x00*.tmp\x00wrong\x00", b""),
         ]:
             with (
                 patch("subprocess.run", return_value=result),
@@ -1280,7 +1283,7 @@ class TestNative(RepositoryCase):
 
     def test_undecodable_git_provenance_is_preserved(self) -> None:
         policy = self.native()
-        result = subprocess.CompletedProcess([], 0, b".gitignore\x001\x00\xff\x00file\x00", b"")
+        result = CompletedProcess([], 0, b".gitignore\x001\x00\xff\x00file\x00", b"")
         with patch("subprocess.run", return_value=result):
             decision = policy.explain("file")
         assert decision.pattern == "\udcff"

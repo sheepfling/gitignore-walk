@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-import argparse
 import os
 import shlex
-import shutil
 import subprocess
 import sys
-import tempfile
+from argparse import ArgumentParser
 from collections.abc import Sequence
 from pathlib import Path
+from shutil import which
+from tempfile import TemporaryDirectory, gettempdir
 from typing import Final
 
 from gitignore_walk.environment import EnvVar
@@ -41,12 +41,12 @@ def _writable_temp_root() -> Path:
         value = os.environ.get(variable)
         if value:
             candidates.append(Path(value))
-    candidates.append(Path(tempfile.gettempdir()))
+    candidates.append(Path(gettempdir()))
 
     for candidate in dict.fromkeys(path.resolve() for path in candidates):
         try:
             candidate.mkdir(parents=True, exist_ok=True)
-            with tempfile.TemporaryDirectory(dir=candidate) as temporary:
+            with TemporaryDirectory(dir=candidate) as temporary:
                 Path(temporary, "probe").write_text("", encoding="utf-8")
         except OSError:
             continue
@@ -75,7 +75,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     DEFAULT_PYTHON_VERSIONS: Final = ("3.10", "3.11", "3.12", "3.13", "3.14", "3.15")
     DEFAULT_LINUX_DOCKER_VERSIONS: Final = ("3.10", "3.12", "3.14", "3.15")
 
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
 
     commands.add_parser("test", help="run the test suite")
@@ -202,7 +202,7 @@ def _local(
                     return result
 
     if not skip_linux:
-        docker = shutil.which("docker")
+        docker = which("docker")
         if not docker:
             raise RuntimeError(
                 "Docker is required for the Linux matrix; pass --skip-linux to omit it"
@@ -288,11 +288,11 @@ def _find_python(version: str) -> str:
 
     candidates = [f"python{version}", f"python{version.replace('.', '')}"]
     for candidate in candidates:
-        executable = shutil.which(candidate)
+        executable = which(candidate)
         if executable and _python_version(executable) == version:
             return executable
 
-    uv = shutil.which("uv")
+    uv = which("uv")
     ROOT = project_root()
     if uv:
         environment = os.environ.copy()
@@ -344,7 +344,7 @@ def _quality() -> int:
 def _package() -> int:
     TEST_TEMP = test_temp()
     TEST_TEMP.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="package-", dir=TEST_TEMP) as temporary:
+    with TemporaryDirectory(prefix="package-", dir=TEST_TEMP) as temporary:
         artifact_dir = Path(temporary)
         result = _run(
             [

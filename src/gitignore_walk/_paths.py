@@ -1,10 +1,10 @@
 """Path inputs shared by the public API."""
 
-import os
+from os import PathLike
 from pathlib import Path
 from typing import TypeAlias
 
-PathInput: TypeAlias = str | os.PathLike[str]
+PathInput: TypeAlias = str | PathLike[str]
 
 
 def as_path(value: PathInput) -> Path:

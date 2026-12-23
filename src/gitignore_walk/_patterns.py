@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-import os
 import re
 from dataclasses import dataclass
 from functools import lru_cache
+from os import fspath
+from re import Pattern
 from typing import Final
 
 from ._paths import PathInput, as_path
@@ -52,7 +53,7 @@ class GitIgnorePattern:
     source_line: int
     directory_only: bool
     basename_only: bool
-    expression: re.Pattern[str]
+    expression: Pattern[str]
     first_literal: str | None = None
 
     def __post_init__(self) -> None:
@@ -133,7 +134,7 @@ class _CompiledRule:
     include: bool
     directory_only: bool
     basename_only: bool
-    expression: re.Pattern[str]
+    expression: Pattern[str]
     first_literal: str | None
 
 
@@ -299,7 +300,7 @@ def normalize_relative_path(relative: PathInput) -> str:
     Empty paths stay empty. Absolute paths, drive-qualified paths, and parent traversal are
     rejected so matching cannot escape the caller's policy root.
     """
-    value = os.fspath(as_path(relative))
+    value = fspath(as_path(relative))
     path = value.replace(_PatternSyntax.ESCAPE, _PatternSyntax.SEPARATOR)
     if path.startswith("/") or re.match(r"^[A-Za-z]:", path):
         raise ValueError("path must be relative to the ignore-file scope")

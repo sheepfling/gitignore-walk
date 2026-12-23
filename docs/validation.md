@@ -62,8 +62,10 @@ the development interpreter for the full check. Use `TypeAlias` and `TypeVar` fo
 compatibility with Python 3.10, including a bounded type variable for the walk row
 constructor so subclasses retain their type without a runtime dependency.
 
-Keep imports at module scope. Ruff checks
-local imports with `PLC0415` and Pyright reports import cycles as errors. Shared matcher
+Import unambiguous symbols directly at module scope. Keep the namespace when it clarifies
+an operation, as in `subprocess.run` and `re.compile`. Each public module's `__all__`
+defines its exports independently of import style. Ruff sorts imports and checks for local
+imports with `PLC0415`. Pyright reports import cycles as errors. Shared matcher
 contracts depend only on path types and validation. Both policy implementations consume
 these contracts, and the package initializer exposes the supported API.
 

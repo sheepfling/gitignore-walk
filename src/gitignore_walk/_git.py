@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-import math
 import os
 import subprocess
-import sys
 from collections.abc import Container, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import islice
+from math import isfinite
+from os import fsencode, fspath
 from pathlib import Path
+from subprocess import CompletedProcess, TimeoutExpired
+from sys import getfilesystemencoding
 from typing import Final
 
 from ._ignore_file import match_gitignore_file
@@ -38,7 +40,7 @@ _REPOSITORY_ENVIRONMENT: Final = (
 def _decode_git_output(data: bytes) -> str:
     # Windows' os.fsdecode uses surrogatepass; Git may return arbitrary ignore-file
     # bytes. Preserve those bytes in provenance without failing unrelated decisions.
-    return data.decode(sys.getfilesystemencoding(), errors="surrogateescape")
+    return data.decode(getfilesystemencoding(), errors="surrogateescape")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -79,9 +81,9 @@ class GitStandardPolicy(IgnorePolicy):
     ) -> None:
         """Create a Git-backed policy with explicit subprocess and timeout settings."""
         super().__init__(root, initial_excludes=initial_excludes)
-        if not math.isfinite(timeout) or timeout <= 0:
+        if not isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be finite and positive")
-        self.git_executable: str = os.fspath(git_executable)
+        self.git_executable: str = fspath(git_executable)
         self.timeout: float = timeout
         self._environment = dict(os.environ if environment is None else environment)
         for name in _REPOSITORY_ENVIRONMENT:
@@ -135,7 +137,7 @@ class GitStandardPolicy(IgnorePolicy):
                 decisions[index] = decision_from_match(path=path, match=baseline)
                 continue
             # Git parses leading colons as pathspec magic even with --literal-pathspecs.
-            encoded = os.fsencode("./" + name if name.startswith(":") else name)
+            encoded = fsencode("./" + name if name.startswith(":") else name)
             if b"\0" in encoded:
                 raise ValueError("Git-ignore paths cannot contain NUL")
             pending.append(_PendingQuery(index=index, path=path, encoded_name=encoded))
@@ -207,17 +209,17 @@ class GitStandardPolicy(IgnorePolicy):
         *,
         accepted: Container[int],
         data: bytes | None = None,
-    ) -> subprocess.CompletedProcess[bytes]:
+    ) -> CompletedProcess[bytes]:
         try:
             result = subprocess.run(
-                [self.git_executable, "-C", os.fspath(self.root), *arguments],
+                [self.git_executable, "-C", fspath(self.root), *arguments],
                 input=data,
                 capture_output=True,
                 env=self._environment,
                 timeout=self.timeout,
                 check=False,
             )
-        except (OSError, subprocess.TimeoutExpired) as error:
+        except (OSError, TimeoutExpired) as error:
             raise GitIgnoreError(
                 f"unable to execute Git ignore policy: {error}",
                 operation=arguments[0],

@@ -1,14 +1,15 @@
 """Repository Git-ignore parsing and policy evaluation."""
 
-import errno
 import os
 import stat
-import sys
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
+from errno import ENOTDIR
 from itertools import chain, islice
+from os import fspath, strerror
 from pathlib import Path
+from sys import maxsize
 from typing import Any, Final, Generic, Literal, NamedTuple, TypeAlias, TypeVar, get_args
 
 from ._ignore_file import DEFAULT_MATCHER, match_gitignore_file, match_ignore_entry
@@ -170,8 +171,8 @@ def validate_targets(targets: Iterable[PathInput]) -> None:
 def validate_batch_size(batch_size: object) -> None:
     if isinstance(batch_size, bool) or not isinstance(batch_size, int):
         raise TypeError("batch_size must be an integer")
-    if not 1 <= batch_size <= sys.maxsize:
-        raise ValueError(f"batch_size must be between 1 and {sys.maxsize}")
+    if not 1 <= batch_size <= maxsize:
+        raise ValueError(f"batch_size must be between 1 and {maxsize}")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -510,7 +511,7 @@ class GitIgnoreWalker:
             if stat.S_ISLNK(mode):
                 raise ValueError(f"{type(self.policy).__name__} walks cannot start at a symlink")
             if not stat.S_ISDIR(mode):
-                raise NotADirectoryError(errno.ENOTDIR, os.strerror(errno.ENOTDIR), str(top_path))
+                raise NotADirectoryError(ENOTDIR, strerror(ENOTDIR), str(top_path))
         except OSError as error:
             if onerror is None:
                 raise
@@ -602,7 +603,7 @@ def _walk_pruned_bottom_up(
     included_directories: Callable[[str, list[str]], list[str]],
 ) -> Iterator[_WalkStackEntry]:
     """Yield bottom-up rows while pruning excluded directories before descent."""
-    stack: list[str | _WalkStackEntry] = [os.fspath(top)]
+    stack: list[str | _WalkStackEntry] = [fspath(top)]
     while stack:
         directory = stack.pop()
         if isinstance(directory, _WalkStackEntry):

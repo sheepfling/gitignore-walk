@@ -7,7 +7,7 @@ literal prefixes from wildcard-first rules.
 
 from __future__ import annotations
 
-import argparse
+from argparse import ArgumentParser, ArgumentTypeError
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from statistics import median
@@ -62,12 +62,12 @@ def _compare(patterns: Iterable[str], targets: Sequence[str], *, repeats: int) -
 def _positive_count(text: str) -> int:
     count = int(text)
     if count < 1:
-        raise argparse.ArgumentTypeError("must be positive")
+        raise ArgumentTypeError("must be positive")
     return count
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ArgumentParser(description=__doc__)
     parser.add_argument("--rules", type=_positive_count, default=DEFAULT_RULE_COUNT)
     parser.add_argument("--targets", type=_positive_count, default=DEFAULT_TARGET_COUNT)
     parser.add_argument("--repeats", type=_positive_count, default=DEFAULT_REPEATS)

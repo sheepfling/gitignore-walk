@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import os
 from collections.abc import Iterator
+from os import PathLike
 from pathlib import Path
 
 from typing_extensions import assert_type
@@ -44,7 +44,7 @@ def check_policy(policy: IgnorePolicy, target: PathInput) -> None:
 
 
 def check_inputs(
-    path: str | os.PathLike[str], spec: GitIgnoreSpec, matcher: GitIgnoreMatcher[GitIgnoreSpec]
+    path: str | PathLike[str], spec: GitIgnoreSpec, matcher: GitIgnoreMatcher[GitIgnoreSpec]
 ) -> None:
     # Keep the input union independent of the alias so narrowing it fails this fixture.
     check_policy(GitIgnorePolicy(path, initial_excludes=iter([".git"])), path)
