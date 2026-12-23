@@ -4,15 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from itertools import chain
 from types import MappingProxyType
 from typing import Generic, TypeVar
 
-from ._ignore_protocols import GitIgnoreMatch, GitIgnoreMatcher
+from ._ignore_protocols import GitIgnoreMatcher
 from ._patterns import GitIgnorePattern
 
 SpecT = TypeVar("SpecT")
-
-__all__ = ["GitIgnoreFile", "GitIgnoreMatch", "GitIgnoreSpec"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,10 +31,16 @@ class GitIgnoreSpec:
         init=False, repr=False, compare=False, hash=False
     )
 
-    def __post_init__(self) -> None:
+    def __init__(self, patterns: Iterable[GitIgnorePattern]) -> None:
+        """Freeze the input before indexing. Source lines must increase strictly."""
+        object.__setattr__(self, "patterns", tuple(patterns))
         groups: dict[str, list[GitIgnorePattern]] = {}
         fallback: list[GitIgnorePattern] = []
+        previous = 0
         for pattern in self.patterns:
+            if pattern.source_line <= previous:
+                raise ValueError("patterns must have strictly increasing source lines")
+            previous = pattern.source_line
             if pattern.first_literal is None:
                 fallback.append(pattern)
             else:
@@ -49,13 +54,11 @@ class GitIgnoreSpec:
 
     def candidate_patterns(self, first_characters: Iterable[str]) -> tuple[GitIgnorePattern, ...]:
         """Return rules that could match candidates beginning with these characters."""
-        candidates = list(self._fallback_patterns)
-        for character in first_characters:
-            candidates.extend(self._first_character_groups.get(character, ()))
-        return tuple(candidates)
+        groups = (self._first_character_groups.get(char, ()) for char in first_characters)
+        return tuple(chain(self._fallback_patterns, chain.from_iterable(groups)))
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class GitIgnoreFile(Generic[SpecT]):
     """An ignore file's provenance, backend-specific compiled rules, and matcher.
 

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from typing_extensions import assert_type
 
-from gitignore_walk import GitIgnoreMatch, GitIgnoreMatcher, GitIgnorePolicy
+from gitignore_walk import GitIgnoreMatch, GitIgnoreMatcher, GitIgnorePolicy, PathInput
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,7 +31,7 @@ class CustomMatcher:
     def match(
         self,
         spec: CustomSpec,
-        relative: str,
+        relative: PathInput,
         *,
         source: str,
         is_directory: bool,
@@ -51,7 +51,7 @@ def check_custom_matcher_contract(root: Path) -> None:
 
     match = custom_matcher.match(
         spec,
-        "example.custom",
+        Path("example.custom"),
         source="typing fixture",
         is_directory=False,
     )
