@@ -22,9 +22,9 @@ from ._policy import (
     GitIgnoreTraceMatch,
     IgnorePolicy,
     decision_from_match,
+    iter_targets,
     resolve_root,
     validate_batch_size,
-    validate_targets,
 )
 from .errors import GitIgnoreError
 
@@ -169,12 +169,12 @@ class GitIgnorePolicy(IgnorePolicy):
         self, targets: Iterable[PathInput], *, batch_size: int = 256
     ) -> Iterator[GitIgnoreDecision]:
         """Lazily evaluate targets against a shared per-iteration ignore snapshot."""
-        validate_targets(targets)
+        iterator = iter_targets(targets)
         validate_batch_size(batch_size)
         snapshot = _IgnoreSnapshot(matcher=self.matcher)
         yield from (
             self._decision(target=self.resolve_target(target), snapshot=snapshot)
-            for target in targets
+            for target in iterator
         )
 
     def _decision(self, *, target: Path, snapshot: _IgnoreSnapshot[_SpecT]) -> GitIgnoreDecision:
@@ -288,8 +288,11 @@ class GitIgnoreWalker:
             OSError: The start is invalid and no error callback handles the failure.
             GitIgnoreError: Matching or inspecting a discovered entry fails.
         """
-        if selection not in get_args(WalkSelection):
-            raise ValueError(f"unknown walk selection: {selection!r}")
+        choices = get_args(WalkSelection)
+        if selection not in choices:
+            raise ValueError(
+                f"unknown walk selection {selection!r}. Choose from {', '.join(choices)}"
+            )
         ignored = None if selection == "all" else selection == "ignored"
         top_path = self.policy.resolve_target(self.root if top is None else top)
         # Portable resolution follows an explicitly supplied link. Native resolution

@@ -343,6 +343,36 @@ def test_trace_requires_one_consistent_winner() -> None:
             GitIgnoreTrace(decision, (other,), complete=False)
 
 
+class TestReadme(RepositoryCase):
+    def test_python_examples(self) -> None:
+        """Run each snippet independently against the documented project tree."""
+        self.init()
+        self.write(".gitignore", "*.log\n")
+        self.write("src/.gitignore", "!keep.log\n")
+        for name in ("build/output.log", "src/debug.log", "src/keep.log"):
+            self.write(name)
+
+        readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+        examples = re.findall(r"```python\n(.*?)```(?:\s*```text\n(.*?)```)?", readme, re.DOTALL)
+        assert examples
+        self.environment[EnvVar.PYTHONPATH] = str(
+            Path(gitignore_walk.__file__).resolve().parents[1]
+        )
+        for code, expected in examples:
+            result = subprocess.run(
+                [sys.executable, "-c", code],
+                cwd=self.root,
+                env=self.environment,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            assert result.returncode == 0, f"{code}\n{result.stderr}"
+            assert result.stdout.strip(), code
+            if expected:
+                assert result.stdout == expected, code
+
+
 class TestPolicyContract(RepositoryCase):
     @pytest.mark.parametrize("native", [False, True])
     def test_backend_returns_exported_domain_types(self, native: bool) -> None:
@@ -492,7 +522,7 @@ class TestPolicyContract(RepositoryCase):
                     list(query([], batch_size=invalid_size))
 
     @pytest.mark.parametrize("native", [False, True])
-    def test_collections_reject_bare_strings(self, native: bool) -> None:
+    def test_collections_reject_single_paths(self, native: bool) -> None:
         if native:
             self.init()
         factory = GitStandardPolicy if native else GitIgnorePolicy
@@ -505,8 +535,11 @@ class TestPolicyContract(RepositoryCase):
             policy.iter_explain,
             policy.iter_ignored,
         ):
-            with pytest.raises(TypeError, match="targets"):
-                list(query("debug.log"))
+            for single in ("debug.log", Path("debug.log"), TextPath("debug.log")):
+                with pytest.raises(TypeError, match=r"targets.*\[path\].*is_ignored"):
+                    list(query(single))
+            with pytest.raises(TypeError, match="targets as text paths"):
+                list(query(b"debug.log"))
 
     def test_parser_rejects_unsplit_text(self) -> None:
         with pytest.raises(TypeError, match="splitlines"):
@@ -849,7 +882,7 @@ class TestPortable(RepositoryCase):
         assert selected == {".gitignore", "docs/keep.md"}
         assert ignored == {"docs/drop.tmp", "build/output"}
         assert all_files == selected | ignored
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"invalid.*included, ignored, all"):
             list(walker.walk(selection="invalid"))  # type: ignore[arg-type]
 
     def test_topdown_directory_pruning(self) -> None:

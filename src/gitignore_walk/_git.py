@@ -21,8 +21,8 @@ from ._policy import (
     GitIgnoreDecision,
     IgnorePolicy,
     decision_from_match,
+    iter_targets,
     validate_batch_size,
-    validate_targets,
 )
 from .errors import GitIgnoreError
 
@@ -113,10 +113,9 @@ class GitStandardPolicy(IgnorePolicy):
         This does not freeze the filesystem. A later batch sees changed ignore files.
         Caller baseline exclusions remain authoritative.
         """
-        validate_targets(targets)
         decisions: dict[int, GitIgnoreDecision] = {}
         pending: list[_PendingQuery] = []
-        for index, target in enumerate(targets):
+        for index, target in enumerate(iter_targets(targets)):
             path = self.resolve_target(target)
             name = path.relative_to(self.root).as_posix()
             baseline = match_gitignore_file(
@@ -186,9 +185,8 @@ class GitStandardPolicy(IgnorePolicy):
         self, targets: Iterable[PathInput], *, batch_size: int = 256
     ) -> Iterator[GitIgnoreDecision]:
         """Query bounded batches lazily; each batch observes Git's current rules."""
-        validate_targets(targets)
+        iterator = iter_targets(targets)
         validate_batch_size(batch_size)
-        iterator = iter(targets)
         while batch := list(islice(iterator, batch_size)):
             yield from self.explain_many(batch)
 

@@ -1,50 +1,72 @@
 # gitignore-walk
 
-**Evaluate Git-ignore rules, explain matching decisions, and traverse directory trees from Python.**
-
-`gitignore-walk` is a Python 3.10+ library for tools that need predictable, inspectable file
-discovery. It supports nested `.gitignore` rules, batch matching, rule provenance, and directory
-traversal with optional ignore filtering.
-
-Two policies let applications choose whether to use the bundled evaluator or Git itself:
-
-- **`GitIgnorePolicy` — Portable Python.** A bundled Git-ignore parser and matcher with no
-  third-party runtime dependencies. Works without launching Git, even outside a repository.
-- **`GitStandardPolicy` — Git-native.** Delegates matching to Git itself, respecting configured
-  global excludes, repository configuration, and Git-specific behavior.
-
-Both work with `GitIgnoreWalker`; choose the policy that fits the application's configuration needs.
-
-Designed for repository analyzers, code indexers, documentation generators, linters, and build tools.
+Walk a directory tree, skip ignored files, and see which Git ignore rule matched a path.
+The default walker works in any directory with Python 3.10+ and needs no Git executable
+or third-party runtime dependencies.
 
 ## Quick start
 
-Install from the repository root in an activated Python 3.10+ environment.
+Install the published package in your Python environment.
 
 ```sh
-python -m pip install .
+python -m pip install gitignore-walk
 ```
 
-### Portable matching
+To install from source, run `python -m pip install .` at the repository root. The package
+name uses a hyphen and the Python import uses an underscore. If you have version 0.0.1,
+see the [upgrade notes](#upgrading-from-001).
 
-Use the Python-only policy when you want to avoid a Git executable dependency or need to inspect
-ordinary directory trees.
+### List files in a project
+
+Run this from the directory you want to scan.
 
 ```python
 from gitignore_walk import GitIgnoreWalker
 
 walker = GitIgnoreWalker(".")
-
 for path in walker.iter_files():
-    print(path)
+    print(path.relative_to(walker.root))
 ```
 
-Run this in the directory you want to scan. File paths are absolute `pathlib.Path` objects.
-The walker creates its portable policy automatically. Pass an existing policy when you need to
-share one or use Git-native matching; the automatically created policy is also available as
-`walker.policy` for individual queries and explanations.
+`iter_files()` yields absolute `Path` objects. The example prints relative names for easier
+reading. Ignored files and `.git` are skipped. A `.gitignore` file itself can appear in the
+results. To scan just an existing `src` directory, use `walker.iter_files(top="src")`.
 
-The portable policy evaluates applicable rules from:
+### Check one path
+
+```python
+from gitignore_walk import is_gitignored
+
+print(is_gitignored(".", "build/output.log"))
+```
+
+`True` means the path is ignored. The file doesn't have to exist. For repeated checks,
+reuse a `GitIgnorePolicy` or the walker's `policy` attribute.
+
+### Try rules without creating files
+
+This example has the same result in any directory. It checks only the rules you supply.
+
+```python
+from gitignore_walk import matches_gitignore, parse_gitignore
+
+rules = parse_gitignore(["*.log", "!keep.log"], source="example")
+for name in ["debug.log", "keep.log", "main.py"]:
+    print(name, matches_gitignore(rules, name, is_directory=False))
+```
+
+```text
+debug.log True
+keep.log False
+main.py False
+```
+
+Use `is_directory=True` when the candidate is a directory. For rules stored in a single
+string, pass `text.splitlines()` to `parse_gitignore`.
+
+### Portable matching
+
+The walker uses `GitIgnorePolicy` by default. It evaluates rules from these sources.
 
 - Root and nested `.gitignore` files.
 - Repository `info/exclude`, when discoverable.
@@ -63,28 +85,12 @@ Run this from the **worktree root** to use Git's configured ignore behavior.
 To scan only a subtree, keep the policy at the root and pass `top="src"` to `iter_files()`.
 
 ```python
-from gitignore_walk import GitStandardPolicy, GitIgnoreWalker
+from gitignore_walk import GitIgnoreWalker, GitStandardPolicy
 
 policy = GitStandardPolicy(".")
-
-for decision in policy.explain_many(
-    [
-        "build/output.txt",
-        "docs/guide.md",
-    ]
-):
-    print(
-        decision.path,
-        decision.ignored,
-        decision.source,
-        decision.line,
-        decision.pattern,
-    )
-
 walker = GitIgnoreWalker(policy.root, policy=policy)
-
 for path in walker.iter_files():
-    print(path)
+    print(path.relative_to(walker.root))
 ```
 
 This policy uses `git check-ignore --no-index` and requires an installed Git executable and a
@@ -94,24 +100,6 @@ It honors Git configuration, including `core.excludesFile`, linked worktrees, an
 
 Because matching uses `--no-index`, tracked files can still match ignore rules. **Ignore-rule
 evaluation is not the same as Git status.**
-
-### Environment and configuration
-
-Use `EnvVar` from `gitignore_walk.environment` for environment variable names.
-
-- `GitIgnorePolicy` resolves the global ignore location at construction. A nonempty
-  `XDG_CONFIG_HOME` selects `git/ignore` beneath that directory. Relative values are anchored
-  to the current directory at construction. Otherwise the policy looks in `~/.config/git/ignore`.
-  New operations can still observe edits to that file.
-- `GitStandardPolicy` snapshots the process environment at construction. Supplying
-  `environment=` replaces the entire child environment. The policy removes `GIT_DIR`,
-  `GIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_INDEX_FILE` and `GIT_PREFIX` so the selected repository
-  comes from the policy root. Git still reads its configuration files when invoked.
-
-Use a trusted Git executable. It receives the remaining environment values, which may include
-credentials. Pass a limited environment if the child should receive fewer values. Git failures
-report the operation and exit status without echoing stderr. Timeout exceptions retain the
-command and timeout with captured output removed.
 
 ## Understand why a path is ignored
 
@@ -140,7 +128,7 @@ And `src/.gitignore` contains:
 !keep.log
 ```
 
-The root rule ignores `.log` files. The nested rule makes `src/keep.log` eligible for inclusion again.
+The root rule ignores `.log` files. The nested rule brings `src/keep.log` back.
 
 From the project root in a Git worktree, run the following example.
 
@@ -149,16 +137,11 @@ from gitignore_walk import GitStandardPolicy
 
 policy = GitStandardPolicy(".")
 
-for path in (
-    "build/output.log",
-    "src/debug.log",
-    "src/keep.log",
-):
-    decision = policy.explain(path)
-    print(path, decision.ignored, decision.pattern)
+paths = ["build/output.log", "src/debug.log", "src/keep.log"]
+for decision in policy.explain_many(paths):
+    name = decision.path.relative_to(policy.root).as_posix()
+    print(name, decision.ignored, decision.pattern)
 ```
-
-Expected results:
 
 ```text
 build/output.log True *.log
@@ -181,14 +164,26 @@ The detailed explanation also identifies the matching rule's origin:
 `GitIgnoreDecision` exposes the evaluated `path`, `ignored` state, `source`, matching `pattern`, and
 one-based `line` number.
 
-For overlay diagnostics, use `policy.trace(path)`. It returns the effective decision and the
-matching rule from each applicable source in precedence order, with `effective=True` on the rule
+Use `policy.trace(path)` to see which rules were overridden. It returns the decision and one
+matching rule per applicable source in precedence order, with `effective=True` on the rule
 that determined the result. The portable policy traces its configured layers and parent-directory
 blocking rules. `GitStandardPolicy` reports Git's winning rule, but sets `complete=False` because
 Git's check-ignore interface does not expose every shadowed matching rule.
 
-This distinction matters when explaining *why* a file was selected, not just whether it matched an
-ignore rule.
+Try the portable policy in the same tree to see both rules for `src/keep.log`.
+
+```python
+from gitignore_walk import GitIgnorePolicy
+
+trace = GitIgnorePolicy(".").trace("src/keep.log")
+for match in trace.matches:
+    print(match.pattern, "winner" if match.effective else "overridden")
+```
+
+```text
+*.log overridden
+!keep.log winner
+```
 
 ## Choose a matching policy
 
@@ -222,8 +217,8 @@ from gitignore_walk import GitIgnoreWalker
 
 walker = GitIgnoreWalker(".")
 
-for directory, dir_names, file_names in walker.walk():
-    print(directory, file_names)
+for row in walker.walk():
+    print(row.directory.relative_to(walker.root), row.file_names)
 ```
 
 The `selection` parameter accepts the values defined by `gitignore_walk.WalkSelection`.
@@ -242,6 +237,8 @@ from gitignore_walk import GitIgnoreWalker
 walker = GitIgnoreWalker(".")
 for directory, dir_names, file_names in walker.walk():
     dir_names[:] = [name for name in dir_names if name != "generated"]
+    for name in file_names:
+        print(directory / name)
 ```
 
 `walk()` yields `GitIgnoreWalkEntry` named tuples, supporting both named attributes and familiar
@@ -250,7 +247,19 @@ the active top-down walk. Each portable walk caches ignore files as it first rea
 A new walk reads the rules again. This snapshot covers ignore rules only, and directory
 contents can still change during traversal.
 
-`iter_files()` provides a simpler interface when only file paths are needed.
+To see only ignored files under `src` in the example tree, use the file iterator.
+
+```python
+from gitignore_walk import GitIgnoreWalker
+
+walker = GitIgnoreWalker(".")
+for path in walker.iter_files(top="src", selection="ignored"):
+    print(path.relative_to(walker.root).as_posix())
+```
+
+```text
+src/debug.log
+```
 
 **Repository metadata** is ignored by default, including nested `.git` files and directories.
 This keeps it out of `"included"` walks. Both `"ignored"` and `"all"` can return files inside
@@ -270,22 +279,22 @@ even for one item such as `["debug.log"]`. A bare string raises `TypeError` in t
 in `initial_excludes`, and in `parse_gitignore()`. Use `initial_excludes=(".git", "*.tmp")`
 for two hard exclusions and `text.splitlines()` to parse a string of ignore rules.
 
+Check both log files under `src` with one call.
+
 ```python
 from gitignore_walk import GitIgnorePolicy
 
 policy = GitIgnorePolicy(".")
-policy.is_ignored("build/output.log")
-
-policy.is_ignored_many(
-    [
-        "src/main.py",
-        "build/output.log",
-        "docs/guide.md",
-    ]
-)
-
-policy.explain("build/output.log")
+paths = ["src/debug.log", "src/keep.log"]
+print(policy.is_ignored_many(paths))
 ```
+
+```text
+[True, False]
+```
+
+Results follow input order. Use `policy.explain("src/keep.log")` for the winning rule, or
+`policy.iter_ignored(paths)` to consume results lazily.
 
 Other available interfaces include:
 
@@ -307,6 +316,24 @@ targets per Git process (256 by default). Both policies require an integer `batc
 1 through `sys.maxsize`. Booleans and non-integers raise `TypeError`, and out-of-range integers
 raise `ValueError` when iteration starts. Git can observe changes between batches. Errors are raised
 when iteration reaches the affected target or batch; neither mode freezes the filesystem.
+
+## Environment and configuration
+
+Use `EnvVar` from `gitignore_walk.environment` for environment variable names.
+
+- `GitIgnorePolicy` resolves the global ignore location at construction. A nonempty
+  `XDG_CONFIG_HOME` selects `git/ignore` beneath that directory. Relative values are anchored
+  to the current directory at construction. Otherwise the policy looks in `~/.config/git/ignore`.
+  New operations can still observe edits to that file.
+- `GitStandardPolicy` snapshots the process environment at construction. Supplying
+  `environment=` replaces the entire child environment. The policy removes `GIT_DIR`,
+  `GIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_INDEX_FILE` and `GIT_PREFIX` so the selected repository
+  comes from the policy root. Git still reads its configuration files when invoked.
+
+Use a trusted Git executable. It receives the remaining environment values, which may include
+credentials. Pass a limited environment if the child should receive fewer values. Git failures
+report the operation and exit status without echoing stderr. Timeout exceptions retain the
+command and timeout with captured output removed.
 
 ## Public imports and extension points
 
@@ -402,6 +429,18 @@ These boundaries are covered by differential and platform-specific tests. See [v
 for local test commands and the latest verification results.
 
 The library is not a filesystem security boundary.
+
+## Upgrading from 0.0.1
+
+- Portable traces now preserve the leading `!` on negations. In the trace above, 0.0.1
+  prints `keep.log winner` for the same included file.
+- Pass a list such as `["debug.log"]` for a batch of one. A single string now raises
+  `TypeError` instead of being processed character by character.
+- A missing walk start or a file used as a directory now raises an error on iteration.
+  Pass `onerror=errors.append` to collect filesystem errors and continue where possible.
+- Check `decision.ignored` for the outcome. An included file can have a winning `!` rule.
+- Use `policy.explain(path)` in place of the removed `decision()` hook. If your code reads
+  `GitIgnoreError.path`, expect a `Path` or `None`. Treat diagnostic fields as read-only.
 
 ## Development
 
