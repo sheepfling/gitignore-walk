@@ -57,36 +57,40 @@ def check_policy_selection(root: Path, git_executable: str) -> None:
     assert_type(git_result, GitNativePolicySelection)
     assert_type(git_result.policy, GitNativePolicy)
 
-    mercurial_result = MercurialPolicyConfig().select(root)
+    mercurial_result = MercurialPolicyConfig(hg_executable=root / "hg").select(root)
     assert_type(mercurial_result, MercurialPolicySelection)
     assert_type(mercurial_result.policy, MercurialIgnorePolicy)
     assert_type(mercurial_result.policy.scheme, str)
 
-    subversion_result = SubversionPolicyConfig().select(root)
+    subversion_result = SubversionPolicyConfig(svn_executable=root / "svn").select(root)
     assert_type(subversion_result, SubversionPolicySelection)
     assert_type(subversion_result.policy, SubversionIgnorePolicy)
 
-    fossil_result = FossilPolicyConfig().select(root)
+    fossil_result = FossilPolicyConfig(fossil_executable=root / "fossil").select(root)
     assert_type(fossil_result, FossilPolicySelection)
     assert_type(fossil_result.policy, FossilIgnorePolicy)
 
-    breezy_result = BreezyPolicyConfig().select(root)
+    breezy_result = BreezyPolicyConfig(brz_executable=root / "brz").select(root)
     assert_type(breezy_result, BreezyPolicySelection)
     assert_type(breezy_result.policy, BreezyIgnorePolicy)
 
-    perforce_result = PerforcePolicyConfig().select(root)
+    perforce_result = PerforcePolicyConfig(p4_executable=root / "p4").select(root)
     assert_type(perforce_result, PerforcePolicySelection)
     assert_type(perforce_result.policy, PerforceIgnorePolicy)
 
-    darcs_result = DarcsPolicyConfig().select(root)
+    darcs_result = DarcsPolicyConfig(darcs_executable=root / "darcs").select(root)
     assert_type(darcs_result, DarcsPolicySelection)
     assert_type(darcs_result.policy, DarcsBoringPolicy)
 
-    sapling_result = SaplingPolicyConfig(membership_aware=True).select(root)
+    sapling_result = SaplingPolicyConfig(
+        sapling_executable=root / "sl", git_executable=Path(git_executable), membership_aware=True
+    ).select(root)
     assert_type(sapling_result, SaplingPolicySelection)
     assert_type(sapling_result.policy, SaplingIgnorePolicy)
 
-    jujutsu_result = JujutsuPolicyConfig(membership_aware=True).select(root)
+    jujutsu_result = JujutsuPolicyConfig(
+        jujutsu_executable=root / "jj", git_executable=Path(git_executable), membership_aware=True
+    ).select(root)
     assert_type(jujutsu_result, JujutsuPolicySelection)
     assert_type(jujutsu_result.policy, JujutsuIgnorePolicy)
 

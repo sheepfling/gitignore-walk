@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
@@ -34,9 +33,9 @@ class MercurialPolicyConfig:
     """
 
     mode: Literal["mercurial"] = field(default="mercurial", init=False)
-    ignore_files: Sequence[str | os.PathLike[str]] = ()
+    ignore_files: Sequence[PathInput] = ()
     read_client_config: bool = False
-    hg_executable: str = "hg"
+    hg_executable: PathInput = "hg"
     environment: Mapping[str, str] | None = field(default=None, repr=False)
     timeout: float = 30.0
     initial_excludes: Sequence[str] = (".hg",)

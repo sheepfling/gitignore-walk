@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Literal
 
+from ..._paths import PathInput, executable_path
 from ..._policy import (
     IgnoreDecision,
     IgnoreDiagnostic,
@@ -24,10 +25,11 @@ from ..._policy import (
     IgnoreTrace,
     IgnoreTraceMatch,
     _IgnoreWalkSession,
-    iter_targets,
+    nonempty_targets,
     validate_batch_size,
 )
 from ..._util import is_nested_workspace_directory
+from ..._validation import normalize_excludes
 from .errors import BreezyIgnoreError
 
 _WORKSPACE_MARKER = ".bzr"
@@ -88,13 +90,13 @@ class _BreezyWalkSession:
         self._snapshot = policy._load_snapshot()
         self._membership = policy._load_membership() if policy.membership_aware else None
 
-    def resolve_target(self, target: str | os.PathLike[str]) -> Path:
+    def resolve_target(self, target: PathInput) -> Path:
         return self._policy.resolve_target(target)
 
-    def walk_top(self, target: str | os.PathLike[str]) -> Path:
+    def walk_top(self, target: PathInput) -> Path:
         return self.resolve_target(target)
 
-    def explain_many(self, targets: Iterable[str | os.PathLike[str]]) -> list[IgnoreDecision]:
+    def explain_many(self, targets: Iterable[PathInput]) -> list[IgnoreDecision]:
         return [
             self._policy._explain_with_snapshot(target, self._snapshot, self._membership)
             for target in targets
@@ -134,11 +136,11 @@ class BreezyIgnorePolicy(IgnorePolicy):
 
     def __init__(
         self,
-        root: str | os.PathLike[str],
+        root: PathInput,
         *,
-        brz_executable: str = "brz",
+        brz_executable: PathInput = "brz",
         environment: Mapping[str, str] | None = None,
-        global_ignore_file: str | os.PathLike[str] | None = None,
+        global_ignore_file: PathInput | None = None,
         timeout: float = 30.0,
         membership_aware: bool = False,
         initial_excludes: Sequence[str] = (_WORKSPACE_MARKER,),
@@ -162,23 +164,21 @@ class BreezyIgnorePolicy(IgnorePolicy):
             raise ValueError(f"Breezy policy root must be a directory: {self.root}")
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be finite and positive")
-        self.brz_executable = brz_executable
+        self.brz_executable: str = executable_path(brz_executable, "brz_executable")
         self.timeout = timeout
         self.membership_aware = membership_aware
         self._environment = dict(os.environ if environment is None else environment)
         self._global_ignore_file = (
             Path(global_ignore_file).expanduser() if global_ignore_file is not None else None
         )
-        self._initial_excludes = tuple(
-            item.replace("\\", "/").strip("/") for item in initial_excludes
-        )
+        self._initial_excludes = normalize_excludes(initial_excludes)
         self.workspace_root: Path = _find_workspace_root(self.root)
         self._client_python_version: tuple[int, int] | None = None
         self._client_python_version_loaded = False
         self._default_patterns = self._load_default_patterns()
         self._load_snapshot()
 
-    def resolve_target(self, target: str | os.PathLike[str]) -> Path:
+    def resolve_target(self, target: PathInput) -> Path:
         """Resolve a target and reject paths outside the caller's traversal root."""
         path = Path(target).expanduser()
         if not path.is_absolute():
@@ -195,31 +195,25 @@ class BreezyIgnorePolicy(IgnorePolicy):
         """Stop at nested Breezy trees while allowing traversal into this tree's root."""
         return not is_nested_workspace_directory(target, self.workspace_root, (_WORKSPACE_MARKER,))
 
-    def explain(self, target: str | os.PathLike[str]) -> IgnoreDecision:
+    def explain(self, target: PathInput) -> IgnoreDecision:
         """Explain whether Breezy ignore rules affect one target."""
         membership = self._load_membership() if self.membership_aware else None
         return self._explain_with_snapshot(target, self._load_snapshot(), membership)
 
-    def explain_many(self, targets: Iterable[str | os.PathLike[str]]) -> list[IgnoreDecision]:
-        """Explain an ordered set of targets against one rule snapshot."""
-        snapshot = self._load_snapshot()
-        membership = self._load_membership() if self.membership_aware else None
-        return [
-            self._explain_with_snapshot(target, snapshot, membership)
-            for target in iter_targets(targets)
-        ]
-
     def iter_explain(
-        self, targets: Iterable[str | os.PathLike[str]], *, batch_size: int = 256
+        self, targets: Iterable[PathInput], *, batch_size: int = 256
     ) -> Iterator[IgnoreDecision]:
         """Lazily explain targets against one stable rule snapshot."""
         validate_batch_size(batch_size)
+        iterator = nonempty_targets(targets)
+        if iterator is None:
+            return
         snapshot = self._load_snapshot()
         membership = self._load_membership() if self.membership_aware else None
-        for target in iter_targets(targets):
+        for target in iterator:
             yield self._explain_with_snapshot(target, snapshot, membership)
 
-    def trace(self, target: str | os.PathLike[str]) -> IgnoreTrace:
+    def trace(self, target: PathInput) -> IgnoreTrace:
         """Return all matching rules, ordered by Breezy's ignore/exception priority."""
         path = self.resolve_target(target)
         snapshot = self._load_snapshot()
@@ -397,7 +391,7 @@ class BreezyIgnorePolicy(IgnorePolicy):
             paths.add(posix_path.as_posix())
         return frozenset(paths)
 
-    def _lexical_membership_path(self, target: str | os.PathLike[str]) -> str | None:
+    def _lexical_membership_path(self, target: PathInput) -> str | None:
         """Return the workspace-relative query path without resolving symbolic links."""
         lexical_path = Path(target).expanduser()
         if not lexical_path.is_absolute():
@@ -456,7 +450,7 @@ class BreezyIgnorePolicy(IgnorePolicy):
 
     def _explain_with_snapshot(
         self,
-        target: str | os.PathLike[str],
+        target: PathInput,
         snapshot: _BreezySnapshot,
         membership: frozenset[str] | None = None,
     ) -> IgnoreDecision:

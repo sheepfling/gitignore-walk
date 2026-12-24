@@ -48,7 +48,7 @@ class PerforcePolicyConfig:
     discover_client_workspace: bool = False
     client_view_aware: bool = False
     membership_aware: bool = False
-    p4_executable: str = "p4"
+    p4_executable: PathInput = "p4"
     timeout: float = 30.0
     initial_excludes: Sequence[str] = ()
 

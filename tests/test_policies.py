@@ -1495,3 +1495,11 @@ def test_portable_case_matching_preserves_rule_order_and_spelling(tmp_path: Path
     assert is_gitignored(tmp_path, "CACHE/child", case_sensitive=False)
     with pytest.raises(ValueError, match="custom matcher"):
         GitPortablePolicy(tmp_path, matcher=policy.matcher, case_sensitive=False)
+
+
+def test_walker_usage_errors_offer_valid_arguments(tmp_path: Path) -> None:
+    with pytest.raises(TypeError, match="policy instance"):
+        IgnoreWalker(tmp_path)
+    walker = IgnoreWalker(GitPortablePolicy(tmp_path))
+    with pytest.raises(ValueError, match="included, ignored, all"):
+        list(walker.walk(selection="include"))

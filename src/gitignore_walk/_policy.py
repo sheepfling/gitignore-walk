@@ -6,6 +6,7 @@ import os
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
+from itertools import chain
 from pathlib import Path
 from sys import maxsize
 from typing import Literal, NamedTuple, Protocol
@@ -139,6 +140,16 @@ def iter_targets(targets: Iterable[PathInput]) -> Iterator[PathInput]:
         if not isinstance(targets, os.PathLike):
             raise
         raise TypeError(message) from error
+
+
+def nonempty_targets(targets: Iterable[PathInput]) -> Iterator[PathInput] | None:
+    """Check for work before loading native snapshots without materializing a stream."""
+    iterator = iter_targets(targets)
+    try:
+        first = next(iterator)
+    except StopIteration:
+        return None
+    return chain((first,), iterator)
 
 
 def validate_batch_size(batch_size: object) -> None:

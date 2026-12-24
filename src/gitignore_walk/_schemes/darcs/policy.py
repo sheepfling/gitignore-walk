@@ -12,6 +12,7 @@ from itertools import islice
 from math import isfinite
 from pathlib import Path
 
+from ..._paths import PathInput, executable_path
 from ..._policy import (
     IgnoreDecision,
     IgnoreDiagnostic,
@@ -21,6 +22,7 @@ from ..._policy import (
     iter_targets,
     validate_batch_size,
 )
+from ..._validation import normalize_excludes
 from .errors import DarcsBoringError
 
 _DEFAULT_INITIAL_EXCLUDES = ("_darcs",)
@@ -43,13 +45,13 @@ class _DarcsWalkSession:
         self._policy = policy
         self._inventory: _DarcsInventory | None = None
 
-    def resolve_target(self, target: str | os.PathLike[str]) -> Path:
+    def resolve_target(self, target: PathInput) -> Path:
         return self._policy.resolve_target(target)
 
-    def walk_top(self, target: str | os.PathLike[str]) -> Path:
+    def walk_top(self, target: PathInput) -> Path:
         return self.resolve_target(target)
 
-    def explain_many(self, targets: Iterable[str | os.PathLike[str]]) -> list[IgnoreDecision]:
+    def explain_many(self, targets: Iterable[PathInput]) -> list[IgnoreDecision]:
         paths = [self.resolve_target(target) for target in targets]
         if self._inventory is None:
             self._inventory = self._policy._load_inventory()
@@ -93,9 +95,9 @@ class DarcsBoringPolicy(IgnorePolicy):
 
     def __init__(
         self,
-        root: str | os.PathLike[str],
+        root: PathInput,
         *,
-        darcs_executable: str = "darcs",
+        darcs_executable: PathInput = "darcs",
         environment: Mapping[str, str] | None = None,
         timeout: float = 30.0,
         initial_excludes: Sequence[str] = _DEFAULT_INITIAL_EXCLUDES,
@@ -107,19 +109,15 @@ class DarcsBoringPolicy(IgnorePolicy):
             raise ValueError(f"unable to resolve Darcs policy root: {error}") from error
         if not self.root.is_dir():
             raise ValueError(f"Darcs policy root must be a directory: {self.root}")
-        if not darcs_executable:
-            raise ValueError("Darcs executable must be a non-empty string")
         if not isfinite(timeout) or timeout <= 0:
             raise ValueError("Darcs command timeout must be finite and positive")
         self.workspace_root: Path = self.root
-        self._darcs_executable = darcs_executable
+        self._darcs_executable = executable_path(darcs_executable, "darcs_executable")
         self._environment = dict(os.environ if environment is None else environment)
         self._timeout = timeout
-        self._initial_excludes = tuple(
-            item.replace("\\", "/").strip("/") for item in initial_excludes
-        )
+        self._initial_excludes = normalize_excludes(initial_excludes)
 
-    def resolve_target(self, target: str | os.PathLike[str]) -> Path:
+    def resolve_target(self, target: PathInput) -> Path:
         """Resolve a target and reject paths outside the selected Darcs repository."""
         path = Path(target).expanduser()
         if not path.is_absolute():
@@ -132,20 +130,22 @@ class DarcsBoringPolicy(IgnorePolicy):
             raise ValueError(f"target must be inside policy root: {path}")
         return path
 
-    def explain(self, target: str | os.PathLike[str]) -> IgnoreDecision:
+    def explain(self, target: PathInput) -> IgnoreDecision:
         """Explain one target using a fresh native Darcs inventory."""
         path = self.resolve_target(target)
         return self._decision(path, self._load_inventory())
 
-    def explain_many(self, targets: Iterable[str | os.PathLike[str]]) -> list[IgnoreDecision]:
+    def explain_many(self, targets: Iterable[PathInput]) -> list[IgnoreDecision]:
         """Explain an ordered batch using one native candidate and membership snapshot."""
         paths = [self.resolve_target(target) for target in iter_targets(targets)]
+        if not paths:
+            return []
         inventory = self._load_inventory()
         return [self._decision(path, inventory) for path in paths]
 
     def iter_explain(
         self,
-        targets: Iterable[str | os.PathLike[str]],
+        targets: Iterable[PathInput],
         *,
         batch_size: int = 256,
     ) -> Iterator[IgnoreDecision]:
@@ -155,7 +155,7 @@ class DarcsBoringPolicy(IgnorePolicy):
         while batch := list(islice(iterator, batch_size)):
             yield from self.explain_many(batch)
 
-    def trace(self, target: str | os.PathLike[str]) -> IgnoreTrace:
+    def trace(self, target: PathInput) -> IgnoreTrace:
         """Return the native decision without inventing a per-pattern trace."""
         return IgnoreTrace(
             decision=self.explain(target),

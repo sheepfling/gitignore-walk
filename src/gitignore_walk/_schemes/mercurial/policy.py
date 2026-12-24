@@ -12,16 +12,18 @@ from math import isfinite
 from pathlib import Path, PurePath
 from typing import Literal
 
+from ..._paths import PathInput, executable_path
 from ..._policy import (
     IgnoreDecision,
     IgnorePolicy,
     IgnoreTrace,
     IgnoreTraceMatch,
     _IgnoreWalkSession,
-    iter_targets,
+    nonempty_targets,
     validate_batch_size,
 )
 from ..._util import lexical_target_path
+from ..._validation import normalize_excludes, reject_single_value
 from ._ignore_loader import HgIgnoreSources, load_ignore_sources
 from ._patterns import HgRule
 from .errors import MercurialIgnoreError
@@ -38,13 +40,13 @@ class _MercurialWalkSession:
         self._sources = policy._load_sources()
         self._membership = policy._load_membership() if policy.membership_aware else None
 
-    def resolve_target(self, target: str | os.PathLike[str]) -> Path:
+    def resolve_target(self, target: PathInput) -> Path:
         return self._policy.resolve_target(target)
 
-    def walk_top(self, target: str | os.PathLike[str]) -> Path:
+    def walk_top(self, target: PathInput) -> Path:
         return self.resolve_target(target)
 
-    def explain_many(self, targets: Iterable[str | os.PathLike[str]]) -> list[IgnoreDecision]:
+    def explain_many(self, targets: Iterable[PathInput]) -> list[IgnoreDecision]:
         return [
             self._policy._explain_with_sources(target, self._sources, self._membership)
             for target in targets
@@ -90,11 +92,11 @@ class MercurialIgnorePolicy(IgnorePolicy):
 
     def __init__(
         self,
-        root: str | os.PathLike[str],
+        root: PathInput,
         *,
-        ignore_files: Sequence[str | os.PathLike[str]] = (),
+        ignore_files: Sequence[PathInput] = (),
         read_client_config: bool = False,
-        hg_executable: str = "hg",
+        hg_executable: PathInput = "hg",
         environment: Mapping[str, str] | None = None,
         timeout: float = 30.0,
         initial_excludes: Sequence[str] = _DEFAULT_INITIAL_EXCLUDES,
@@ -120,26 +122,25 @@ class MercurialIgnorePolicy(IgnorePolicy):
         if not self.root.is_dir():
             raise ValueError(f"Mercurial policy root must be a directory: {self.root}")
         self.workspace_root: Path = _find_workspace_root(self.root)
-        self._initial_excludes = tuple(
-            path.replace("\\", "/").strip("/") for path in initial_excludes
-        )
+        self._initial_excludes = normalize_excludes(initial_excludes)
+        reject_single_value(ignore_files, "ignore_files")
         self._configured_sources = tuple(Path(path).expanduser() for path in ignore_files)
         if not isfinite(timeout) or timeout <= 0:
             raise ValueError("Mercurial client timeout must be finite and positive")
         self.membership_aware = membership_aware
-        self.hg_executable = hg_executable
+        self.hg_executable: str = executable_path(hg_executable, "hg_executable")
         self.environment = environment
         self.timeout = timeout
         if read_client_config:
             self._configured_sources += _discover_ui_ignore_files(
                 self.workspace_root,
-                hg_executable=hg_executable,
+                hg_executable=self.hg_executable,
                 environment=environment,
                 timeout=timeout,
             )
         self._load_sources()
 
-    def resolve_target(self, target: str | os.PathLike[str]) -> Path:
+    def resolve_target(self, target: PathInput) -> Path:
         """Resolve ordinary targets but retain lexical paths for Mercurial symlink matching."""
         resolution_path = Path(target).expanduser()
         if not resolution_path.is_absolute():
@@ -158,12 +159,12 @@ class MercurialIgnorePolicy(IgnorePolicy):
             raise ValueError(f"unable to resolve Mercurial target: {error}") from error
         return path if path.is_relative_to(self.root) else lexical_path
 
-    def explain(self, target: str | os.PathLike[str]) -> IgnoreDecision:
+    def explain(self, target: PathInput) -> IgnoreDecision:
         """Explain whether a target matches a Mercurial ignore source."""
         membership = self._load_membership() if self.membership_aware else None
         return self._explain_with_sources(target, self._load_sources(), membership)
 
-    def trace(self, target: str | os.PathLike[str]) -> IgnoreTrace:
+    def trace(self, target: PathInput) -> IgnoreTrace:
         """Return all matching rules in source order, with the first match effective."""
         path = self.resolve_target(target)
         sources = self._load_sources()
@@ -207,16 +208,18 @@ class MercurialIgnorePolicy(IgnorePolicy):
 
     def iter_explain(
         self,
-        targets: Iterable[str | os.PathLike[str]],
+        targets: Iterable[PathInput],
         *,
         batch_size: int = 256,
     ) -> Iterator[IgnoreDecision]:
         """Lazily explain targets in input order."""
         validate_batch_size(batch_size)
-        del batch_size
+        iterator = nonempty_targets(targets)
+        if iterator is None:
+            return
         sources = self._load_sources()
         membership = self._load_membership() if self.membership_aware else None
-        for target in iter_targets(targets):
+        for target in iterator:
             yield self._explain_with_sources(target, sources, membership)
 
     def can_prune_ignored_directory(self, target: Path, decision: IgnoreDecision) -> bool:
@@ -237,7 +240,7 @@ class MercurialIgnorePolicy(IgnorePolicy):
 
     def _explain_with_sources(
         self,
-        target: str | os.PathLike[str],
+        target: PathInput,
         sources: HgIgnoreSources,
         membership: Mapping[Path, Literal["versioned", "unversioned"]] | None = None,
     ) -> IgnoreDecision:

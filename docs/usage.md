@@ -143,6 +143,11 @@ filtered directory list does not control pruning.
 
 ## Matching and lower-level APIs
 
+Use `policy.explain("src/main.py")` for one path. For batches, pass an iterable such as
+`["src/main.py"]`. Results preserve order and duplicates. Empty batches finish without
+running client commands after policy construction. A bare string is a single path, so
+batch methods reject it with a `TypeError`.
+
 All policies support individual and batch queries:
 
 ```python

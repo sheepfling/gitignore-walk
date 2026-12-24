@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
@@ -35,8 +34,8 @@ class SubversionPolicyConfig:
     """
 
     mode: Literal["subversion"] = field(default="subversion", init=False)
-    svn_executable: str = "svn"
-    config_dir: str | os.PathLike[str] | None = None
+    svn_executable: PathInput = "svn"
+    config_dir: PathInput | None = None
     environment: Mapping[str, str] | None = field(default=None, repr=False)
     timeout: float = 30.0
     membership_aware: bool = False

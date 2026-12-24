@@ -14,11 +14,12 @@ from math import isfinite
 from pathlib import Path, PurePath
 from typing import Literal
 
+from ..._paths import PathInput, executable_path
 from ..._policy import (
     IgnoreDecision,
     IgnoreTrace,
     _IgnoreWalkSession,
-    iter_targets,
+    nonempty_targets,
     validate_batch_size,
 )
 from ..._util import is_case_sensitive, lexical_target_path
@@ -59,16 +60,16 @@ class SaplingIgnorePolicy(GitPortablePolicy):
 
     def __init__(
         self,
-        root: str | os.PathLike[str],
+        root: PathInput,
         *,
         environment: Mapping[str, str] | None = None,
-        global_excludes_file: str | os.PathLike[str] | None = None,
+        global_excludes_file: PathInput | None = None,
         read_git_config: bool = False,
-        git_executable: str = "git",
+        git_executable: PathInput = "git",
         git_config_timeout: float = 30.0,
         initial_excludes: Sequence[str] | None = None,
         membership_aware: bool = False,
-        sapling_executable: str = "sl",
+        sapling_executable: PathInput = "sl",
         timeout: float = 30.0,
     ) -> None:
         """Bind a caller root to a discovered Sapling `.sl` or `.git` workspace.
@@ -105,7 +106,7 @@ class SaplingIgnorePolicy(GitPortablePolicy):
         if not isfinite(timeout) or timeout <= 0:
             raise ValueError("Sapling client timeout must be finite and positive")
         self.membership_aware = membership_aware
-        self.sapling_executable = sapling_executable
+        self.sapling_executable: str = executable_path(sapling_executable, "sapling_executable")
         self.environment = environment
         self.timeout = timeout
         metadata = _find_repository_metadata(workspace_root)
@@ -122,7 +123,7 @@ class SaplingIgnorePolicy(GitPortablePolicy):
                 self._global_excludes = resolve_core_excludes_file(
                     workspace_root,
                     environment=environment,
-                    git_executable=git_executable,
+                    git_executable=executable_path(git_executable, "git_executable"),
                     timeout=git_config_timeout,
                     default_path=default_path,
                 )
@@ -131,13 +132,13 @@ class SaplingIgnorePolicy(GitPortablePolicy):
         else:
             self._global_excludes = None
 
-    def explain(self, target: str | os.PathLike[str]) -> IgnoreDecision:
+    def explain(self, target: PathInput) -> IgnoreDecision:
         """Explain ignore rules and optionally annotate native Sapling membership."""
         decision = super().explain(target)
         membership = self._load_membership() if self.membership_aware else None
         return self._with_membership(decision, membership, target)
 
-    def trace(self, target: str | os.PathLike[str]) -> IgnoreTrace:
+    def trace(self, target: PathInput) -> IgnoreTrace:
         """Return the inherited rule trace and optional native membership annotation."""
         trace = super().trace(target)
         membership = self._load_membership() if self.membership_aware else None
@@ -145,14 +146,17 @@ class SaplingIgnorePolicy(GitPortablePolicy):
 
     def iter_explain(
         self,
-        targets: Iterable[str | os.PathLike[str]],
+        targets: Iterable[PathInput],
         *,
         batch_size: int = 256,
     ) -> Iterator[IgnoreDecision]:
         """Explain targets in order using one native membership snapshot per iteration."""
         validate_batch_size(batch_size)
+        iterator = nonempty_targets(targets)
+        if iterator is None:
+            return
         membership = self._load_membership() if self.membership_aware else None
-        requested_targets, policy_targets = tee(iter_targets(targets))
+        requested_targets, policy_targets = tee(iterator)
         for decision, requested in zip(
             super().iter_explain(policy_targets, batch_size=batch_size),
             requested_targets,
@@ -175,7 +179,7 @@ class SaplingIgnorePolicy(GitPortablePolicy):
         self,
         decision: IgnoreDecision,
         membership: Mapping[Path, Literal["versioned", "unversioned"]] | None,
-        requested: str | os.PathLike[str],
+        requested: PathInput,
     ) -> IgnoreDecision:
         """Return a decision annotated with known native membership, if available."""
         if membership is None:

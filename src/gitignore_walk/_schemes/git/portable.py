@@ -23,6 +23,7 @@ from ..._policy import (
     validate_batch_size,
 )
 from ..._util import is_windows
+from ..._validation import reject_single_value
 from ._ignore_file import DEFAULT_MATCHER, RegexMatcher, match_ignore_entry
 from ._ignore_file import match_gitignore_file as _match_loaded_ignore
 from ._ignore_loader import load_gitignore as _load_gitignore
@@ -55,8 +56,7 @@ class _GitIgnorePolicyBase(IgnorePolicy):
         initial_excludes: Iterable[str] = DEFAULT_INITIAL_EXCLUDES,
         matcher: GitIgnoreMatcher[Any] | None = None,
     ) -> None:
-        if isinstance(initial_excludes, str):
-            raise TypeError("pass initial_excludes as an iterable of rules")
+        reject_single_value(initial_excludes, "initial_excludes")
         self.matcher: GitIgnoreMatcher[Any] = DEFAULT_MATCHER if matcher is None else matcher
         self.root: Path = _resolve_root(root)
         self._initial_excludes: _LoadedIgnore[Any] = _LoadedIgnore(

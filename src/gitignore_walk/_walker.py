@@ -26,6 +26,13 @@ class IgnoreWalker:
 
     policy: IgnorePolicy
 
+    def __post_init__(self) -> None:
+        if isinstance(self.policy, (str, os.PathLike)):
+            raise TypeError(
+                "IgnoreWalker requires a policy instance. Pass IgnoreWalker(policy) "
+                "or IgnoreWalker(config.select(root).policy)"
+            )
+
     @property
     def root(self) -> Path:
         """Return the traversal root established by the policy."""
@@ -71,8 +78,11 @@ class IgnoreWalker:
         traversal. Only directories approved by the policy can be visited.
         """
 
-        if selection not in get_args(WalkSelection):
-            raise ValueError(f"unknown walk selection: {selection!r}")
+        choices = get_args(WalkSelection)
+        if selection not in choices:
+            raise ValueError(
+                f"unknown walk selection {selection!r}. Choose from {', '.join(choices)}"
+            )
         ignored = None if selection == "all" else selection == "ignored"
         # Built-in policies share the internal session hook.
         session = self.policy._open_walk()  # pyright: ignore[reportPrivateUsage]

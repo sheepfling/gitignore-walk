@@ -14,6 +14,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Literal
 
+from ..._paths import PathInput, executable_path
 from ..._policy import (
     IgnoreDecision,
     IgnoreDiagnostic,
@@ -24,6 +25,7 @@ from ..._policy import (
     iter_targets,
     validate_batch_size,
 )
+from ..._validation import normalize_excludes, reject_single_value
 from ._config import load_runtime_global_ignores
 from ._glob import matches_svn_glob, split_svn_property_patterns
 from .errors import SubversionIgnoreError
@@ -88,16 +90,16 @@ class _SubversionWalkSession:
             policy._load_snapshot(workspace_root=root) for root in sorted(self._external_roots)
         )
 
-    def resolve_target(self, target: str | os.PathLike[str]) -> Path:
+    def resolve_target(self, target: PathInput) -> Path:
         return self._policy.resolve_target(target)
 
-    def walk_top(self, target: str | os.PathLike[str]) -> Path:
+    def walk_top(self, target: PathInput) -> Path:
         path = self.resolve_target(target)
         if path.is_symlink():
             raise ValueError("Subversion walks cannot start at a symlink")
         return path
 
-    def explain_many(self, targets: Iterable[str | os.PathLike[str]]) -> list[IgnoreDecision]:
+    def explain_many(self, targets: Iterable[PathInput]) -> list[IgnoreDecision]:
         snapshots = (self._snapshot, *self._external_snapshots)
         return [self._policy._explain_with_snapshots(target, snapshots) for target in targets]
 
@@ -154,10 +156,10 @@ class SubversionIgnorePolicy(IgnorePolicy):
 
     def __init__(
         self,
-        root: str | os.PathLike[str],
+        root: PathInput,
         *,
-        svn_executable: str = "svn",
-        config_dir: str | os.PathLike[str] | None = None,
+        svn_executable: PathInput = "svn",
+        config_dir: PathInput | None = None,
         environment: Mapping[str, str] | None = None,
         timeout: float = 30.0,
         membership_aware: bool = False,
@@ -177,7 +179,7 @@ class SubversionIgnorePolicy(IgnorePolicy):
             raise ValueError(f"Subversion policy root must be a directory: {self.root}")
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be finite and positive")
-        self.svn_executable = svn_executable
+        self.svn_executable: str = executable_path(svn_executable, "svn_executable")
         try:
             self.config_dir: Path | None = (
                 Path(config_dir).expanduser().resolve() if config_dir is not None else None
@@ -187,10 +189,9 @@ class SubversionIgnorePolicy(IgnorePolicy):
         self.timeout = timeout
         self.membership_aware = membership_aware
         self._environment = dict(os.environ if environment is None else environment)
+        reject_single_value(global_ignores, "global_ignores")
         self._global_ignores = tuple(global_ignores)
-        self._initial_excludes = tuple(
-            path.replace("\\", "/").strip("/") for path in initial_excludes
-        )
+        self._initial_excludes = normalize_excludes(initial_excludes)
         marker = _find_working_copy_marker(self.root)
         info = self._run(("info", "--xml", "--depth", "empty", "."), cwd=marker)
         try:
@@ -220,7 +221,7 @@ class SubversionIgnorePolicy(IgnorePolicy):
             raise ValueError("Subversion policy root must be inside its working copy")
         self._load_snapshot()
 
-    def resolve_target(self, target: str | os.PathLike[str]) -> Path:
+    def resolve_target(self, target: PathInput) -> Path:
         """Resolve a target and reject paths outside the caller's root."""
         path = Path(target).expanduser()
         if not path.is_absolute():
@@ -233,13 +234,15 @@ class SubversionIgnorePolicy(IgnorePolicy):
             raise ValueError(f"target must be inside policy root: {path}")
         return path
 
-    def explain(self, target: str | os.PathLike[str]) -> IgnoreDecision:
+    def explain(self, target: PathInput) -> IgnoreDecision:
         """Explain one target using a fresh native property snapshot."""
         return self.explain_many((target,))[0]
 
-    def explain_many(self, targets: Iterable[str | os.PathLike[str]]) -> list[IgnoreDecision]:
+    def explain_many(self, targets: Iterable[PathInput]) -> list[IgnoreDecision]:
         """Explain an ordered set of targets against one native property snapshot."""
         materialized = list(iter_targets(targets))
+        if not materialized:
+            return []
         snapshot = self._load_snapshot()
         nested_markers = self._nested_working_copy_markers(materialized)
         external_roots: frozenset[Path] = (
@@ -255,7 +258,7 @@ class SubversionIgnorePolicy(IgnorePolicy):
         return [self._explain_with_snapshots(target, snapshots) for target in materialized]
 
     def iter_explain(
-        self, targets: Iterable[str | os.PathLike[str]], *, batch_size: int = 256
+        self, targets: Iterable[PathInput], *, batch_size: int = 256
     ) -> Iterator[IgnoreDecision]:
         """Lazily explain targets in bounded batches, refreshing properties between batches."""
         validate_batch_size(batch_size)
@@ -263,7 +266,7 @@ class SubversionIgnorePolicy(IgnorePolicy):
         while batch := list(islice(iterator, batch_size)):
             yield from self.explain_many(batch)
 
-    def trace(self, target: str | os.PathLike[str]) -> IgnoreTrace:
+    def trace(self, target: PathInput) -> IgnoreTrace:
         """Return every matched property/configuration rule in deterministic order."""
         path = self.resolve_target(target)
         snapshot = self._load_snapshot()
@@ -299,9 +302,7 @@ class SubversionIgnorePolicy(IgnorePolicy):
         )
         return IgnoreTrace(decision=decision, matches=trace, complete=decision.discovery_complete)
 
-    def _nested_working_copy_markers(
-        self, targets: Iterable[str | os.PathLike[str] | Path]
-    ) -> frozenset[Path]:
+    def _nested_working_copy_markers(self, targets: Iterable[PathInput]) -> frozenset[Path]:
         markers: set[Path] = set()
         for target in targets:
             path = self.resolve_target(target)
@@ -676,13 +677,13 @@ class SubversionIgnorePolicy(IgnorePolicy):
         return result.stdout
 
     def _explain_with_snapshot(
-        self, target: str | os.PathLike[str], snapshot: _SvnPropertySnapshot
+        self, target: PathInput, snapshot: _SvnPropertySnapshot
     ) -> IgnoreDecision:
         return self._explain_with_snapshots(target, (snapshot,))
 
     def _explain_with_snapshots(
         self,
-        target: str | os.PathLike[str],
+        target: PathInput,
         snapshots: Sequence[_SvnPropertySnapshot],
     ) -> IgnoreDecision:
         path = self.resolve_target(target)

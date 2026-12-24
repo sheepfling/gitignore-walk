@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
@@ -43,12 +42,12 @@ class SaplingPolicyConfig:
     mode: Literal["sapling"] = field(default="sapling", init=False)
     environment: Mapping[str, str] | None = field(default=None, repr=False)
     initial_excludes: Sequence[str] | None = None
-    global_excludes_file: str | os.PathLike[str] | None = None
+    global_excludes_file: PathInput | None = None
     read_git_config: bool = False
-    git_executable: str = "git"
+    git_executable: PathInput = "git"
     git_config_timeout: float = 30.0
     membership_aware: bool = False
-    sapling_executable: str = "sl"
+    sapling_executable: PathInput = "sl"
     timeout: float = 30.0
 
     def select(self, root: PathInput) -> SaplingPolicySelection:

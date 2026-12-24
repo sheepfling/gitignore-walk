@@ -15,6 +15,7 @@ from math import isfinite
 from pathlib import Path
 from typing import Literal
 
+from ..._paths import PathInput, executable_path
 from ..._policy import (
     IgnoreDecision,
     IgnorePolicy,
@@ -25,6 +26,7 @@ from ..._policy import (
     validate_batch_size,
 )
 from ..._util import is_case_sensitive
+from ..._validation import normalize_excludes
 from .errors import PerforceIgnoreError
 
 _DEFAULT_IGNORE_FILES = (".p4ignore", "p4ignore.txt")
@@ -130,13 +132,13 @@ class _PerforceWalkSession:
         self._view_membership: dict[Path, bool] = {}
         self._membership = policy._load_membership() if policy.membership_aware else None
 
-    def resolve_target(self, target: str | os.PathLike[str]) -> Path:
+    def resolve_target(self, target: PathInput) -> Path:
         return self._policy.resolve_target(target)
 
-    def walk_top(self, target: str | os.PathLike[str]) -> Path:
+    def walk_top(self, target: PathInput) -> Path:
         return self.resolve_target(target)
 
-    def explain_many(self, targets: Iterable[str | os.PathLike[str]]) -> list[IgnoreDecision]:
+    def explain_many(self, targets: Iterable[PathInput]) -> list[IgnoreDecision]:
         requested = list(targets)
         paths = [self.resolve_target(target) for target in requested]
         membership_paths = (
@@ -250,7 +252,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
 
     def __init__(
         self,
-        root: str | os.PathLike[str],
+        root: PathInput,
         *,
         environment: Mapping[str, str] | None = None,
         p4ignore: str | None = None,
@@ -258,7 +260,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
         discover_client_workspace: bool = False,
         client_view_aware: bool = False,
         membership_aware: bool = False,
-        p4_executable: str = "p4",
+        p4_executable: PathInput = "p4",
         timeout: float = 30.0,
         initial_excludes: Sequence[str] = (),
     ) -> None:
@@ -272,7 +274,8 @@ class PerforceIgnorePolicy(IgnorePolicy):
         self._environment = dict(os.environ if environment is None else environment)
         if not isfinite(timeout) or timeout <= 0:
             raise ValueError("Perforce query timeout must be finite and positive")
-        self._p4_executable = p4_executable
+        self._p4_executable = executable_path(p4_executable, "p4_executable")
+        self._initial_excludes = normalize_excludes(initial_excludes)
         self._timeout = timeout
         self._discover_client_workspace = discover_client_workspace
         self.workspace_root: Path = (
@@ -294,9 +297,6 @@ class PerforceIgnorePolicy(IgnorePolicy):
             _DEFAULT_IGNORE_FILES
             if selected is None
             else tuple(item for item in selected.split(";") if item)
-        )
-        self._initial_excludes = tuple(
-            item.replace("\\", "/").strip("/") for item in initial_excludes
         )
 
     def _discover_workspace_root(self) -> Path:
@@ -350,7 +350,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
             )
         return workspace_root
 
-    def resolve_target(self, target: str | os.PathLike[str]) -> Path:
+    def resolve_target(self, target: PathInput) -> Path:
         """Resolve a target and reject paths outside the caller-selected workspace root."""
         path = Path(target).expanduser()
         if not path.is_absolute():
@@ -363,7 +363,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
             raise ValueError(f"target must be inside policy root: {path}")
         return path
 
-    def explain(self, target: str | os.PathLike[str]) -> IgnoreDecision:
+    def explain(self, target: PathInput) -> IgnoreDecision:
         """Explain whether one target matches the selected P4IGNORE sources."""
         path = self.resolve_target(target)
         membership = self._load_membership() if self.membership_aware else None
@@ -371,9 +371,11 @@ class PerforceIgnorePolicy(IgnorePolicy):
         rules, p4config_name = self._load_rules(path, {}, set())
         return self._explain_with_rules(path, rules, p4config_name, membership, membership_path)
 
-    def explain_many(self, targets: Iterable[str | os.PathLike[str]]) -> list[IgnoreDecision]:
+    def explain_many(self, targets: Iterable[PathInput]) -> list[IgnoreDecision]:
         """Explain an ordered target batch using one source snapshot."""
         requested = list(iter_targets(targets))
+        if not requested:
+            return []
         paths = [self.resolve_target(target) for target in requested]
         membership = self._load_membership() if self.membership_aware else None
         membership_paths = (
@@ -403,7 +405,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
 
     def iter_explain(
         self,
-        targets: Iterable[str | os.PathLike[str]],
+        targets: Iterable[PathInput],
         *,
         batch_size: int = 256,
     ) -> Iterator[IgnoreDecision]:
@@ -413,7 +415,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
         while batch := list(islice(iterator, batch_size)):
             yield from self.explain_many(batch)
 
-    def trace(self, target: str | os.PathLike[str]) -> IgnoreTrace:
+    def trace(self, target: PathInput) -> IgnoreTrace:
         """Return every matching rule in source order and identify the last as effective."""
         path = self.resolve_target(target)
         membership = self._load_membership() if self.membership_aware else None
@@ -515,7 +517,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
         """Create a walk session that caches ignore files as their directories are visited."""
         return _PerforceWalkSession(self)
 
-    def _lexical_target(self, target: str | os.PathLike[str]) -> Path:
+    def _lexical_target(self, target: PathInput) -> Path:
         """Return an absolute target path without resolving symbolic links."""
         path = Path(target).expanduser()
         if not path.is_absolute():

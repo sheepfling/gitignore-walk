@@ -14,11 +14,12 @@ from math import isfinite
 from pathlib import Path, PurePath
 from typing import Literal
 
+from ..._paths import PathInput, executable_path
 from ..._policy import (
     IgnoreDecision,
     IgnoreTrace,
     _IgnoreWalkSession,
-    iter_targets,
+    nonempty_targets,
     validate_batch_size,
 )
 from ..._util import lexical_target_path
@@ -58,17 +59,17 @@ class JujutsuIgnorePolicy(GitPortablePolicy):
 
     def __init__(
         self,
-        root: str | os.PathLike[str],
+        root: PathInput,
         *,
         environment: Mapping[str, str] | None = None,
-        global_excludes_file: str | os.PathLike[str] | None = None,
+        global_excludes_file: PathInput | None = None,
         read_git_config: bool = False,
-        git_executable: str = "git",
+        git_executable: PathInput = "git",
         git_config_timeout: float = 30.0,
         initial_excludes: Sequence[str] = (".jj",),
         follow_symlinked_gitignore: bool = False,
         membership_aware: bool = False,
-        jujutsu_executable: str = "jj",
+        jujutsu_executable: PathInput = "jj",
         timeout: float = 30.0,
     ) -> None:
         """Bind a caller root to its nearest enclosing `.jj` workspace.
@@ -98,7 +99,7 @@ class JujutsuIgnorePolicy(GitPortablePolicy):
         if not isfinite(timeout) or timeout <= 0:
             raise ValueError("Jujutsu client timeout must be finite and positive")
         self.membership_aware = membership_aware
-        self.jujutsu_executable = jujutsu_executable
+        self.jujutsu_executable: str = executable_path(jujutsu_executable, "jujutsu_executable")
         self.environment = environment
         self.timeout = timeout
         self.workspace_root: Path = workspace_root
@@ -120,19 +121,19 @@ class JujutsuIgnorePolicy(GitPortablePolicy):
             self._global_excludes = resolve_core_excludes_file(
                 workspace_root,
                 environment=environment,
-                git_executable=git_executable,
+                git_executable=executable_path(git_executable, "git_executable"),
                 timeout=git_config_timeout,
                 default_path=self._global_excludes,
                 git_dir=git_dir,
             )
 
-    def explain(self, target: str | os.PathLike[str]) -> IgnoreDecision:
+    def explain(self, target: PathInput) -> IgnoreDecision:
         """Explain ignore rules and optionally annotate saved-tree membership."""
         decision = super().explain(target)
         membership = self._load_membership() if self.membership_aware else None
         return self._with_membership(decision, membership, target)
 
-    def trace(self, target: str | os.PathLike[str]) -> IgnoreTrace:
+    def trace(self, target: PathInput) -> IgnoreTrace:
         """Return the inherited rule trace and optional saved-tree membership annotation."""
         trace = super().trace(target)
         membership = self._load_membership() if self.membership_aware else None
@@ -140,14 +141,17 @@ class JujutsuIgnorePolicy(GitPortablePolicy):
 
     def iter_explain(
         self,
-        targets: Iterable[str | os.PathLike[str]],
+        targets: Iterable[PathInput],
         *,
         batch_size: int = 256,
     ) -> Iterator[IgnoreDecision]:
         """Explain targets in order using one saved-tree membership snapshot per iteration."""
         validate_batch_size(batch_size)
+        iterator = nonempty_targets(targets)
+        if iterator is None:
+            return
         membership = self._load_membership() if self.membership_aware else None
-        requested_targets, policy_targets = tee(iter_targets(targets))
+        requested_targets, policy_targets = tee(iterator)
         for decision, requested in zip(
             super().iter_explain(policy_targets, batch_size=batch_size),
             requested_targets,
@@ -170,7 +174,7 @@ class JujutsuIgnorePolicy(GitPortablePolicy):
         self,
         decision: IgnoreDecision,
         versioned: set[Path] | None,
-        requested: str | os.PathLike[str],
+        requested: PathInput,
     ) -> IgnoreDecision:
         """Annotate saved-tree files and present unlisted files with known membership."""
         if versioned is None:

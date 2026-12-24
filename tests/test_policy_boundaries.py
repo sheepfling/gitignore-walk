@@ -1,5 +1,6 @@
 """Shared policy contracts exercised without installing native clients."""
 
+from dataclasses import replace
 from pathlib import Path
 from subprocess import CompletedProcess, TimeoutExpired
 from unittest.mock import patch
@@ -10,7 +11,7 @@ from gitignore_walk import IgnoreError, IgnoreWalker
 from gitignore_walk.breezy import BreezyIgnoreError, BreezyPolicyConfig
 from gitignore_walk.darcs import DarcsBoringError, DarcsPolicyConfig
 from gitignore_walk.fossil import FossilIgnoreError, FossilPolicyConfig
-from gitignore_walk.git import GitIgnoreError, GitPortablePolicyConfig
+from gitignore_walk.git import GitIgnoreError, GitNativePolicyConfig, GitPortablePolicyConfig
 from gitignore_walk.jujutsu import JujutsuIgnoreError, JujutsuPolicyConfig
 from gitignore_walk.mercurial import MercurialIgnoreError, MercurialPolicyConfig
 from gitignore_walk.perforce import PerforceIgnoreError, PerforcePolicyConfig
@@ -300,3 +301,69 @@ def test_file_selections_partition_walk(
             assert visible in included and child in ignored
             assert included.isdisjoint(ignored)
             assert included | ignored == set(walker.iter_files(topdown=topdown, selection="all"))
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        GitPortablePolicyConfig(),
+        GitNativePolicyConfig(),
+        MercurialPolicyConfig(membership_aware=True),
+        PerforcePolicyConfig(membership_aware=True),
+        SubversionPolicyConfig(membership_aware=True),
+        FossilPolicyConfig(membership_aware=True),
+        BreezyPolicyConfig(membership_aware=True, environment={}),
+        DarcsPolicyConfig(),
+        SaplingPolicyConfig(membership_aware=True),
+        JujutsuPolicyConfig(membership_aware=True),
+    ],
+)
+def test_empty_batches_and_argument_errors_do_not_run_clients(
+    tmp_path: Path, config: PolicyConfig
+) -> None:
+    for marker in (".hg", ".svn", ".sl", ".jj", ".bzr", "_darcs"):
+        (tmp_path / marker).mkdir()
+    (tmp_path / ".fslckout").touch()
+    with patch("subprocess.run") as run:
+        with pytest.raises(TypeError, match="initial_excludes"):
+            replace(config, initial_excludes="build").select(tmp_path)
+        run.assert_not_called()
+        if isinstance(config, GitNativePolicyConfig):
+            output = str(tmp_path).encode() + b"\n"
+        elif isinstance(config, SubversionPolicyConfig):
+            output = (
+                f"<info><entry><wc-info><wcroot-abspath>{tmp_path}"
+                "</wcroot-abspath></wc-info></entry></info>"
+            ).encode()
+        else:
+            output = b""
+        run.return_value = CompletedProcess([], 0, output, b"")
+        policy = config.select(tmp_path).policy
+        run.reset_mock()
+        assert policy.explain_many(iter(())) == []
+        assert policy.is_ignored_many([]) == []
+        assert list(policy.iter_explain(iter(()))) == []
+        assert list(policy.iter_ignored([])) == []
+        with pytest.raises(TypeError, match="targets"):
+            policy.explain_many("one.txt")
+        with pytest.raises(TypeError, match="targets"):
+            list(policy.iter_explain(tmp_path / "one.txt"))
+        run.assert_not_called()
+
+
+def test_misplaced_single_values_name_the_option(tmp_path: Path) -> None:
+    with pytest.raises(TypeError, match="ignore_files"):
+        MercurialPolicyConfig(ignore_files="extra.ignore").select(tmp_path)
+    with pytest.raises(TypeError, match="global_ignores"):
+        SubversionPolicyConfig(global_ignores="*.tmp").select(tmp_path)
+    with pytest.raises(ValueError, match="p4_executable"):
+        PerforcePolicyConfig(p4_executable="").select(tmp_path)
+
+
+def test_explicit_executable_paths_reach_client_as_text(tmp_path: Path) -> None:
+    client = tmp_path / "tools with spaces" / "fossil"
+    (tmp_path / ".fslckout").touch()
+    with patch("subprocess.run", return_value=CompletedProcess([], 0, b"*.log", b"")) as run:
+        policy = FossilPolicyConfig(fossil_executable=client).select(tmp_path).policy
+        assert policy.is_ignored("debug.log")
+        assert run.call_args.args[0][0] == str(client)

@@ -13,6 +13,7 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import TypeGuard, cast
 
+from ..._paths import PathInput, executable_path
 from ..._policy import (
     IgnoreDecision,
     IgnorePolicy,
@@ -20,9 +21,11 @@ from ..._policy import (
     IgnoreTraceMatch,
     _IgnoreWalkSession,
     iter_targets,
+    nonempty_targets,
     validate_batch_size,
 )
 from ..._util import is_nested_workspace_directory
+from ..._validation import normalize_excludes
 from .errors import FossilIgnoreError
 
 _WORKSPACE_MARKERS = (".fslckout", "_FOSSIL_")
@@ -40,13 +43,13 @@ class _FossilWalkSession:
             policy._load_status_membership() if policy.membership_aware else _EMPTY_PATHS
         )
 
-    def resolve_target(self, target: str | os.PathLike[str]) -> Path:
+    def resolve_target(self, target: PathInput) -> Path:
         return self._policy.resolve_target(target)
 
-    def walk_top(self, target: str | os.PathLike[str]) -> Path:
+    def walk_top(self, target: PathInput) -> Path:
         return self.resolve_target(target)
 
-    def explain_many(self, targets: Iterable[str | os.PathLike[str]]) -> list[IgnoreDecision]:
+    def explain_many(self, targets: Iterable[PathInput]) -> list[IgnoreDecision]:
         paths = tuple(targets)
         versioned_paths = (
             self._policy._load_membership(paths, self._status_paths)
@@ -97,9 +100,9 @@ class FossilIgnorePolicy(IgnorePolicy):
 
     def __init__(
         self,
-        root: str | os.PathLike[str],
+        root: PathInput,
         *,
-        fossil_executable: str = "fossil",
+        fossil_executable: PathInput = "fossil",
         environment: Mapping[str, str] | None = None,
         timeout: float = 30.0,
         initial_excludes: Sequence[str] | None = None,
@@ -121,16 +124,16 @@ class FossilIgnorePolicy(IgnorePolicy):
             raise ValueError(f"Fossil policy root must be a directory: {self.root}")
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be finite and positive")
-        self.fossil_executable = fossil_executable
+        self.fossil_executable: str = executable_path(fossil_executable, "fossil_executable")
         self.timeout = timeout
         self._environment = dict(os.environ if environment is None else environment)
         self.membership_aware = membership_aware
         excludes = _DEFAULT_INITIAL_EXCLUDES if initial_excludes is None else initial_excludes
-        self._initial_excludes = tuple(item.replace("\\", "/").strip("/") for item in excludes)
+        self._initial_excludes = normalize_excludes(excludes)
         self.workspace_root: Path = _find_workspace_root(self.root)
         self._load_patterns()
 
-    def resolve_target(self, target: str | os.PathLike[str]) -> Path:
+    def resolve_target(self, target: PathInput) -> Path:
         """Resolve a target and reject paths outside the caller's traversal root."""
         path = Path(target).expanduser()
         if not path.is_absolute():
@@ -147,14 +150,16 @@ class FossilIgnorePolicy(IgnorePolicy):
         """Stop at nested Fossil checkouts while allowing traversal into this checkout root."""
         return not is_nested_workspace_directory(target, self.workspace_root, _WORKSPACE_MARKERS)
 
-    def explain(self, target: str | os.PathLike[str]) -> IgnoreDecision:
+    def explain(self, target: PathInput) -> IgnoreDecision:
         """Explain whether Fossil's effective ignore setting matches one path."""
         versioned_paths = self._load_membership((target,)) if self.membership_aware else None
         return self._explain_with_patterns(target, self._load_patterns(), versioned_paths)
 
-    def explain_many(self, targets: Iterable[str | os.PathLike[str]]) -> list[IgnoreDecision]:
+    def explain_many(self, targets: Iterable[PathInput]) -> list[IgnoreDecision]:
         """Explain an ordered set of paths using one effective-setting snapshot."""
         paths = tuple(iter_targets(targets))
+        if not paths:
+            return []
         patterns = self._load_patterns()
         status_paths = self._load_status_membership() if self.membership_aware else _EMPTY_PATHS
         versioned_paths = (
@@ -163,19 +168,22 @@ class FossilIgnorePolicy(IgnorePolicy):
         return [self._explain_with_patterns(target, patterns, versioned_paths) for target in paths]
 
     def iter_explain(
-        self, targets: Iterable[str | os.PathLike[str]], *, batch_size: int = 256
+        self, targets: Iterable[PathInput], *, batch_size: int = 256
     ) -> Iterator[IgnoreDecision]:
         """Lazily explain paths using one stable effective-setting snapshot."""
         validate_batch_size(batch_size)
+        iterator = nonempty_targets(targets)
+        if iterator is None:
+            return
         patterns = self._load_patterns()
         status_paths = self._load_status_membership() if self.membership_aware else _EMPTY_PATHS
-        for target in iter_targets(targets):
+        for target in iterator:
             versioned_paths = (
                 self._load_membership((target,), status_paths) if self.membership_aware else None
             )
             yield self._explain_with_patterns(target, patterns, versioned_paths)
 
-    def trace(self, target: str | os.PathLike[str]) -> IgnoreTrace:
+    def trace(self, target: PathInput) -> IgnoreTrace:
         """Return all Fossil glob matches in setting order."""
         path = self.resolve_target(target)
         patterns = self._load_patterns()
@@ -244,7 +252,7 @@ class FossilIgnorePolicy(IgnorePolicy):
 
     def _load_membership(
         self,
-        targets: Iterable[str | os.PathLike[str]],
+        targets: Iterable[PathInput],
         status_paths: frozenset[Path] | None = None,
     ) -> frozenset[Path]:
         """Read requested file membership from Fossil's structured checkout JSON commands."""
@@ -373,7 +381,7 @@ class FossilIgnorePolicy(IgnorePolicy):
 
     def _explain_with_patterns(
         self,
-        target: str | os.PathLike[str],
+        target: PathInput,
         patterns: tuple[str, ...],
         versioned_paths: frozenset[Path] | None,
     ) -> IgnoreDecision:

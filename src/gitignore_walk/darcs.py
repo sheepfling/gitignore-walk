@@ -25,7 +25,7 @@ class DarcsPolicyConfig:
     """
 
     mode: Literal["darcs"] = field(default="darcs", init=False)
-    darcs_executable: str = "darcs"
+    darcs_executable: PathInput = "darcs"
     environment: Mapping[str, str] | None = field(default=None, repr=False)
     timeout: float = 30.0
     initial_excludes: Sequence[str] = ("_darcs",)

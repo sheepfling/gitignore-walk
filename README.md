@@ -8,13 +8,12 @@ Python 3.10+ · No third-party runtime packages · [Migration from 0.0.2](CHANGE
 
 ## Quick start
 
-Install the 0.0.3 release with Python 3.10 or newer.
+Use Python 3.10 or newer. To try this checkout, run `python -m pip install .` from its root.
+Once 0.0.3 is published, install the release from PyPI.
 
 ```sh
 python -m pip install gitignore-walk==0.0.3
 ```
-
-To try this checkout before publication, run `python -m pip install .` from its root.
 
 ### List files in a project
 
@@ -99,18 +98,23 @@ Git is the primary supported format. The other eight backends are **experimental
 Import a policy from its module and pass it to `IgnoreWalker`. The wheel includes every
 adapter. Install system clients only for the features you use.
 
-| Module under `gitignore_walk`                   | Policy                   | Client requirements                                                        |
-| ----------------------------------------------- | ------------------------ | -------------------------------------------------------------------------- |
-| [git](docs/policies.md#git)                     | `GitPortablePolicy`      | None. Reads ignore files without interpreting Git config.                  |
-| [git](docs/policies.md#git-native-matching)     | `GitNativePolicy`        | Requires Git and a checkout.                                               |
-| [mercurial](docs/policies.md#mercurial)         | `MercurialIgnorePolicy`  | Local rules work without `hg`. Config discovery and membership require it. |
-| [subversion](docs/policies.md#subversion)       | `SubversionIgnorePolicy` | Requires `svn` for properties.                                             |
-| [perforce](docs/policies.md#perforce)           | `PerforceIgnorePolicy`   | Local P4IGNORE rules work without `p4`. Client queries require it.         |
-| [fossil](docs/policies.md#fossil)               | `FossilIgnorePolicy`     | Requires `fossil` and Python’s SQLite module.                              |
-| [breezy](docs/policies.md#breezy)               | `BreezyIgnorePolicy`     | Requires `brz` for built-in rules.                                         |
-| [darcs](docs/policies.md#darcs)                 | `DarcsBoringPolicy`      | Requires `darcs` for add candidates.                                       |
-| [sapling](docs/policies.md#sapling-and-jujutsu) | `SaplingIgnorePolicy`    | Git-ignore compatibility only. Membership requires `sl`.                   |
-| [jujutsu](docs/policies.md#sapling-and-jujutsu) | `JujutsuIgnorePolicy`    | Git-ignore compatibility only. Membership requires `jj`.                   |
+Choose the row for your workspace. Each module link leads to a runnable example.
+For instance, in a Perforce workspace, replace the Git import in the first example with
+`from gitignore_walk.perforce import PerforceIgnorePolicy` and set
+`policy = PerforceIgnorePolicy(".")`. The same walker and query methods work across all rows.
+
+| Module under `gitignore_walk`               | Policy                   | Client requirements                                                        |
+| ------------------------------------------- | ------------------------ | -------------------------------------------------------------------------- |
+| [git](docs/policies.md#git)                 | `GitPortablePolicy`      | None. Reads ignore files without interpreting Git config.                  |
+| [git](docs/policies.md#git-native-matching) | `GitNativePolicy`        | Requires Git and a checkout.                                               |
+| [mercurial](docs/policies.md#mercurial)     | `MercurialIgnorePolicy`  | Local rules work without `hg`. Config discovery and membership require it. |
+| [subversion](docs/policies.md#subversion)   | `SubversionIgnorePolicy` | Requires `svn` for properties.                                             |
+| [perforce](docs/policies.md#perforce)       | `PerforceIgnorePolicy`   | Local P4IGNORE rules work without `p4`. Client queries require it.         |
+| [fossil](docs/policies.md#fossil)           | `FossilIgnorePolicy`     | Requires `fossil` and Python’s SQLite module.                              |
+| [breezy](docs/policies.md#breezy)           | `BreezyIgnorePolicy`     | Requires `brz` for built-in rules.                                         |
+| [darcs](docs/policies.md#darcs)             | `DarcsBoringPolicy`      | Requires `darcs` for add candidates.                                       |
+| [sapling](docs/policies.md#sapling-example) | `SaplingIgnorePolicy`    | Git-ignore compatibility only. Membership requires `sl`.                   |
+| [jujutsu](docs/policies.md#jujutsu-example) | `JujutsuIgnorePolicy`    | Git-ignore compatibility only. Membership requires `jj`.                   |
 
 Selection is explicit. Only `GitPreferNativePolicyConfig` falls back to portable Git,
 and only when the executable is missing. [Configure a policy](docs/policies.md) to

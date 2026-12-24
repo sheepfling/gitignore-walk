@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
@@ -28,9 +27,9 @@ class BreezyPolicyConfig:
     """
 
     mode: Literal["breezy"] = field(default="breezy", init=False)
-    brz_executable: str = "brz"
+    brz_executable: PathInput = "brz"
     environment: Mapping[str, str] | None = field(default=None, repr=False)
-    global_ignore_file: str | os.PathLike[str] | None = None
+    global_ignore_file: PathInput | None = None
     timeout: float = 30.0
     membership_aware: bool = False
     initial_excludes: Sequence[str] = (".bzr",)

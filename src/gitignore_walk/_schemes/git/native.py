@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Final
 
 from ..._environment import EnvVar
-from ..._paths import PathInput
+from ..._paths import PathInput, executable_path
 from ..._policy import IgnoreDecision, iter_targets, validate_batch_size
 from .errors import GitIgnoreError
 from .portable import (
@@ -96,7 +96,7 @@ class GitNativePolicy(_GitIgnorePolicyBase):
         super().__init__(root, initial_excludes=initial_excludes)
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be finite and positive")
-        self.git_executable: str = os.fspath(git_executable)
+        self.git_executable: str = executable_path(git_executable, "git_executable")
         self.timeout = timeout
         values = os.environ if environment is None else environment
         self._environment = {

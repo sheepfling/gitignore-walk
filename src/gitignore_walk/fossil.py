@@ -26,7 +26,7 @@ class FossilPolicyConfig:
     """
 
     mode: Literal["fossil"] = field(default="fossil", init=False)
-    fossil_executable: str = "fossil"
+    fossil_executable: PathInput = "fossil"
     environment: Mapping[str, str] | None = field(default=None, repr=False)
     timeout: float = 30.0
     membership_aware: bool = False
