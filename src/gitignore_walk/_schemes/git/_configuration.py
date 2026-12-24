@@ -6,9 +6,19 @@ import math
 import os
 import subprocess
 from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
+from typing import Final
 
 from .errors import GitIgnoreError
+from .native import GIT_CLIENT
+
+GIT_CONFIG_CLIENT: Final = replace(
+    GIT_CLIENT,
+    required=False,
+    features=("read_git_config",),
+    purpose="Resolve core.excludesFile from Git configuration",
+)
 
 
 def resolve_core_excludes_file(
@@ -40,6 +50,7 @@ def resolve_core_excludes_file(
     except (OSError, subprocess.TimeoutExpired) as error:
         raise GitIgnoreError(
             f"unable to read Git core.excludesFile configuration: {error}",
+            client=GIT_CONFIG_CLIENT,
             operation="configuration",
         ) from error
 

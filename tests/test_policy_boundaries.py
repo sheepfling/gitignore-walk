@@ -1,6 +1,7 @@
 """Shared policy contracts exercised without installing native clients."""
 
 from dataclasses import replace
+from inspect import signature
 from pathlib import Path
 from subprocess import CompletedProcess, TimeoutExpired
 from unittest.mock import patch
@@ -184,6 +185,11 @@ def test_native_command_failure(
             config.select(tmp_path).policy.explain("file")
     assert caught.value.operation == ("ignore" if marker == ".bzr" and cause else operation)
     assert caught.value.__cause__ is cause
+    if cause is not None:
+        assert result.client is caught.value.client
+        assert result.client in config.capabilities.clients
+        if failure == "unavailable":
+            assert result.client.remedy in str(caught.value)
     if cause is None:
         assert "client failed" in str(caught.value)
 
@@ -350,6 +356,14 @@ def test_empty_batches_and_argument_errors_do_not_run_clients(
             output = b""
         run.return_value = CompletedProcess([], 0, output, b"")
         policy = config.select(tmp_path).policy
+        assert policy.capabilities is config.capabilities
+        options = signature(type(config)).parameters
+        constructor = signature(type(policy)).parameters
+        for client in policy.capabilities.clients:
+            assert options[client.option].default == client.command
+            assert constructor[client.option].default == client.command
+            assert set(client.network_features) <= set(client.features)
+            assert set(client.features) <= options.keys()
         run.reset_mock()
         assert policy.explain_many(iter(())) == []
         assert policy.is_ignored_many([]) == []

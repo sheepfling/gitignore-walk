@@ -16,7 +16,9 @@ from gitignore_walk.git import (
     GitPortablePolicyConfig,
     GitPreferNativePolicyConfig,
 )
+from gitignore_walk.jujutsu import JujutsuPolicyConfig
 from gitignore_walk.mercurial import MercurialPolicyConfig
+from gitignore_walk.subversion import SubversionPolicyConfig
 
 
 def test_colocated_and_enclosing_workspaces(tmp_path: Path) -> None:
@@ -92,6 +94,7 @@ def test_check_distinguishes_missing_client_fallback_and_invalid_root(tmp_path: 
     fallback = check_policy(tmp_path, GitPreferNativePolicyConfig(git_executable=missing))
     assert fallback.available
     assert fallback.selection.backend == "git-portable"
+    assert fallback.selection.policy.capabilities is GitPortablePolicyConfig.capabilities
     assert fallback.selection.fallback_reason == "git-executable-missing"
     invalid = check_policy(missing, GitPortablePolicyConfig())
     assert not invalid.available
@@ -118,3 +121,58 @@ assert check_policy(".", GitPortablePolicyConfig()).available
         env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")},
         check=True,
     )
+
+
+def test_optional_git_is_independent_of_membership(tmp_path: Path) -> None:
+    (tmp_path / ".jj").mkdir()
+    with patch(
+        "gitignore_walk.diagnostics.which",
+        side_effect=lambda name: "/bin/git" if name == "git" else None,
+    ):
+        report = inspect_workspace(tmp_path)
+    jj = next(b for b in report.backends if b.scheme == "jujutsu")
+    assert jj.available and not jj.client_required and jj.executable is None
+    assert {c.requirement.command: c.executable for c in jj.clients} == {
+        "jj": None,
+        "git": Path("/bin/git"),
+    }
+    config = JujutsuPolicyConfig(read_git_config=True, git_executable=tmp_path / "missing")
+    failure = check_policy(tmp_path, config)
+    assert not failure.available
+    assert failure.client is jj.capabilities.configuration_client
+    assert failure.client.option == "git_executable"
+    assert "git_executable" in failure.diagnostics[0].message
+    assert "jujutsu_executable" not in failure.diagnostics[0].message
+
+
+def test_subversion_setup_advice_is_available_offline_and_on_failure(tmp_path: Path) -> None:
+    (tmp_path / ".svn").mkdir()
+    with patch("gitignore_walk.diagnostics.which", return_value=None):
+        report = inspect_workspace(tmp_path)
+    svn = next(b for b in report.backends if b.scheme == "subversion")
+    assert svn.client == "svn" and svn.client_required and not svn.available
+    config = SubversionPolicyConfig(svn_executable=tmp_path / "missing")
+    failure = check_policy(tmp_path, config)
+    assert not failure.available
+    assert failure.client is svn.capabilities.client
+    assert failure.diagnostics[0].message == svn.diagnostics[0].message
+    assert "svn_executable" in failure.client.remedy
+    assert "Subversion" in failure.client.product
+    assert "properties" in failure.client.purpose
+    assert svn.capabilities.provenance == "property"
+
+
+def test_client_features_distinguish_local_and_server_operations(tmp_path: Path) -> None:
+    modes = {b.config.mode: b.capabilities for b in inspect_workspace(tmp_path).backends}
+    assert {name for name, c in modes.items() if c.matching == "native"} == {"git-native", "darcs"}
+    assert {name for name, c in modes.items() if not c.experimental} == {
+        "git-native",
+        "git-portable",
+    }
+    assert not modes["git-portable"].clients
+    assert modes["git-native"].workspace_required
+    assert modes["perforce"].case_matching == "workspace"
+    p4 = modes["perforce"].client
+    assert "read_client_config" in p4.features
+    assert "read_client_config" not in p4.network_features
+    assert "membership_aware" in p4.network_features

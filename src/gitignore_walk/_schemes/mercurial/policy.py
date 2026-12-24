@@ -10,7 +10,7 @@ import subprocess
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from math import isfinite
 from pathlib import Path, PurePath
-from typing import Literal
+from typing import ClassVar, Final, Literal
 
 from ..._paths import PathInput, executable_path
 from ..._policy import (
@@ -24,10 +24,20 @@ from ..._policy import (
 )
 from ..._util import lexical_target_path
 from ..._validation import normalize_excludes, reject_single_value
+from ...capabilities import BackendCapabilities, ClientRequirement
 from ...discovery import _enclosing
 from ._ignore_loader import HgIgnoreSources, load_ignore_sources
 from ._patterns import HgRule
 from .errors import MercurialIgnoreError
+
+MERCURIAL_CLIENT: Final = ClientRequirement(
+    command="hg",
+    option="hg_executable",
+    product="Mercurial",
+    purpose="Read client configuration or query tracked files",
+    required=False,
+    features=("read_client_config", "membership_aware"),
+)
 
 _DEFAULT_INITIAL_EXCLUDES = (".hg",)
 _UI_IGNORE_SETTING = re.compile(r"^.*:\d+: ui\.ignore(?:\.[^=]+)?=(.*)$")
@@ -86,10 +96,14 @@ class MercurialIgnorePolicy(IgnorePolicy):
             metadata is found above it.
     """
 
-    @property
-    def scheme(self) -> str:
-        """Return the stable identifier for Mercurial ignore rules."""
-        return "mercurial"
+    capabilities: ClassVar[BackendCapabilities] = BackendCapabilities(
+        scheme="mercurial",
+        configuration="optional",
+        case_matching="pattern",
+        provenance="line",
+        workspace_required=False,
+        client=MERCURIAL_CLIENT,
+    )
 
     def __init__(
         self,
@@ -97,7 +111,7 @@ class MercurialIgnorePolicy(IgnorePolicy):
         *,
         ignore_files: Sequence[PathInput] = (),
         read_client_config: bool = False,
-        hg_executable: PathInput = "hg",
+        hg_executable: PathInput = MERCURIAL_CLIENT.command,
         environment: Mapping[str, str] | None = None,
         timeout: float = 30.0,
         initial_excludes: Sequence[str] = _DEFAULT_INITIAL_EXCLUDES,
@@ -129,7 +143,7 @@ class MercurialIgnorePolicy(IgnorePolicy):
         if not isfinite(timeout) or timeout <= 0:
             raise ValueError("Mercurial client timeout must be finite and positive")
         self.membership_aware = membership_aware
-        self.hg_executable: str = executable_path(hg_executable, "hg_executable")
+        self.hg_executable: str = executable_path(hg_executable, MERCURIAL_CLIENT.option)
         self.environment = environment
         self.timeout = timeout
         if read_client_config:
@@ -336,6 +350,7 @@ class MercurialIgnorePolicy(IgnorePolicy):
         except (OSError, subprocess.TimeoutExpired) as error:
             raise MercurialIgnoreError(
                 f"Unable to discover Mercurial working-copy membership: {error}",
+                client=MERCURIAL_CLIENT,
                 operation="membership",
             ) from error
         if result.returncode != 0:
@@ -429,6 +444,7 @@ def _discover_ui_ignore_files(
     except (OSError, subprocess.TimeoutExpired) as error:
         raise MercurialIgnoreError(
             f"Unable to discover Mercurial ui.ignore configuration: {error}",
+            client=MERCURIAL_CLIENT,
             operation="config",
         ) from error
     if result.returncode != 0:

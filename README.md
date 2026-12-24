@@ -98,8 +98,9 @@ Git is the primary supported format. The other eight backends are **experimental
 Import a policy from its module and pass it to `IgnoreWalker`. The wheel includes every
 adapter. Install system clients only for the features you use.
 
-Use the [workspace doctor example](docs/doctor.md) to list local clients and enclosing
-workspaces without starting a VCS command.
+Use the [workspace doctor](docs/doctor.md) to check installed clients and find
+enclosing workspaces without running any VCS commands. Each client's report tells
+you which features need it and how to configure its executable path.
 
 Choose the row for your workspace. Each module link leads to a runnable example.
 For instance, in a Perforce workspace, replace the Git import in the first example with

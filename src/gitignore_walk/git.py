@@ -7,7 +7,7 @@ import shutil
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import ClassVar, Literal
 
 from ._paths import PathInput
 from ._schemes.git import (
@@ -23,8 +23,10 @@ from ._schemes.git import (
     parse_gitignore,
 )
 from ._schemes.git.errors import GitIgnoreError, GitIgnoreParseError
+from ._schemes.git.native import GIT_CLIENT
 from ._schemes.git.portable import DEFAULT_INITIAL_EXCLUDES
 from ._util import is_windows
+from .capabilities import BackendCapabilities
 
 __all__ = [
     "GitIgnoreError",
@@ -59,6 +61,7 @@ class GitPortablePolicyConfig:
             other variables are not consulted.
     """
 
+    capabilities: ClassVar[BackendCapabilities] = GitPortablePolicy.capabilities
     mode: Literal["git-portable"] = field(default="git-portable", init=False)
     initial_excludes: Sequence[str] = DEFAULT_INITIAL_EXCLUDES
     environment: Mapping[str, str] | None = field(default=None, repr=False)
@@ -79,8 +82,9 @@ class GitPortablePolicyConfig:
 
 @dataclass(frozen=True, slots=True)
 class _GitClientConfig:
+    capabilities: ClassVar[BackendCapabilities] = GitNativePolicy.capabilities
     initial_excludes: Sequence[str] = DEFAULT_INITIAL_EXCLUDES
-    git_executable: PathInput = "git"
+    git_executable: PathInput = GIT_CLIENT.command
     environment: Mapping[str, str] | None = field(default=None, repr=False)
     timeout: float = 30.0
 

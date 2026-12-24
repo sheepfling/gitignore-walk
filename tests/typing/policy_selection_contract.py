@@ -9,6 +9,7 @@ from typing_extensions import assert_type
 
 from gitignore_walk import IgnoreDecision, IgnoreWalker
 from gitignore_walk.breezy import BreezyIgnorePolicy, BreezyPolicyConfig, BreezyPolicySelection
+from gitignore_walk.capabilities import BackendCapabilities, ClientRequirement
 from gitignore_walk.darcs import DarcsBoringPolicy, DarcsPolicyConfig, DarcsPolicySelection
 from gitignore_walk.diagnostics import PolicyFailure, PolicyReady, check_policy, inspect_workspace
 from gitignore_walk.fossil import FossilIgnorePolicy, FossilPolicyConfig, FossilPolicySelection
@@ -158,6 +159,9 @@ def check_policy_config(config: PolicyConfig) -> None:
 def check_doctor(root: Path) -> None:
     """Applications can reuse the policy after narrowing a check by availability."""
     for backend in inspect_workspace(root).backends:
+        assert_type(backend.capabilities, BackendCapabilities)
+        for client in backend.clients:
+            assert_type(client.requirement, ClientRequirement)
         result = check_policy(root, backend.config, target="README.md")
         if result.available is True:
             assert_type(result, PolicyReady)
@@ -165,3 +169,4 @@ def check_doctor(root: Path) -> None:
             IgnoreWalker(result.selection.policy)
         else:
             assert_type(result, PolicyFailure)
+            assert_type(result.client, ClientRequirement | None)

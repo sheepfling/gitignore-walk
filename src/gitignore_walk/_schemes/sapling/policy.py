@@ -12,7 +12,7 @@ from dataclasses import replace
 from itertools import tee
 from math import isfinite
 from pathlib import Path, PurePath
-from typing import Literal
+from typing import ClassVar, Final, Literal
 
 from ..._paths import PathInput, executable_path
 from ..._policy import (
@@ -23,8 +23,9 @@ from ..._policy import (
     validate_batch_size,
 )
 from ..._util import is_case_sensitive, lexical_target_path
+from ...capabilities import BackendCapabilities, ClientRequirement
 from ...discovery import _enclosing
-from ..git._configuration import resolve_core_excludes_file
+from ..git._configuration import GIT_CONFIG_CLIENT, resolve_core_excludes_file
 from ..git.portable import (
     GitPortablePolicy,
     _default_global_excludes_path,
@@ -32,6 +33,15 @@ from ..git.portable import (
     _GitIgnoreMembershipWalkSession,
 )
 from .errors import SaplingIgnoreError
+
+SAPLING_CLIENT: Final = ClientRequirement(
+    command="sl",
+    option="sapling_executable",
+    product="the Sapling SCM client",
+    purpose="Query Sapling file membership",
+    required=False,
+    features=("membership_aware",),
+)
 
 
 class SaplingIgnorePolicy(GitPortablePolicy):
@@ -54,10 +64,15 @@ class SaplingIgnorePolicy(GitPortablePolicy):
         scheme: Stable ``"sapling"`` identifier.
     """
 
-    @property
-    def scheme(self) -> str:
-        """Return the stable identifier for Sapling policy decisions."""
-        return "sapling"
+    capabilities: ClassVar[BackendCapabilities] = BackendCapabilities(
+        scheme="sapling",
+        configuration="optional",
+        case_matching="workspace",
+        provenance="line",
+        workspace_required=True,
+        client=SAPLING_CLIENT,
+        configuration_client=GIT_CONFIG_CLIENT,
+    )
 
     def __init__(
         self,
@@ -66,11 +81,11 @@ class SaplingIgnorePolicy(GitPortablePolicy):
         environment: Mapping[str, str] | None = None,
         global_excludes_file: PathInput | None = None,
         read_git_config: bool = False,
-        git_executable: PathInput = "git",
+        git_executable: PathInput = GIT_CONFIG_CLIENT.command,
         git_config_timeout: float = 30.0,
         initial_excludes: Sequence[str] | None = None,
         membership_aware: bool = False,
-        sapling_executable: PathInput = "sl",
+        sapling_executable: PathInput = SAPLING_CLIENT.command,
         timeout: float = 30.0,
     ) -> None:
         """Bind a caller root to a discovered Sapling `.sl` or `.git` workspace.
@@ -106,7 +121,7 @@ class SaplingIgnorePolicy(GitPortablePolicy):
         if not isfinite(timeout) or timeout <= 0:
             raise ValueError("Sapling client timeout must be finite and positive")
         self.membership_aware = membership_aware
-        self.sapling_executable: str = executable_path(sapling_executable, "sapling_executable")
+        self.sapling_executable: str = executable_path(sapling_executable, SAPLING_CLIENT.option)
         self.environment = environment
         self.timeout = timeout
         metadata = _find_repository_metadata(workspace_root)
@@ -125,7 +140,7 @@ class SaplingIgnorePolicy(GitPortablePolicy):
                 self._global_excludes = resolve_core_excludes_file(
                     workspace_root,
                     environment=environment,
-                    git_executable=executable_path(git_executable, "git_executable"),
+                    git_executable=executable_path(git_executable, GIT_CONFIG_CLIENT.option),
                     timeout=git_config_timeout,
                     default_path=default_path,
                 )
@@ -204,6 +219,7 @@ class SaplingIgnorePolicy(GitPortablePolicy):
         except (OSError, subprocess.TimeoutExpired) as error:
             raise SaplingIgnoreError(
                 f"Unable to discover Sapling working-copy membership: {error}",
+                client=SAPLING_CLIENT,
                 operation="membership",
             ) from error
         if result.returncode != 0:

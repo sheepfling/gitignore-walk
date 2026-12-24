@@ -15,7 +15,7 @@ import tempfile
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import Literal
+from typing import ClassVar, Final, Literal
 
 from ..._paths import PathInput, executable_path
 from ..._policy import (
@@ -30,8 +30,17 @@ from ..._policy import (
 )
 from ..._util import is_nested_workspace_directory
 from ..._validation import normalize_excludes
+from ...capabilities import BackendCapabilities, ClientRequirement
 from ...discovery import _enclosing
 from .errors import BreezyIgnoreError
+
+BREEZY_CLIENT: Final = ClientRequirement(
+    command="brz",
+    option="brz_executable",
+    product="Breezy",
+    purpose="Load built-in ignore rules and regex compatibility information",
+    features=("membership_aware",),
+)
 
 _WORKSPACE_MARKER = ".bzr"
 _NAMED_CAPTURE = re.compile(r"\(\?P<([A-Za-z_][A-Za-z0-9_]*)>")
@@ -132,16 +141,20 @@ class BreezyIgnorePolicy(IgnorePolicy):
         membership_aware: Whether known file membership is queried with ``brz ls``.
     """
 
-    @property
-    def scheme(self) -> str:
-        """Return the stable identifier for Breezy ignore rules."""
-        return "breezy"
+    capabilities: ClassVar[BackendCapabilities] = BackendCapabilities(
+        scheme="breezy",
+        configuration="automatic",
+        case_matching="pattern",
+        provenance="line",
+        workspace_required=True,
+        client=BREEZY_CLIENT,
+    )
 
     def __init__(
         self,
         root: PathInput,
         *,
-        brz_executable: PathInput = "brz",
+        brz_executable: PathInput = BREEZY_CLIENT.command,
         environment: Mapping[str, str] | None = None,
         global_ignore_file: PathInput | None = None,
         timeout: float = 30.0,
@@ -167,7 +180,7 @@ class BreezyIgnorePolicy(IgnorePolicy):
             raise ValueError(f"Breezy policy root must be a directory: {self.root}")
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be finite and positive")
-        self.brz_executable: str = executable_path(brz_executable, "brz_executable")
+        self.brz_executable: str = executable_path(brz_executable, BREEZY_CLIENT.option)
         self.timeout = timeout
         self.membership_aware = membership_aware
         self._environment = dict(os.environ if environment is None else environment)
@@ -443,11 +456,14 @@ class BreezyIgnorePolicy(IgnorePolicy):
             )
         except OSError as error:
             raise BreezyIgnoreError(
-                f"Unable to run Breezy command: {error}", operation=arguments[0]
+                f"Unable to run Breezy command: {error}",
+                client=BREEZY_CLIENT,
+                operation=arguments[0],
             ) from error
         except subprocess.TimeoutExpired as error:
             raise BreezyIgnoreError(
                 f"Breezy command timed out after {self.timeout:g} seconds.",
+                client=BREEZY_CLIENT,
                 operation=arguments[0],
             ) from error
 

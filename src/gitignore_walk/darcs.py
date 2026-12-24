@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import ClassVar, Literal
 
 from ._paths import PathInput
 from ._schemes.darcs import DarcsBoringError, DarcsBoringPolicy
+from ._schemes.darcs.policy import DARCS_CLIENT
+from .capabilities import BackendCapabilities
 
 __all__ = ["DarcsBoringError", "DarcsBoringPolicy", "DarcsPolicyConfig", "DarcsPolicySelection"]
 
@@ -24,8 +26,9 @@ class DarcsPolicyConfig:
         initial_excludes: Walker baseline exclusions, defaulting to Darcs' ``_darcs`` metadata.
     """
 
+    capabilities: ClassVar[BackendCapabilities] = DarcsBoringPolicy.capabilities
     mode: Literal["darcs"] = field(default="darcs", init=False)
-    darcs_executable: PathInput = "darcs"
+    darcs_executable: PathInput = DARCS_CLIENT.command
     environment: Mapping[str, str] | None = field(default=None, repr=False)
     timeout: float = 30.0
     initial_excludes: Sequence[str] = ("_darcs",)

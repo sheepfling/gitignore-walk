@@ -12,7 +12,7 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import islice
 from pathlib import Path
-from typing import Literal
+from typing import ClassVar, Final, Literal
 
 from ..._paths import PathInput, executable_path
 from ..._policy import (
@@ -26,10 +26,19 @@ from ..._policy import (
     validate_batch_size,
 )
 from ..._validation import normalize_excludes, reject_single_value
+from ...capabilities import BackendCapabilities, ClientRequirement
 from ...discovery import _enclosing
 from ._config import load_runtime_global_ignores
 from ._glob import matches_svn_glob, split_svn_property_patterns
 from .errors import SubversionIgnoreError
+
+SUBVERSION_CLIENT: Final = ClientRequirement(
+    command="svn",
+    option="svn_executable",
+    product="the Subversion command-line client",
+    purpose="Read working-copy ignore properties and status",
+    features=("membership_aware",),
+)
 
 _DEFAULT_INITIAL_EXCLUDES = (".svn",)
 _DEFAULT_GLOBAL_IGNORES = (
@@ -150,16 +159,20 @@ class SubversionIgnorePolicy(IgnorePolicy):
         membership_aware: Whether to query verbose native status and report known membership.
     """
 
-    @property
-    def scheme(self) -> str:
-        """Return the stable identifier for Subversion ignore properties."""
-        return "subversion"
+    capabilities: ClassVar[BackendCapabilities] = BackendCapabilities(
+        scheme="subversion",
+        configuration="automatic",
+        case_matching="sensitive",
+        provenance="property",
+        workspace_required=True,
+        client=SUBVERSION_CLIENT,
+    )
 
     def __init__(
         self,
         root: PathInput,
         *,
-        svn_executable: PathInput = "svn",
+        svn_executable: PathInput = SUBVERSION_CLIENT.command,
         config_dir: PathInput | None = None,
         environment: Mapping[str, str] | None = None,
         timeout: float = 30.0,
@@ -180,7 +193,7 @@ class SubversionIgnorePolicy(IgnorePolicy):
             raise ValueError(f"Subversion policy root must be a directory: {self.root}")
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be finite and positive")
-        self.svn_executable: str = executable_path(svn_executable, "svn_executable")
+        self.svn_executable: str = executable_path(svn_executable, SUBVERSION_CLIENT.option)
         try:
             self.config_dir: Path | None = (
                 Path(config_dir).expanduser().resolve() if config_dir is not None else None
@@ -659,12 +672,14 @@ class SubversionIgnorePolicy(IgnorePolicy):
         except OSError as error:
             raise SubversionIgnoreError(
                 f"Unable to run Subversion command: {error}",
+                client=SUBVERSION_CLIENT,
                 operation=arguments[0] if arguments else "execute",
                 path=str(cwd),
             ) from error
         except subprocess.TimeoutExpired as error:
             raise SubversionIgnoreError(
                 f"Subversion command timed out after {self.timeout:g} seconds.",
+                client=SUBVERSION_CLIENT,
                 operation=arguments[0] if arguments else "execute",
                 path=str(cwd),
             ) from error

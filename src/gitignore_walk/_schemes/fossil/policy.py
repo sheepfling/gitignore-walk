@@ -10,7 +10,7 @@ import os
 import subprocess
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
-from typing import Final, TypeGuard, cast
+from typing import ClassVar, Final, TypeGuard, cast
 
 from ..._paths import PathInput, executable_path
 from ..._policy import (
@@ -25,8 +25,17 @@ from ..._policy import (
 )
 from ..._util import is_nested_workspace_directory
 from ..._validation import normalize_excludes
+from ...capabilities import BackendCapabilities, ClientRequirement
 from ...discovery import _MARKERS, _enclosing
 from .errors import FossilIgnoreError
+
+FOSSIL_CLIENT: Final = ClientRequirement(
+    command="fossil",
+    option="fossil_executable",
+    product="Fossil",
+    purpose="Read the effective ignore-glob setting",
+    features=("membership_aware",),
+)
 
 # SQLite is optional in CPython builds. Only Fossil needs its GLOB operator.
 try:
@@ -104,16 +113,20 @@ class FossilIgnorePolicy(IgnorePolicy):
         membership_aware: Whether file membership is queried independently from ignore matches.
     """
 
-    @property
-    def scheme(self) -> str:
-        """Return the stable identifier for Fossil ignore globs."""
-        return "fossil"
+    capabilities: ClassVar[BackendCapabilities] = BackendCapabilities(
+        scheme="fossil",
+        configuration="automatic",
+        case_matching="sensitive",
+        provenance="setting",
+        workspace_required=True,
+        client=FOSSIL_CLIENT,
+    )
 
     def __init__(
         self,
         root: PathInput,
         *,
-        fossil_executable: PathInput = "fossil",
+        fossil_executable: PathInput = FOSSIL_CLIENT.command,
         environment: Mapping[str, str] | None = None,
         timeout: float = 30.0,
         initial_excludes: Sequence[str] | None = None,
@@ -137,7 +150,7 @@ class FossilIgnorePolicy(IgnorePolicy):
             raise ValueError("timeout must be finite and positive")
         if not SQLITE_AVAILABLE:
             raise FossilIgnoreError(SQLITE_REMEDY, operation="sqlite3")
-        self.fossil_executable: str = executable_path(fossil_executable, "fossil_executable")
+        self.fossil_executable: str = executable_path(fossil_executable, FOSSIL_CLIENT.option)
         self.timeout = timeout
         self._environment = dict(os.environ if environment is None else environment)
         self.membership_aware = membership_aware
@@ -245,12 +258,14 @@ class FossilIgnorePolicy(IgnorePolicy):
         except OSError as error:
             raise FossilIgnoreError(
                 f"Unable to run Fossil settings command: {error}",
+                client=FOSSIL_CLIENT,
                 operation="settings",
                 path=str(self.workspace_root),
             ) from error
         except subprocess.TimeoutExpired as error:
             raise FossilIgnoreError(
                 f"Fossil settings command timed out after {self.timeout:g} seconds.",
+                client=FOSSIL_CLIENT,
                 operation="settings",
                 path=str(self.workspace_root),
             ) from error
@@ -359,12 +374,14 @@ class FossilIgnorePolicy(IgnorePolicy):
         except OSError as error:
             raise FossilIgnoreError(
                 f"Unable to run Fossil {operation} query: {error}",
+                client=FOSSIL_CLIENT,
                 operation=operation,
                 path=str(self.workspace_root),
             ) from error
         except subprocess.TimeoutExpired as error:
             raise FossilIgnoreError(
                 f"Fossil {operation} query timed out after {self.timeout:g} seconds.",
+                client=FOSSIL_CLIENT,
                 operation=operation,
                 path=str(self.workspace_root),
             ) from error

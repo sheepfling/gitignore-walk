@@ -9,9 +9,10 @@ from dataclasses import dataclass, field
 from itertools import chain
 from pathlib import Path
 from sys import maxsize
-from typing import Literal, NamedTuple, Protocol
+from typing import ClassVar, Literal, NamedTuple, Protocol
 
 from ._paths import PathInput
+from .capabilities import BackendCapabilities
 
 
 @dataclass(frozen=True, slots=True)
@@ -210,14 +211,16 @@ class IgnorePolicy(ABC):
     Attributes:
         root: Resolved root that bounds every target handled by the policy.
         scheme: Stable identifier for the ignore dialect implemented by the policy.
+        capabilities: Supported behavior and client requirements of the active backend.
     """
 
     root: Path
+    capabilities: ClassVar[BackendCapabilities]
 
     @property
-    @abstractmethod
     def scheme(self) -> str:
         """Return the stable identifier for this policy's ignore dialect."""
+        return self.capabilities.scheme
 
     @abstractmethod
     def explain(self, target: PathInput) -> IgnoreDecision:

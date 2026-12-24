@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import ClassVar, Literal
 
 from ._paths import PathInput
 from ._schemes.subversion import SubversionIgnoreError, SubversionIgnorePolicy
+from ._schemes.subversion.policy import SUBVERSION_CLIENT
+from .capabilities import BackendCapabilities
 
 __all__ = [
     "SubversionIgnoreError",
@@ -33,8 +35,9 @@ class SubversionPolicyConfig:
         initial_excludes: Walker baseline exclusions, defaulting to Subversion's ``.svn`` metadata.
     """
 
+    capabilities: ClassVar[BackendCapabilities] = SubversionIgnorePolicy.capabilities
     mode: Literal["subversion"] = field(default="subversion", init=False)
-    svn_executable: PathInput = "svn"
+    svn_executable: PathInput = SUBVERSION_CLIENT.command
     config_dir: PathInput | None = None
     environment: Mapping[str, str] | None = field(default=None, repr=False)
     timeout: float = 30.0

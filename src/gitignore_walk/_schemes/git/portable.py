@@ -9,7 +9,7 @@ from abc import abstractmethod
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Final, Generic, NamedTuple, TypeVar
+from typing import Any, ClassVar, Final, Generic, NamedTuple, TypeVar
 
 from ..._environment import EnvVar
 from ..._paths import PathInput
@@ -24,6 +24,7 @@ from ..._policy import (
 )
 from ..._util import is_windows
 from ..._validation import reject_single_value
+from ...capabilities import BackendCapabilities
 from ._ignore_file import DEFAULT_MATCHER, RegexMatcher, match_ignore_entry
 from ._ignore_file import match_gitignore_file as _match_loaded_ignore
 from ._ignore_loader import load_gitignore as _load_gitignore
@@ -43,11 +44,6 @@ class _RepositoryMetadata(NamedTuple):
 
 class _GitIgnorePolicyBase(IgnorePolicy):
     """Shared Git-dialect implementation behind portable and native evaluators."""
-
-    @property
-    def scheme(self) -> str:
-        """Identify Git's ignore dialect independently of its execution backend."""
-        return "git"
 
     def __init__(
         self,
@@ -96,6 +92,16 @@ class GitPortablePolicy(_GitIgnorePolicyBase):
     ``(".git",)``. Supplying a sequence replaces that default; use an empty sequence to remove it.
     A matching baseline exclusion remains ignored regardless of later ignore rules.
     """
+
+    capabilities: ClassVar[BackendCapabilities] = BackendCapabilities(
+        scheme="git",
+        experimental=False,
+        configuration="none",
+        case_matching="configurable",
+        provenance="line",
+        workspace_required=False,
+        membership="none",
+    )
 
     def __init__(
         self,

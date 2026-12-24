@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from itertools import islice
 from math import isfinite
 from pathlib import Path
+from typing import ClassVar, Final
 
 from ..._paths import PathInput, executable_path
 from ..._policy import (
@@ -23,7 +24,15 @@ from ..._policy import (
     validate_batch_size,
 )
 from ..._validation import normalize_excludes
+from ...capabilities import BackendCapabilities, ClientRequirement
 from .errors import DarcsBoringError
+
+DARCS_CLIENT: Final = ClientRequirement(
+    command="darcs",
+    option="darcs_executable",
+    product="Darcs",
+    purpose="List managed files and add candidates",
+)
 
 _DEFAULT_INITIAL_EXCLUDES = ("_darcs",)
 
@@ -88,16 +97,22 @@ class DarcsBoringPolicy(IgnorePolicy):
         workspace_root: The caller-selected repository boundary.
     """
 
-    @property
-    def scheme(self) -> str:
-        """Return the stable identifier for Darcs boring-file behavior."""
-        return "darcs"
+    capabilities: ClassVar[BackendCapabilities] = BackendCapabilities(
+        scheme="darcs",
+        configuration="automatic",
+        case_matching="native",
+        provenance="candidate",
+        workspace_required=True,
+        client=DARCS_CLIENT,
+        membership="intrinsic",
+        matching="native",
+    )
 
     def __init__(
         self,
         root: PathInput,
         *,
-        darcs_executable: PathInput = "darcs",
+        darcs_executable: PathInput = DARCS_CLIENT.command,
         environment: Mapping[str, str] | None = None,
         timeout: float = 30.0,
         initial_excludes: Sequence[str] = _DEFAULT_INITIAL_EXCLUDES,
@@ -112,7 +127,7 @@ class DarcsBoringPolicy(IgnorePolicy):
         if not isfinite(timeout) or timeout <= 0:
             raise ValueError("Darcs command timeout must be finite and positive")
         self.workspace_root: Path = self.root
-        self._darcs_executable = executable_path(darcs_executable, "darcs_executable")
+        self._darcs_executable = executable_path(darcs_executable, DARCS_CLIENT.option)
         self._environment = dict(os.environ if environment is None else environment)
         self._timeout = timeout
         self._initial_excludes = normalize_excludes(initial_excludes)
@@ -227,6 +242,7 @@ class DarcsBoringPolicy(IgnorePolicy):
         except (OSError, subprocess.TimeoutExpired) as error:
             raise DarcsBoringError(
                 f"Unable to query Darcs {operation}: {error}",
+                client=DARCS_CLIENT,
                 operation=operation,
             ) from error
         return result

@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from itertools import islice
 from math import isfinite
 from pathlib import Path
-from typing import Literal
+from typing import ClassVar, Final, Literal
 
 from ..._paths import PathInput, executable_path
 from ..._policy import (
@@ -27,7 +27,23 @@ from ..._policy import (
 )
 from ..._util import is_case_sensitive
 from ..._validation import normalize_excludes
+from ...capabilities import BackendCapabilities, ClientRequirement
 from .errors import PerforceIgnoreError
+
+PERFORCE_CLIENT: Final = ClientRequirement(
+    command="p4",
+    option="p4_executable",
+    product="the Perforce P4 CLI",
+    purpose="Read client settings, workspace mappings or membership",
+    required=False,
+    features=(
+        "read_client_config",
+        "discover_client_workspace",
+        "client_view_aware",
+        "membership_aware",
+    ),
+    network_features=("discover_client_workspace", "client_view_aware", "membership_aware"),
+)
 
 _DEFAULT_IGNORE_FILES = (".p4ignore", "p4ignore.txt")
 _WINDOWS_PATH_SYNTAX = os.name == "nt"
@@ -214,10 +230,14 @@ class PerforceIgnorePolicy(IgnorePolicy):
         p4_executable: P4 client used for optional configuration and membership queries.
     """
 
-    @property
-    def scheme(self) -> str:
-        """Return the stable identifier for Perforce ignore rules."""
-        return "perforce"
+    capabilities: ClassVar[BackendCapabilities] = BackendCapabilities(
+        scheme="perforce",
+        configuration="optional",
+        case_matching="workspace",
+        provenance="line",
+        workspace_required=False,
+        client=PERFORCE_CLIENT,
+    )
 
     def _source_order_key(self, source: Path) -> tuple[int, str]:
         """Sort sources by workspace depth and directory path."""
@@ -260,7 +280,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
         discover_client_workspace: bool = False,
         client_view_aware: bool = False,
         membership_aware: bool = False,
-        p4_executable: PathInput = "p4",
+        p4_executable: PathInput = PERFORCE_CLIENT.command,
         timeout: float = 30.0,
         initial_excludes: Sequence[str] = (),
     ) -> None:
@@ -274,7 +294,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
         self._environment = dict(os.environ if environment is None else environment)
         if not isfinite(timeout) or timeout <= 0:
             raise ValueError("Perforce query timeout must be finite and positive")
-        self._p4_executable = executable_path(p4_executable, "p4_executable")
+        self._p4_executable = executable_path(p4_executable, PERFORCE_CLIENT.option)
         self._initial_excludes = normalize_excludes(initial_excludes)
         self._timeout = timeout
         self._discover_client_workspace = discover_client_workspace
@@ -316,6 +336,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
         except (OSError, subprocess.TimeoutExpired) as error:
             raise PerforceIgnoreError(
                 f"Unable to discover Perforce client workspace: {error}",
+                client=PERFORCE_CLIENT,
                 operation="workspace",
             ) from error
         if result.returncode != 0:
@@ -478,6 +499,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
             except (OSError, subprocess.TimeoutExpired) as error:
                 raise PerforceIgnoreError(
                     f"Unable to discover Perforce client view for {path}: {error}",
+                    client=PERFORCE_CLIENT,
                     operation="client-view",
                     source=str(path),
                 ) from error
@@ -571,6 +593,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
         except (OSError, subprocess.TimeoutExpired) as error:
             raise PerforceIgnoreError(
                 f"Unable to discover Perforce membership with {operation}: {error}",
+                client=PERFORCE_CLIENT,
                 operation="membership",
             ) from error
         if result.returncode != 0:
@@ -658,6 +681,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
         except (OSError, subprocess.TimeoutExpired) as error:
             raise PerforceIgnoreError(
                 f"Unable to discover Perforce configuration: {error}",
+                client=PERFORCE_CLIENT,
                 operation="config",
             ) from error
         if result.returncode != 0:

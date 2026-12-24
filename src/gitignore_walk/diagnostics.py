@@ -3,28 +3,22 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from os import fspath
 from pathlib import Path
 from shutil import which
 from subprocess import TimeoutExpired
-from typing import Literal, TypeAlias
+from typing import Literal, TypeAlias, get_args
 
 from . import IgnoreDecision, IgnoreDiagnostic, IgnoreError, PathInput
 from ._schemes.fossil.policy import SQLITE_AVAILABLE, SQLITE_REMEDY
-from .breezy import BreezyPolicyConfig
-from .darcs import DarcsPolicyConfig
+from .capabilities import BackendCapabilities, ClientRequirement, MembershipSupport
 from .discovery import Workspace, discover_workspaces
 from .fossil import FossilPolicyConfig
-from .git import GitNativePolicyConfig, GitPortablePolicyConfig
-from .jujutsu import JujutsuPolicyConfig
-from .mercurial import MercurialPolicyConfig
-from .perforce import PerforcePolicyConfig
-from .sapling import SaplingPolicyConfig
+from .git import GitPreferNativePolicyConfig
 from .selection import PolicyConfig, PolicySelection
-from .subversion import SubversionPolicyConfig
 
 __all__ = [
     "BackendStatus",
+    "ClientStatus",
     "MembershipSupport",
     "PolicyCheck",
     "PolicyFailure",
@@ -35,7 +29,12 @@ __all__ = [
 ]
 
 
-MembershipSupport: TypeAlias = Literal["optional", "intrinsic", "none"]
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ClientStatus:
+    """One native requirement and the executable found on the current PATH."""
+
+    requirement: ClientRequirement
+    executable: Path | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -44,24 +43,48 @@ class BackendStatus:
 
     Attributes:
         config: Default configuration suitable for an explicit selection.
-        client: Standard executable name, including optional feature clients.
-        executable: Location found on the current PATH, if any.
-        client_required: Whether default evaluation needs the client.
+        clients: Required and optional executables, including secondary clients.
         diagnostics: Remedies for missing default prerequisites.
-        membership: Whether membership can be enabled or affects matching intrinsically.
     """
 
     config: PolicyConfig
-    client: str | None
-    executable: Path | None
-    client_required: bool
-    membership: MembershipSupport
+    clients: tuple[ClientStatus, ...]
     diagnostics: tuple[IgnoreDiagnostic, ...]
+
+    @property
+    def capabilities(self) -> BackendCapabilities:
+        """Return the backend's supported behavior regardless of installed clients."""
+        return self.config.capabilities
 
     @property
     def scheme(self) -> str:
         """Return the dialect shared by policy variants."""
-        return "git" if self.config.mode.startswith("git-") else self.config.mode
+        return self.capabilities.scheme
+
+    @property
+    def membership(self) -> MembershipSupport:
+        """Return the backend's membership support."""
+        return self.capabilities.membership
+
+    @property
+    def client(self) -> str | None:
+        """Return the primary command name, if any."""
+        client = self.capabilities.client
+        return client.command if client else None
+
+    @property
+    def client_required(self) -> bool:
+        """Return whether default matching needs the primary command."""
+        client = self.capabilities.client
+        return client is not None and client.required
+
+    @property
+    def executable(self) -> Path | None:
+        """Return the primary client's location when installed."""
+        for status in self.clients:
+            if status.requirement == self.capabilities.client:
+                return status.executable
+        return None
 
     @property
     def available(self) -> bool:
@@ -77,39 +100,30 @@ class WorkspaceReport:
     backends: tuple[BackendStatus, ...]
 
 
-def _missing_client(name: str | None) -> IgnoreDiagnostic:
+def _missing_client(client: ClientRequirement, attempted: str | None = None) -> IgnoreDiagnostic:
     return IgnoreDiagnostic(
         code="client-missing",
-        message=f"Install {name or 'the client'} on PATH or configure an absolute executable path.",
-        source=name,
+        message=f"{client.purpose}. {client.remedy}",
+        source=attempted or client.command,
         severity="error",
     )
 
 
-def _status(
-    config: PolicyConfig,
-    client: PathInput | None,
-    *,
-    required: bool = False,
-    membership: MembershipSupport = "optional",
-) -> BackendStatus:
-    name = fspath(client) if client is not None else None
-    location = which(name) if name else None
+def _status(config: PolicyConfig) -> BackendStatus:
     issues: list[IgnoreDiagnostic] = []
-    if required and location is None:
-        issues.append(_missing_client(name))
+    clients: list[ClientStatus] = []
+    for requirement in config.capabilities.clients:
+        location = which(requirement.command)
+        clients.append(
+            ClientStatus(requirement=requirement, executable=Path(location) if location else None)
+        )
+        if requirement.required and location is None:
+            issues.append(_missing_client(requirement))
     if isinstance(config, FossilPolicyConfig) and not SQLITE_AVAILABLE:
         issues.append(
             IgnoreDiagnostic(code="sqlite-unavailable", message=SQLITE_REMEDY, severity="error")
         )
-    return BackendStatus(
-        diagnostics=tuple(issues),
-        config=config,
-        client=name,
-        executable=Path(location) if location else None,
-        client_required=required,
-        membership=membership,
-    )
+    return BackendStatus(config=config, clients=tuple(clients), diagnostics=tuple(issues))
 
 
 def inspect_workspace(root: PathInput) -> WorkspaceReport:
@@ -119,28 +133,13 @@ def inspect_workspace(root: PathInput) -> WorkspaceReport:
     optional features. Use check_policy for a specific configured query.
     """
     workspaces = discover_workspaces(root)
-    git = GitNativePolicyConfig()
-    hg = MercurialPolicyConfig()
-    svn = SubversionPolicyConfig()
-    p4 = PerforcePolicyConfig()
-    fossil = FossilPolicyConfig()
-    brz = BreezyPolicyConfig()
-    darcs = DarcsPolicyConfig()
-    sl = SaplingPolicyConfig()
-    jj = JujutsuPolicyConfig()
+    # The union owns the built-in list. Prefer-native is a selection strategy.
     return WorkspaceReport(
         workspaces=tuple(workspaces),
-        backends=(
-            _status(GitPortablePolicyConfig(), None, membership="none"),
-            _status(git, git.git_executable, required=True, membership="none"),
-            _status(hg, hg.hg_executable),
-            _status(svn, svn.svn_executable, required=True),
-            _status(p4, p4.p4_executable),
-            _status(fossil, fossil.fossil_executable, required=True),
-            _status(brz, brz.brz_executable, required=True),
-            _status(darcs, darcs.darcs_executable, required=True, membership="intrinsic"),
-            _status(sl, sl.sapling_executable),
-            _status(jj, jj.jujutsu_executable),
+        backends=tuple(
+            _status(config_type())
+            for config_type in get_args(PolicyConfig)
+            if config_type is not GitPreferNativePolicyConfig
         ),
     )
 
@@ -164,6 +163,7 @@ class PolicyFailure:
     """A failed selection or query, with the backend operation when known."""
 
     operation: str | None
+    client: ClientRequirement | None = None
     diagnostics: tuple[IgnoreDiagnostic, ...]
     available: Literal[False] = field(default=False, init=False)
 
@@ -178,14 +178,16 @@ def check_policy(root: PathInput, config: PolicyConfig, *, target: PathInput = "
     server access for connected Perforce options. Success covers only this query.
     Inspect selection.fallback_reason and decision.discovery_complete separately.
     """
+    client = None
     try:
         selection = config.select(root)
         return PolicyReady(selection=selection, decision=selection.policy.explain(target))
     except IgnoreError as error:
         operation = error.operation
         cause = error.__cause__
-        if isinstance(cause, FileNotFoundError) and operation not in ("read", "parse"):
-            diagnostic = _missing_client(cause.filename)
+        client = error.client
+        if isinstance(cause, FileNotFoundError) and client is not None:
+            diagnostic = _missing_client(client, cause.filename)
         elif isinstance(cause, TimeoutExpired):
             diagnostic = IgnoreDiagnostic(
                 code="client-timeout",
@@ -211,4 +213,4 @@ def check_policy(root: PathInput, config: PolicyConfig, *, target: PathInput = "
             message=str(error),
             severity="error",
         )
-    return PolicyFailure(operation=operation, diagnostics=(diagnostic,))
+    return PolicyFailure(client=client, operation=operation, diagnostics=(diagnostic,))

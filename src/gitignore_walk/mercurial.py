@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import ClassVar, Literal
 
 from ._paths import PathInput
 from ._schemes.mercurial import MercurialIgnoreError, MercurialIgnorePolicy
+from ._schemes.mercurial.policy import MERCURIAL_CLIENT
+from .capabilities import BackendCapabilities
 
 __all__ = [
     "MercurialIgnoreError",
@@ -32,10 +34,11 @@ class MercurialPolicyConfig:
         membership_aware: Query native status to report known versioned or unversioned paths.
     """
 
+    capabilities: ClassVar[BackendCapabilities] = MercurialIgnorePolicy.capabilities
     mode: Literal["mercurial"] = field(default="mercurial", init=False)
     ignore_files: Sequence[PathInput] = ()
     read_client_config: bool = False
-    hg_executable: PathInput = "hg"
+    hg_executable: PathInput = MERCURIAL_CLIENT.command
     environment: Mapping[str, str] | None = field(default=None, repr=False)
     timeout: float = 30.0
     initial_excludes: Sequence[str] = (".hg",)

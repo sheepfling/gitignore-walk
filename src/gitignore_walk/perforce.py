@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import ClassVar, Literal
 
 from ._paths import PathInput
 from ._schemes.perforce import PerforceIgnoreError, PerforceIgnorePolicy
+from ._schemes.perforce.policy import PERFORCE_CLIENT
+from .capabilities import BackendCapabilities
 
 __all__ = [
     "PerforceIgnoreError",
@@ -41,6 +43,7 @@ class PerforcePolicyConfig:
         initial_excludes: Hard walker baseline exclusions, defaulting to none.
     """
 
+    capabilities: ClassVar[BackendCapabilities] = PerforceIgnorePolicy.capabilities
     mode: Literal["perforce"] = field(default="perforce", init=False)
     p4ignore: str | None = None
     environment: Mapping[str, str] | None = field(default=None, repr=False)
@@ -48,7 +51,7 @@ class PerforcePolicyConfig:
     discover_client_workspace: bool = False
     client_view_aware: bool = False
     membership_aware: bool = False
-    p4_executable: PathInput = "p4"
+    p4_executable: PathInput = PERFORCE_CLIENT.command
     timeout: float = 30.0
     initial_excludes: Sequence[str] = ()
 

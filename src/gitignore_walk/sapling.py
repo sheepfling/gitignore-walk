@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import ClassVar, Literal
 
 from ._paths import PathInput
+from ._schemes.git._configuration import GIT_CONFIG_CLIENT
 from ._schemes.sapling import SaplingIgnoreError, SaplingIgnorePolicy
+from ._schemes.sapling.policy import SAPLING_CLIENT
+from .capabilities import BackendCapabilities
 
 __all__ = [
     "SaplingIgnoreError",
@@ -39,15 +42,16 @@ class SaplingPolicyConfig:
         timeout: Maximum duration in seconds for each Sapling query.
     """
 
+    capabilities: ClassVar[BackendCapabilities] = SaplingIgnorePolicy.capabilities
     mode: Literal["sapling"] = field(default="sapling", init=False)
     environment: Mapping[str, str] | None = field(default=None, repr=False)
     initial_excludes: Sequence[str] | None = None
     global_excludes_file: PathInput | None = None
     read_git_config: bool = False
-    git_executable: PathInput = "git"
+    git_executable: PathInput = GIT_CONFIG_CLIENT.command
     git_config_timeout: float = 30.0
     membership_aware: bool = False
-    sapling_executable: PathInput = "sl"
+    sapling_executable: PathInput = SAPLING_CLIENT.command
     timeout: float = 30.0
 
     def select(self, root: PathInput) -> SaplingPolicySelection:

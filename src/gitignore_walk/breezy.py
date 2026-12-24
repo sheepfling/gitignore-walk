@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import ClassVar, Literal
 
 from ._paths import PathInput
 from ._schemes.breezy import BreezyIgnoreError, BreezyIgnorePolicy
+from ._schemes.breezy.policy import BREEZY_CLIENT
+from .capabilities import BackendCapabilities
 
 __all__ = ["BreezyIgnoreError", "BreezyIgnorePolicy", "BreezyPolicyConfig", "BreezyPolicySelection"]
 
@@ -26,8 +28,9 @@ class BreezyPolicyConfig:
         initial_excludes: Walker baseline exclusions, defaulting to Breezy's ``.bzr`` metadata.
     """
 
+    capabilities: ClassVar[BackendCapabilities] = BreezyIgnorePolicy.capabilities
     mode: Literal["breezy"] = field(default="breezy", init=False)
-    brz_executable: PathInput = "brz"
+    brz_executable: PathInput = BREEZY_CLIENT.command
     environment: Mapping[str, str] | None = field(default=None, repr=False)
     global_ignore_file: PathInput | None = None
     timeout: float = 30.0

@@ -12,11 +12,12 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import islice
 from pathlib import Path
-from typing import Final
+from typing import ClassVar, Final
 
 from ..._environment import EnvVar
 from ..._paths import PathInput, executable_path
 from ..._policy import IgnoreDecision, iter_targets, validate_batch_size
+from ...capabilities import BackendCapabilities, ClientRequirement
 from .errors import GitIgnoreError
 from .portable import (
     DEFAULT_INITIAL_EXCLUDES,
@@ -24,6 +25,13 @@ from .portable import (
     _GitIgnorePolicyBase,
     _IgnoreSnapshot,
     _match_loaded_ignore,
+)
+
+GIT_CLIENT: Final = ClientRequirement(
+    command="git",
+    option="git_executable",
+    product="Git",
+    purpose="Evaluate checkout rules with git check-ignore",
 )
 
 # Repository selection must come from root, not an unrelated invoking Git process.
@@ -83,12 +91,24 @@ class GitNativePolicy(_GitIgnorePolicyBase):
         timeout: Maximum duration in seconds for each Git subprocess.
     """
 
+    capabilities: ClassVar[BackendCapabilities] = BackendCapabilities(
+        scheme="git",
+        experimental=False,
+        configuration="automatic",
+        case_matching="native",
+        provenance="line",
+        workspace_required=True,
+        client=GIT_CLIENT,
+        membership="none",
+        matching="native",
+    )
+
     def __init__(
         self,
         root: PathInput,
         *,
         initial_excludes: Iterable[str] = DEFAULT_INITIAL_EXCLUDES,
-        git_executable: PathInput = "git",
+        git_executable: PathInput = GIT_CLIENT.command,
         environment: Mapping[str, str] | None = None,
         timeout: float = 30.0,
     ) -> None:
@@ -96,7 +116,7 @@ class GitNativePolicy(_GitIgnorePolicyBase):
         super().__init__(root, initial_excludes=initial_excludes)
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be finite and positive")
-        self.git_executable: str = executable_path(git_executable, "git_executable")
+        self.git_executable: str = executable_path(git_executable, GIT_CLIENT.option)
         self.timeout = timeout
         values = os.environ if environment is None else environment
         self._environment = {
@@ -268,6 +288,7 @@ class GitNativePolicy(_GitIgnorePolicyBase):
                 error.output = error.stderr = None
             raise GitIgnoreError(
                 f"unable to execute Git ignore policy: {error}",
+                client=GIT_CLIENT,
                 operation=arguments[0],
                 path=str(self.root),
             ) from error

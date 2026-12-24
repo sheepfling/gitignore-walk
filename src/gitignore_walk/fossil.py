@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import ClassVar, Literal
 
 from ._paths import PathInput
 from ._schemes.fossil import FossilIgnoreError, FossilIgnorePolicy
+from ._schemes.fossil.policy import FOSSIL_CLIENT
+from .capabilities import BackendCapabilities
 
 __all__ = ["FossilIgnoreError", "FossilIgnorePolicy", "FossilPolicyConfig", "FossilPolicySelection"]
 
@@ -25,8 +27,9 @@ class FossilPolicyConfig:
         initial_excludes: Hard baseline exclusions, defaulting to Fossil checkout markers.
     """
 
+    capabilities: ClassVar[BackendCapabilities] = FossilIgnorePolicy.capabilities
     mode: Literal["fossil"] = field(default="fossil", init=False)
-    fossil_executable: PathInput = "fossil"
+    fossil_executable: PathInput = FOSSIL_CLIENT.command
     environment: Mapping[str, str] | None = field(default=None, repr=False)
     timeout: float = 30.0
     membership_aware: bool = False

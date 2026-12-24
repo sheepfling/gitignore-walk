@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import ClassVar, Literal
 
 from ._paths import PathInput
+from ._schemes.git._configuration import GIT_CONFIG_CLIENT
 from ._schemes.jujutsu import JujutsuIgnoreError, JujutsuIgnorePolicy
+from ._schemes.jujutsu.policy import JUJUTSU_CLIENT
+from .capabilities import BackendCapabilities
 
 __all__ = [
     "JujutsuIgnoreError",
@@ -40,16 +43,17 @@ class JujutsuPolicyConfig:
         timeout: Maximum duration in seconds for each Jujutsu query.
     """
 
+    capabilities: ClassVar[BackendCapabilities] = JujutsuIgnorePolicy.capabilities
     mode: Literal["jujutsu"] = field(default="jujutsu", init=False)
     environment: Mapping[str, str] | None = field(default=None, repr=False)
     initial_excludes: Sequence[str] = (".jj",)
     global_excludes_file: PathInput | None = None
     read_git_config: bool = False
-    git_executable: PathInput = "git"
+    git_executable: PathInput = GIT_CONFIG_CLIENT.command
     git_config_timeout: float = 30.0
     follow_symlinked_gitignore: bool = False
     membership_aware: bool = False
-    jujutsu_executable: PathInput = "jj"
+    jujutsu_executable: PathInput = JUJUTSU_CLIENT.command
     timeout: float = 30.0
 
     def select(self, root: PathInput) -> JujutsuPolicySelection:

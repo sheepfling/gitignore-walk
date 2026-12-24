@@ -12,7 +12,7 @@ from dataclasses import replace
 from itertools import tee
 from math import isfinite
 from pathlib import Path, PurePath
-from typing import Literal
+from typing import ClassVar, Final, Literal
 
 from ..._paths import PathInput, executable_path
 from ..._policy import (
@@ -23,14 +23,24 @@ from ..._policy import (
     validate_batch_size,
 )
 from ..._util import lexical_target_path
+from ...capabilities import BackendCapabilities, ClientRequirement
 from ...discovery import _enclosing
-from ..git._configuration import resolve_core_excludes_file
+from ..git._configuration import GIT_CONFIG_CLIENT, resolve_core_excludes_file
 from ..git.portable import (
     GitPortablePolicy,
     _find_repository_metadata,
     _GitIgnoreMembershipWalkSession,
 )
 from .errors import JujutsuIgnoreError
+
+JUJUTSU_CLIENT: Final = ClientRequirement(
+    command="jj",
+    option="jujutsu_executable",
+    product="Jujutsu",
+    purpose="Query saved-tree membership",
+    required=False,
+    features=("membership_aware",),
+)
 
 
 class JujutsuIgnorePolicy(GitPortablePolicy):
@@ -53,10 +63,15 @@ class JujutsuIgnorePolicy(GitPortablePolicy):
         scheme: Stable ``"jujutsu"`` identifier.
     """
 
-    @property
-    def scheme(self) -> str:
-        """Return the stable identifier for Jujutsu policy decisions."""
-        return "jujutsu"
+    capabilities: ClassVar[BackendCapabilities] = BackendCapabilities(
+        scheme="jujutsu",
+        configuration="optional",
+        case_matching="sensitive",
+        provenance="line",
+        workspace_required=True,
+        client=JUJUTSU_CLIENT,
+        configuration_client=GIT_CONFIG_CLIENT,
+    )
 
     def __init__(
         self,
@@ -65,12 +80,12 @@ class JujutsuIgnorePolicy(GitPortablePolicy):
         environment: Mapping[str, str] | None = None,
         global_excludes_file: PathInput | None = None,
         read_git_config: bool = False,
-        git_executable: PathInput = "git",
+        git_executable: PathInput = GIT_CONFIG_CLIENT.command,
         git_config_timeout: float = 30.0,
         initial_excludes: Sequence[str] = (".jj",),
         follow_symlinked_gitignore: bool = False,
         membership_aware: bool = False,
-        jujutsu_executable: PathInput = "jj",
+        jujutsu_executable: PathInput = JUJUTSU_CLIENT.command,
         timeout: float = 30.0,
     ) -> None:
         """Bind a caller root to its nearest enclosing `.jj` workspace.
@@ -100,7 +115,7 @@ class JujutsuIgnorePolicy(GitPortablePolicy):
         if not isfinite(timeout) or timeout <= 0:
             raise ValueError("Jujutsu client timeout must be finite and positive")
         self.membership_aware = membership_aware
-        self.jujutsu_executable: str = executable_path(jujutsu_executable, "jujutsu_executable")
+        self.jujutsu_executable: str = executable_path(jujutsu_executable, JUJUTSU_CLIENT.option)
         self.environment = environment
         self.timeout = timeout
         self.workspace_root: Path = workspace_root
@@ -122,7 +137,7 @@ class JujutsuIgnorePolicy(GitPortablePolicy):
             self._global_excludes = resolve_core_excludes_file(
                 workspace_root,
                 environment=environment,
-                git_executable=executable_path(git_executable, "git_executable"),
+                git_executable=executable_path(git_executable, GIT_CONFIG_CLIENT.option),
                 timeout=git_config_timeout,
                 default_path=self._global_excludes,
                 git_dir=git_dir,
@@ -213,6 +228,7 @@ class JujutsuIgnorePolicy(GitPortablePolicy):
         except (OSError, subprocess.TimeoutExpired) as error:
             raise JujutsuIgnoreError(
                 f"Unable to discover Jujutsu working-copy membership: {error}",
+                client=JUJUTSU_CLIENT,
                 operation="membership",
             ) from error
         if result.returncode != 0:
