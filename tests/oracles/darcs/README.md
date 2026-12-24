@@ -53,7 +53,7 @@ broader configuration, platform behavior, and other Darcs versions remain open.
 The nested-repository walker capture is a separate probe. Run it with the installed Darcs client:
 
 ```sh
-python tests/oracles/darcs/nested_repository_walk.py \
+python -m tests.oracles.darcs.nested_repository_walk \
   --output /tmp/darcs-nested-repository-walk.json
 ```
 

@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import platform
 import subprocess
 from pathlib import Path
 
 import pytest
 
 from scripts import ci, ci_native
+from tests.oracles._platform import distribution
 
 
 def write_capture(path: Path, **data: object) -> None:
@@ -480,3 +482,25 @@ def test_skipping_trust_records_skip_without_launching_probe(
     )
     assert runners == ["run.py", "walk.py", "sparse_refresh.py"]
     assert json.loads(trust.read_text())["status"] == "skipped"
+
+
+@pytest.mark.parametrize(
+    ("system", "label"),
+    [("Linux", "Debian 13"), ("Darwin", "macOS 15.2"), ("Windows", "Windows-11")],
+)
+def test_capture_distribution(monkeypatch: pytest.MonkeyPatch, system: str, label: str) -> None:
+    monkeypatch.setattr(platform, "system", lambda: system)
+    monkeypatch.setattr(platform, "freedesktop_os_release", lambda: {"PRETTY_NAME": "Debian 13"})
+    monkeypatch.setattr(platform, "mac_ver", lambda: ("15.2", (), "arm64"))
+    monkeypatch.setattr(platform, "platform", lambda: "Windows-11")
+    assert distribution() == label
+
+
+def test_linux_capture_without_release_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unavailable() -> None:
+        raise OSError("no release file")
+
+    monkeypatch.setattr(platform, "system", lambda: "Linux")
+    monkeypatch.setattr(platform, "freedesktop_os_release", unavailable)
+    monkeypatch.setattr(platform, "platform", lambda: "Linux-fallback")
+    assert distribution() == "Linux-fallback"

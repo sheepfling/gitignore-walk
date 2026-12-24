@@ -2,20 +2,21 @@
 
 from __future__ import annotations
 
-import os
 import stat
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Final
 
 from ..._policy import IgnoreDiagnostic
+from ..._util import is_windows
 from ._patterns import HgRule, compile_rule, parse_pattern_lines
 from .errors import MercurialIgnoreError
 
-_MAX_INCLUDE_DEPTH = 32
-_MAX_SOURCE_COUNT = 256
-_MAX_SOURCE_BYTES = 4 * 1024 * 1024
-_MAX_TOTAL_BYTES = 32 * 1024 * 1024
-_WINDOWS = os.name == "nt"
+_MAX_INCLUDE_DEPTH: Final = 32
+_MAX_SOURCE_COUNT: Final = 256
+_MAX_SOURCE_BYTES: Final = 4 * 1024 * 1024
+_MAX_TOTAL_BYTES: Final = 32 * 1024 * 1024
+_WINDOWS: Final = is_windows()
 
 
 @dataclass(slots=True)

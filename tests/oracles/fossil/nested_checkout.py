@@ -15,6 +15,7 @@ from typing import Any
 
 from gitignore_walk import IgnoreWalker
 from gitignore_walk.fossil import FossilIgnorePolicy
+from tests.oracles._platform import distribution
 
 
 def _run(
@@ -32,19 +33,6 @@ def _run(
         timeout=60,
         check=False,
     )
-
-
-def _distribution() -> str:
-    """Return the operating-system distribution name for this capture host."""
-    release_file = Path("/etc/os-release")
-    if release_file.is_file():
-        for line in release_file.read_text(encoding="utf-8").splitlines():
-            if line.startswith("PRETTY_NAME="):
-                return line.partition("=")[2].strip().strip('"')
-    if platform.system() == "Darwin":
-        version = platform.mac_ver()[0]
-        return f"macOS {version}" if version else "macOS"
-    return platform.platform()
 
 
 def _capture(fossil: str) -> dict[str, Any]:
@@ -144,7 +132,7 @@ def _capture(fossil: str) -> dict[str, Any]:
             "client": {
                 "fossil": version.stdout.decode("utf-8", errors="replace").splitlines()[0],
                 "executable": fossil,
-                "distribution": _distribution(),
+                "distribution": distribution(),
                 "platform": platform.platform(),
                 "runner_python": sys.version.split()[0],
             },

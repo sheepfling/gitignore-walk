@@ -12,8 +12,10 @@ from math import isfinite
 from pathlib import Path, PurePath
 from typing import ClassVar, Final, Literal
 
+from ..._environment import EnvVar
 from ..._paths import PathInput, executable_path
 from ..._policy import (
+    DEFAULT_BATCH_SIZE,
     IgnoreDecision,
     IgnorePolicy,
     IgnoreTrace,
@@ -22,7 +24,7 @@ from ..._policy import (
     nonempty_targets,
     validate_batch_size,
 )
-from ..._util import lexical_target_path
+from ..._util import is_windows, lexical_target_path
 from ..._validation import normalize_excludes, reject_single_value
 from ...capabilities import BackendCapabilities, ClientRequirement
 from ...discovery import _enclosing
@@ -39,8 +41,8 @@ MERCURIAL_CLIENT: Final = ClientRequirement(
     features=("read_client_config", "membership_aware"),
 )
 
-_DEFAULT_INITIAL_EXCLUDES = (".hg",)
-_UI_IGNORE_SETTING = re.compile(r"^.*:\d+: ui\.ignore(?:\.[^=]+)?=(.*)$")
+_DEFAULT_INITIAL_EXCLUDES: Final = (".hg",)
+_UI_IGNORE_SETTING: Final = re.compile(r"^.*:\d+: ui\.ignore(?:\.[^=]+)?=(.*)$")
 
 
 class _MercurialWalkSession:
@@ -225,7 +227,7 @@ class MercurialIgnorePolicy(IgnorePolicy):
         self,
         targets: Iterable[PathInput],
         *,
-        batch_size: int = 256,
+        batch_size: int = DEFAULT_BATCH_SIZE,
     ) -> Iterator[IgnoreDecision]:
         """Lazily explain targets in input order."""
         validate_batch_size(batch_size)
@@ -336,8 +338,8 @@ class MercurialIgnorePolicy(IgnorePolicy):
     def _load_membership(self) -> dict[Path, Literal["versioned", "unversioned"]]:
         """Capture Mercurial's current status classes for one decision batch or walk."""
         environment = dict(os.environ if self.environment is None else self.environment)
-        environment["HGPLAIN"] = "1"
-        environment["LC_ALL"] = "C"
+        environment[EnvVar.HGPLAIN] = "1"
+        environment[EnvVar.LC_ALL] = "C"
         try:
             result = subprocess.run(
                 [self.hg_executable, "status", "--all", "--unknown", "--ignored", "-0"],
@@ -370,7 +372,7 @@ class MercurialIgnorePolicy(IgnorePolicy):
                 )
             code = record[:1]
             relative = os.fsdecode(record[2:])
-            if os.name == "nt":
+            if is_windows():
                 relative = relative.replace("\\", "/")
             relative_path = PurePath(relative)
             if relative_path.is_absolute() or relative_path.drive or ".." in relative_path.parts:
@@ -427,8 +429,8 @@ def _discover_ui_ignore_files(
 ) -> tuple[Path, ...]:
     """Ask Mercurial for effective ``ui.ignore`` paths in native config order."""
     env = dict(os.environ if environment is None else environment)
-    env["HGPLAIN"] = "1"
-    env["LC_ALL"] = "C"
+    env[EnvVar.HGPLAIN] = "1"
+    env[EnvVar.LC_ALL] = "C"
     try:
         result = subprocess.run(
             [hg_executable, "config", "--debug", "ui"],
@@ -470,13 +472,13 @@ def _expand_configured_path(
 ) -> Path:
     """Expand environment variables and home-relative paths in Mercurial config values."""
     if windows is None:
-        windows = os.name == "nt"
+        windows = is_windows()
     value = _expand_environment_variables(value, environment, windows=windows)
     if value == "~" or value.startswith(("~/", "~\\")):
         home = (
-            environment.get("USERPROFILE") or environment.get("HOME")
+            environment.get(EnvVar.USERPROFILE) or environment.get(EnvVar.HOME)
             if windows
-            else environment.get("HOME") or environment.get("USERPROFILE")
+            else environment.get(EnvVar.HOME) or environment.get(EnvVar.USERPROFILE)
         )
         if home:
             return Path(home) / value[2:] if value != "~" else Path(home)

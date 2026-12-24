@@ -16,13 +16,14 @@ from typing import ClassVar, Final, Literal
 
 from ..._paths import PathInput, executable_path
 from ..._policy import (
+    DEFAULT_BATCH_SIZE,
     IgnoreDecision,
     IgnoreTrace,
     _IgnoreWalkSession,
     nonempty_targets,
     validate_batch_size,
 )
-from ..._util import lexical_target_path
+from ..._util import is_windows, lexical_target_path
 from ...capabilities import BackendCapabilities, ClientRequirement
 from ...discovery import _enclosing
 from ..git._configuration import GIT_CONFIG_CLIENT, resolve_core_excludes_file
@@ -159,7 +160,7 @@ class JujutsuIgnorePolicy(GitPortablePolicy):
         self,
         targets: Iterable[PathInput],
         *,
-        batch_size: int = 256,
+        batch_size: int = DEFAULT_BATCH_SIZE,
     ) -> Iterator[IgnoreDecision]:
         """Explain targets in order using one saved-tree membership snapshot per iteration."""
         validate_batch_size(batch_size)
@@ -243,7 +244,7 @@ class JujutsuIgnorePolicy(GitPortablePolicy):
             if not record:
                 continue
             relative = os.fsdecode(record)
-            if os.name == "nt":
+            if is_windows():
                 relative = relative.replace("\\", "/")
             relative_path = PurePath(relative)
             if relative_path.is_absolute() or relative_path.drive or ".." in relative_path.parts:

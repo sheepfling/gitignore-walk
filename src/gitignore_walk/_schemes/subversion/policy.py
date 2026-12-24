@@ -16,6 +16,7 @@ from typing import ClassVar, Final, Literal
 
 from ..._paths import PathInput, executable_path
 from ..._policy import (
+    DEFAULT_BATCH_SIZE,
     IgnoreDecision,
     IgnoreDiagnostic,
     IgnorePolicy,
@@ -40,8 +41,8 @@ SUBVERSION_CLIENT: Final = ClientRequirement(
     features=("membership_aware",),
 )
 
-_DEFAULT_INITIAL_EXCLUDES = (".svn",)
-_DEFAULT_GLOBAL_IGNORES = (
+_DEFAULT_INITIAL_EXCLUDES: Final = (".svn",)
+_DEFAULT_GLOBAL_IGNORES: Final = (
     "*.o",
     "*.lo",
     "*.la",
@@ -61,8 +62,8 @@ _DEFAULT_GLOBAL_IGNORES = (
     ".DS_Store",
     "[Tt]humbs.db",
 )
-_IGNORE_PROPERTY = "svn:ignore"
-_GLOBAL_IGNORE_PROPERTY = "svn:global-ignores"
+_IGNORE_PROPERTY: Final = "svn:ignore"
+_GLOBAL_IGNORE_PROPERTY: Final = "svn:global-ignores"
 
 
 @dataclass(frozen=True, slots=True)
@@ -272,7 +273,7 @@ class SubversionIgnorePolicy(IgnorePolicy):
         return [self._explain_with_snapshots(target, snapshots) for target in materialized]
 
     def iter_explain(
-        self, targets: Iterable[PathInput], *, batch_size: int = 256
+        self, targets: Iterable[PathInput], *, batch_size: int = DEFAULT_BATCH_SIZE
     ) -> Iterator[IgnoreDecision]:
         """Lazily explain targets in bounded batches, refreshing properties between batches."""
         validate_batch_size(batch_size)

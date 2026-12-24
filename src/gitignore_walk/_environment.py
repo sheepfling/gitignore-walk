@@ -9,6 +9,12 @@ class EnvVar:
     """Registry of environment-variable names used by package code.
 
     Attributes:
+        ALLUSERSPROFILE, APPDATA, PROGRAMDATA: Windows configuration locations.
+        BRZ_HOME, BRZ_PLUGIN_PATH: Breezy configuration and plugin isolation.
+        HGPLAIN: Request predictable Mercurial output.
+        LANG, LC_ALL, TZ: Locale and time zone for native client queries.
+        P4CONFIG, P4IGNORE: Perforce client configuration and ignore files.
+        PATH: Executable search path for subprocesses.
         DEBIAN_FRONTEND: Suppresses interactive package-manager prompts in controlled subprocesses.
         GIT_AUTHOR_EMAIL, GIT_AUTHOR_NAME, GIT_COMMITTER_EMAIL, GIT_COMMITTER_NAME: Git identity.
         GIT_COMMON_DIR, GIT_DIR, GIT_INDEX_FILE, GIT_PREFIX, GIT_WORK_TREE: Ambient repository
@@ -25,6 +31,10 @@ class EnvVar:
         GIT_PREFIX_FILTER: Prefix used to select Git-related variables in verification tooling.
     """
 
+    ALLUSERSPROFILE: Final = "ALLUSERSPROFILE"
+    APPDATA: Final = "APPDATA"
+    BRZ_HOME: Final = "BRZ_HOME"
+    BRZ_PLUGIN_PATH: Final = "BRZ_PLUGIN_PATH"
     DEBIAN_FRONTEND: Final = "DEBIAN_FRONTEND"
     GIT_AUTHOR_EMAIL: Final = "GIT_AUTHOR_EMAIL"
     GIT_AUTHOR_NAME: Final = "GIT_AUTHOR_NAME"
@@ -40,16 +50,24 @@ class EnvVar:
     GIT_DIR: Final = "GIT_DIR"
     GIT_INDEX_FILE: Final = "GIT_INDEX_FILE"
     GIT_PREFIX: Final = "GIT_PREFIX"
+    GIT_PREFIX_FILTER: Final = "GIT_"
     GIT_TERMINAL_PROMPT: Final = "GIT_TERMINAL_PROMPT"
     GIT_WORK_TREE: Final = "GIT_WORK_TREE"
+    HGPLAIN: Final = "HGPLAIN"
     HOME: Final = "HOME"
+    LANG: Final = "LANG"
+    LC_ALL: Final = "LC_ALL"
     LOCALAPPDATA: Final = "LOCALAPPDATA"
+    P4CONFIG: Final = "P4CONFIG"
+    P4IGNORE: Final = "P4IGNORE"
+    PATH: Final = "PATH"
+    PROGRAMDATA: Final = "PROGRAMDATA"
     PYTHONHOME: Final = "PYTHONHOME"
     PYTHONPATH: Final = "PYTHONPATH"
     TEMP: Final = "TEMP"
     TMP: Final = "TMP"
     TMPDIR: Final = "TMPDIR"
+    TZ: Final = "TZ"
     USERPROFILE: Final = "USERPROFILE"
     UV_CACHE_DIR: Final = "UV_CACHE_DIR"
     XDG_CONFIG_HOME: Final = "XDG_CONFIG_HOME"
-    GIT_PREFIX_FILTER: Final = "GIT_"

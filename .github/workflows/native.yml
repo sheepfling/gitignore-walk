@@ -375,7 +375,7 @@ jobs:
                   *) exit 2 ;;
                 esac
                 python3 tests/oracles/darcs/run.py --output "/output/darcs-2.18.5-debian-sid-${arch}.json"
-                PYTHONPATH=/workspace/src python3 tests/oracles/darcs/nested_repository_walk.py \
+                PYTHONPATH=/workspace/src python3 -m tests.oracles.darcs.nested_repository_walk \
                   --output "/output/darcs-nested-repository-walk-2.18.5-debian-sid-${arch}.json" \
                   --container-image "$IMAGE"
               '
@@ -826,7 +826,7 @@ jobs:
       - name: Capture Fossil nested-checkout boundary on Ubuntu 24.04
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: |
-          python tests/oracles/fossil/nested_checkout.py \
+          python -m tests.oracles.fossil.nested_checkout \
             --output "$RUNNER_TEMP/native/fossil-nested-checkout-ubuntu-24.04-x86_64.json"
           python - <<'PY'
           import json
@@ -847,7 +847,7 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: |
           mkdir -p "$RUNNER_TEMP/native"
-          python tests/oracles/breezy/nested_tree_boundary.py \
+          python -m tests.oracles.breezy.nested_tree_boundary \
             --output "$RUNNER_TEMP/native/brz-nested-tree-boundary-3.3.24-ubuntu-24.04-x86_64-py312.json"
           python - <<'PY'
           import json

@@ -15,8 +15,10 @@ from math import isfinite
 from pathlib import Path
 from typing import ClassVar, Final, Literal
 
+from ..._environment import EnvVar
 from ..._paths import PathInput, executable_path
 from ..._policy import (
+    DEFAULT_BATCH_SIZE,
     IgnoreDecision,
     IgnorePolicy,
     IgnoreTrace,
@@ -25,7 +27,7 @@ from ..._policy import (
     iter_targets,
     validate_batch_size,
 )
-from ..._util import is_case_sensitive
+from ..._util import is_case_sensitive, is_windows
 from ..._validation import normalize_excludes
 from ...capabilities import BackendCapabilities, ClientRequirement
 from .errors import PerforceIgnoreError
@@ -45,8 +47,8 @@ PERFORCE_CLIENT: Final = ClientRequirement(
     network_features=("discover_client_workspace", "client_view_aware", "membership_aware"),
 )
 
-_DEFAULT_IGNORE_FILES = (".p4ignore", "p4ignore.txt")
-_WINDOWS_PATH_SYNTAX = os.name == "nt"
+_DEFAULT_IGNORE_FILES: Final = (".p4ignore", "p4ignore.txt")
+_WINDOWS_PATH_SYNTAX: Final = is_windows()
 
 
 def _tagged_records(output: str) -> tuple[dict[str, str], ...]:
@@ -312,7 +314,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
             raise ValueError("client_view_aware requires discover_client_workspace=True")
         self._client_view_aware = client_view_aware
         self.membership_aware = membership_aware
-        selected = p4ignore if p4ignore is not None else self._environment.get("P4IGNORE")
+        selected = p4ignore if p4ignore is not None else self._environment.get(EnvVar.P4IGNORE)
         self._ignore_files = (
             _DEFAULT_IGNORE_FILES
             if selected is None
@@ -428,7 +430,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
         self,
         targets: Iterable[PathInput],
         *,
-        batch_size: int = 256,
+        batch_size: int = DEFAULT_BATCH_SIZE,
     ) -> Iterator[IgnoreDecision]:
         """Lazily explain targets in batches with a fresh source snapshot per batch."""
         validate_batch_size(batch_size)
@@ -664,7 +666,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
             return (
                 self._ignore_files,
                 self.workspace_root,
-                self._environment.get("P4CONFIG") or None,
+                self._environment.get(EnvVar.P4CONFIG) or None,
             )
         try:
             result = subprocess.run(
@@ -698,13 +700,13 @@ class PerforceIgnorePolicy(IgnorePolicy):
             if not separator:
                 continue
             source = re.search(r" \(config '([^']+)'(?:,.*)?\s*\)\s*$", value)
-            if name == "P4CONFIG":
+            if name == EnvVar.P4CONFIG:
                 if source is not None:
                     value = value[: source.start()]
                 else:
                     value = re.sub(r" \((?:enviro|set|set -s)\)\s*$", "", value)
                 p4config_name = value.strip() or None
-            if name == "P4IGNORE":
+            if name == EnvVar.P4IGNORE:
                 if source is not None:
                     value = value[: source.start()]
                     source_path = Path(source.group(1))

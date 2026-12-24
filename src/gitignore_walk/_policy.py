@@ -9,10 +9,12 @@ from dataclasses import dataclass, field
 from itertools import chain
 from pathlib import Path
 from sys import maxsize
-from typing import ClassVar, Literal, NamedTuple, Protocol
+from typing import ClassVar, Final, Literal, NamedTuple, Protocol
 
 from ._paths import PathInput
 from .capabilities import BackendCapabilities
+
+DEFAULT_BATCH_SIZE: Final[int] = 256
 
 
 @dataclass(frozen=True, slots=True)
@@ -228,7 +230,7 @@ class IgnorePolicy(ABC):
 
     @abstractmethod
     def iter_explain(
-        self, targets: Iterable[PathInput], *, batch_size: int = 256
+        self, targets: Iterable[PathInput], *, batch_size: int = DEFAULT_BATCH_SIZE
     ) -> Iterator[IgnoreDecision]:
         """Lazily explain targets in input order."""
 
@@ -294,7 +296,7 @@ class IgnorePolicy(ABC):
         return [decision.ignored for decision in self.explain_many(targets)]
 
     def iter_ignored(
-        self, targets: Iterable[PathInput], *, batch_size: int = 256
+        self, targets: Iterable[PathInput], *, batch_size: int = DEFAULT_BATCH_SIZE
     ) -> Iterator[bool]:
         """Yield ignore decisions lazily in input order, querying bounded batches."""
         return (decision.ignored for decision in self.iter_explain(targets, batch_size=batch_size))

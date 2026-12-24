@@ -20,7 +20,7 @@ python -m scripts.ci oracle-brz --output /tmp/brz-oracle.json
 Capture the nested-working-tree boundary separately:
 
 ```sh
-python tests/oracles/breezy/nested_tree_boundary.py \
+python -m tests.oracles.breezy.nested_tree_boundary \
   --output /tmp/brz-nested-tree-boundary.json
 ```
 

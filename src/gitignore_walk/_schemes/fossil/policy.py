@@ -14,6 +14,7 @@ from typing import ClassVar, Final, TypeGuard, cast
 
 from ..._paths import PathInput, executable_path
 from ..._policy import (
+    DEFAULT_BATCH_SIZE,
     IgnoreDecision,
     IgnorePolicy,
     IgnoreTrace,
@@ -48,9 +49,9 @@ except ModuleNotFoundError as error:
 SQLITE_AVAILABLE: Final[bool] = sqlite3 is not None
 SQLITE_REMEDY: Final[str] = "Use a Python build with sqlite3 for Fossil."
 
-_WORKSPACE_MARKERS = _MARKERS["fossil"]
-_DEFAULT_INITIAL_EXCLUDES = _WORKSPACE_MARKERS
-_EMPTY_PATHS: frozenset[Path] = frozenset()
+_WORKSPACE_MARKERS: Final = _MARKERS["fossil"]
+_DEFAULT_INITIAL_EXCLUDES: Final = _WORKSPACE_MARKERS
+_EMPTY_PATHS: Final[frozenset[Path]] = frozenset()
 
 
 class _FossilWalkSession:
@@ -194,7 +195,7 @@ class FossilIgnorePolicy(IgnorePolicy):
         return [self._explain_with_patterns(target, patterns, versioned_paths) for target in paths]
 
     def iter_explain(
-        self, targets: Iterable[PathInput], *, batch_size: int = 256
+        self, targets: Iterable[PathInput], *, batch_size: int = DEFAULT_BATCH_SIZE
     ) -> Iterator[IgnoreDecision]:
         """Lazily explain paths using one stable effective-setting snapshot."""
         validate_batch_size(batch_size)

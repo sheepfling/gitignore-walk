@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import configparser
 import importlib
-import os
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Final
 
+from ..._environment import EnvVar
 from ..._policy import IgnoreDiagnostic
+from ..._util import is_windows
 from .errors import SubversionIgnoreError
 
-_SYSTEM_CONFIG_FILE = Path("/etc/subversion/config")
+_SYSTEM_CONFIG_FILE: Final = Path("/etc/subversion/config")
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,7 +48,7 @@ def load_runtime_global_ignores(
         config_files = (config_dir / "config",)
         windows = False
     else:
-        windows = os.name == "nt" if windows is None else windows
+        windows = is_windows() if windows is None else windows
         config_files, complete, diagnostics = _ambient_config_files(environment, windows=windows)
 
     registry_settings: dict[str, tuple[str, str]] = {}
@@ -104,9 +106,11 @@ def _ambient_config_files(
     config_files: list[Path] = []
 
     if windows is None:
-        windows = os.name == "nt"
+        windows = is_windows()
     if windows:
-        common_data = values.get("programdata") or values.get("allusersprofile")
+        common_data = values.get(EnvVar.PROGRAMDATA.casefold()) or values.get(
+            EnvVar.ALLUSERSPROFILE.casefold()
+        )
         if common_data:
             config_files.append(Path(common_data) / "Subversion" / "config")
         else:
@@ -120,7 +124,7 @@ def _ambient_config_files(
                     source="Subversion system configuration",
                 )
             )
-        app_data = values.get("appdata")
+        app_data = values.get(EnvVar.APPDATA.casefold())
         if app_data:
             config_files.append(Path(app_data) / "Subversion" / "config")
         else:
@@ -135,7 +139,7 @@ def _ambient_config_files(
         return tuple(config_files), complete, diagnostics
 
     config_files.append(_SYSTEM_CONFIG_FILE)
-    home = values.get("home")
+    home = values.get(EnvVar.HOME.casefold())
     if home:
         config_files.append(Path(home) / ".subversion" / "config")
     else:

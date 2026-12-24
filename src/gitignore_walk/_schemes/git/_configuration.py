@@ -10,6 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Final
 
+from ..._environment import EnvVar
 from .errors import GitIgnoreError
 from .native import GIT_CLIENT
 
@@ -81,5 +82,5 @@ def _environment_with_git_dir(
     if git_dir is None:
         return environment
     result = dict(os.environ if environment is None else environment)
-    result.setdefault("GIT_DIR", os.fspath(git_dir))
+    result.setdefault(EnvVar.GIT_DIR, os.fspath(git_dir))
     return result

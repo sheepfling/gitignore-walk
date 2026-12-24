@@ -15,6 +15,7 @@ from typing import ClassVar, Final
 
 from ..._paths import PathInput, executable_path
 from ..._policy import (
+    DEFAULT_BATCH_SIZE,
     IgnoreDecision,
     IgnoreDiagnostic,
     IgnorePolicy,
@@ -34,7 +35,7 @@ DARCS_CLIENT: Final = ClientRequirement(
     purpose="List managed files and add candidates",
 )
 
-_DEFAULT_INITIAL_EXCLUDES = ("_darcs",)
+_DEFAULT_INITIAL_EXCLUDES: Final = ("_darcs",)
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,7 +163,7 @@ class DarcsBoringPolicy(IgnorePolicy):
         self,
         targets: Iterable[PathInput],
         *,
-        batch_size: int = 256,
+        batch_size: int = DEFAULT_BATCH_SIZE,
     ) -> Iterator[IgnoreDecision]:
         """Lazily explain targets in batches, refreshing native state for each batch."""
         validate_batch_size(batch_size)

@@ -17,8 +17,10 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import ClassVar, Final, Literal
 
+from ..._environment import EnvVar
 from ..._paths import PathInput, executable_path
 from ..._policy import (
+    DEFAULT_BATCH_SIZE,
     IgnoreDecision,
     IgnoreDiagnostic,
     IgnorePolicy,
@@ -28,7 +30,7 @@ from ..._policy import (
     nonempty_targets,
     validate_batch_size,
 )
-from ..._util import is_nested_workspace_directory
+from ..._util import is_nested_workspace_directory, is_windows
 from ..._validation import normalize_excludes
 from ...capabilities import BackendCapabilities, ClientRequirement
 from ...discovery import _enclosing
@@ -42,11 +44,11 @@ BREEZY_CLIENT: Final = ClientRequirement(
     features=("membership_aware",),
 )
 
-_WORKSPACE_MARKER = ".bzr"
-_NAMED_CAPTURE = re.compile(r"\(\?P<([A-Za-z_][A-Za-z0-9_]*)>")
-_GLOBAL_INLINE_FLAGS = re.compile(r"(?<!\\)(?:\\\\)*\(\?[aiLmsux]+\)")
-_SEPARATOR_RUN = re.compile(r"[\\/]+")
-_PYTHON_INTERPRETER_VERSION = re.compile(
+_WORKSPACE_MARKER: Final = ".bzr"
+_NAMED_CAPTURE: Final = re.compile(r"\(\?P<([A-Za-z_][A-Za-z0-9_]*)>")
+_GLOBAL_INLINE_FLAGS: Final = re.compile(r"(?<!\\)(?:\\\\)*\(\?[aiLmsux]+\)")
+_SEPARATOR_RUN: Final = re.compile(r"[\\/]+")
+_PYTHON_INTERPRETER_VERSION: Final = re.compile(
     r"^\s*Python interpreter: .*\s(\d+)\.(\d+)\.\d+\s*$", re.MULTILINE
 )
 
@@ -217,7 +219,7 @@ class BreezyIgnorePolicy(IgnorePolicy):
         return self._explain_with_snapshot(target, self._load_snapshot(), membership)
 
     def iter_explain(
-        self, targets: Iterable[PathInput], *, batch_size: int = 256
+        self, targets: Iterable[PathInput], *, batch_size: int = DEFAULT_BATCH_SIZE
     ) -> Iterator[IgnoreDecision]:
         """Lazily explain targets against one stable rule snapshot."""
         validate_batch_size(batch_size)
@@ -268,21 +270,23 @@ class BreezyIgnorePolicy(IgnorePolicy):
         """Create a walk session with one stable set of rules."""
         return _BreezyWalkSession(self)
 
+    def _isolated_environment(self, home: Path) -> dict[str, str]:
+        return {
+            EnvVar.HOME: str(home),
+            EnvVar.USERPROFILE: str(home),
+            EnvVar.XDG_CONFIG_HOME: str(home / ".config"),
+            EnvVar.BRZ_HOME: str(home / "brz-home"),
+            EnvVar.BRZ_PLUGIN_PATH: "",
+            EnvVar.PATH: os.pathsep.join(os.get_exec_path(self._environment)),
+            EnvVar.LC_ALL: "C",
+            EnvVar.LANG: "C",
+            EnvVar.TZ: "UTC",
+        }
+
     def _load_default_patterns(self) -> tuple[str, ...]:
         """Read version-specific default rules without touching the caller's Breezy config."""
         with tempfile.TemporaryDirectory(prefix="gitignore-walk-brz-defaults-") as temporary:
-            home = Path(temporary)
-            environment = {
-                "HOME": str(home),
-                "USERPROFILE": str(home),
-                "XDG_CONFIG_HOME": str(home / ".config"),
-                "BRZ_HOME": str(home / "brz-home"),
-                "BRZ_PLUGIN_PATH": "",
-                "PATH": os.pathsep.join(os.get_exec_path(self._environment)),
-                "LC_ALL": "C",
-                "LANG": "C",
-                "TZ": "UTC",
-            }
+            environment = self._isolated_environment(Path(temporary))
             result = self._run_brz(
                 ("ignore", "--no-plugins", "--default-rules"), environment, cwd=self.workspace_root
             )
@@ -297,18 +301,7 @@ class BreezyIgnorePolicy(IgnorePolicy):
     def _load_client_python_version(self) -> tuple[int, int]:
         """Read the Python runtime used by Breezy for version-sensitive regex syntax."""
         with tempfile.TemporaryDirectory(prefix="gitignore-walk-brz-version-") as temporary:
-            home = Path(temporary)
-            environment = {
-                "HOME": str(home),
-                "USERPROFILE": str(home),
-                "XDG_CONFIG_HOME": str(home / ".config"),
-                "BRZ_HOME": str(home / "brz-home"),
-                "BRZ_PLUGIN_PATH": "",
-                "PATH": os.pathsep.join(os.get_exec_path(self._environment)),
-                "LC_ALL": "C",
-                "LANG": "C",
-                "TZ": "UTC",
-            }
+            environment = self._isolated_environment(Path(temporary))
             try:
                 result = self._run_brz(("--version",), environment, cwd=self.workspace_root)
             except BreezyIgnoreError as error:
@@ -389,7 +382,7 @@ class BreezyIgnorePolicy(IgnorePolicy):
             if not record:
                 continue
             relative = os.fsdecode(record)
-            if os.name == "nt":
+            if is_windows():
                 relative = relative.replace("\\", "/")
             posix_path = PurePosixPath(relative)
             windows_path = PureWindowsPath(relative)
@@ -425,17 +418,17 @@ class BreezyIgnorePolicy(IgnorePolicy):
         if self._global_ignore_file is not None:
             path = self._global_ignore_file
             return path if path.is_absolute() else self.workspace_root / path
-        brz_home = self._environment.get("BRZ_HOME")
+        brz_home = self._environment.get(EnvVar.BRZ_HOME)
         if brz_home:
             return Path(brz_home) / "breezy" / "ignore"
-        if os.name == "nt":
-            app_data = self._environment.get("APPDATA")
+        if is_windows():
+            app_data = self._environment.get(EnvVar.APPDATA)
             if app_data:
                 return Path(app_data) / "Breezy" / "ignore"
-        xdg = self._environment.get("XDG_CONFIG_HOME")
+        xdg = self._environment.get(EnvVar.XDG_CONFIG_HOME)
         if xdg:
             return Path(xdg) / "breezy" / "ignore"
-        home = self._environment.get("HOME") or self._environment.get("USERPROFILE")
+        home = self._environment.get(EnvVar.HOME) or self._environment.get(EnvVar.USERPROFILE)
         return (Path(home) if home else Path.home()) / ".config" / "breezy" / "ignore"
 
     def _run_brz(

@@ -14,6 +14,7 @@ from typing import Any, ClassVar, Final, Generic, NamedTuple, TypeVar
 from ..._environment import EnvVar
 from ..._paths import PathInput
 from ..._policy import (
+    DEFAULT_BATCH_SIZE,
     IgnoreDecision,
     IgnorePolicy,
     IgnoreTrace,
@@ -194,7 +195,7 @@ class GitPortablePolicy(_GitIgnorePolicyBase):
         return IgnoreTrace(decision, trace_matches)
 
     def iter_explain(
-        self, targets: Iterable[PathInput], *, batch_size: int = 256
+        self, targets: Iterable[PathInput], *, batch_size: int = DEFAULT_BATCH_SIZE
     ) -> Iterator[IgnoreDecision]:
         """Lazily evaluate targets against a shared per-iteration ignore snapshot."""
         validate_batch_size(batch_size)

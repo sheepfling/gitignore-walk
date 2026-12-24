@@ -16,7 +16,8 @@ from typing import ClassVar, Final
 
 from ..._environment import EnvVar
 from ..._paths import PathInput, executable_path
-from ..._policy import IgnoreDecision, iter_targets, validate_batch_size
+from ..._policy import DEFAULT_BATCH_SIZE, IgnoreDecision, iter_targets, validate_batch_size
+from ..._util import is_windows
 from ...capabilities import BackendCapabilities, ClientRequirement
 from .errors import GitIgnoreError
 from .portable import (
@@ -122,7 +123,7 @@ class GitNativePolicy(_GitIgnorePolicyBase):
         self._environment = {
             name: value
             for name, value in values.items()
-            if (name.upper() if os.name == "nt" else name) not in _REPOSITORY_ENVIRONMENT
+            if (name.upper() if is_windows() else name) not in _REPOSITORY_ENVIRONMENT
         }
         result = self._run(("rev-parse", "--show-toplevel"), accepted=(0,))
         worktree = Path(_decode_git_output(result.stdout.removesuffix(b"\n"))).resolve()
@@ -246,7 +247,7 @@ class GitNativePolicy(_GitIgnorePolicyBase):
         return [decisions[index] for index in range(len(decisions))]
 
     def iter_explain(
-        self, targets: Iterable[PathInput], *, batch_size: int = 256
+        self, targets: Iterable[PathInput], *, batch_size: int = DEFAULT_BATCH_SIZE
     ) -> Iterator[IgnoreDecision]:
         """Query bounded batches lazily; each batch observes Git's current rules."""
         validate_batch_size(batch_size)
