@@ -4,6 +4,9 @@ Notable user-facing changes are recorded here.
 
 ## 0.0.3
 
+Use `gitignore_walk.selection.discover_policy()` or `mode = "auto"` to detect
+a workspace from the scan directory. Portable matching is the default.
+
 ### Moving from 0.0.2 to 0.0.3
 
 **Breaking API change.** Version 0.0.3 replaces the Git-specific walker with a shared

@@ -119,7 +119,11 @@ class PerforceExecutionConfig(ExecutionModel):
         return PerforceNativePolicy.capabilities
 
     def select(
-        self, root: PathInput, *, runtime: PolicyRuntime = DEFAULT_RUNTIME
+        self,
+        root: PathInput,
+        *,
+        runtime: PolicyRuntime = DEFAULT_RUNTIME,
+        rule_root: PathInput | None = None,
     ) -> BackendSelection:
         """Resolve the requested evaluator once for this root."""
         excludes = () if self.initial_excludes is None else self.initial_excludes
@@ -127,7 +131,10 @@ class PerforceExecutionConfig(ExecutionModel):
             self.mode,
             runtime,
             lambda: PerforceIgnorePolicy(
-                root, environment=runtime.environment, initial_excludes=excludes
+                root,
+                rule_root=rule_root,
+                environment=runtime.environment,
+                initial_excludes=excludes,
             ),
             lambda: PerforceNativePolicy(
                 root, runtime=runtime, timeout=self.timeout, initial_excludes=excludes

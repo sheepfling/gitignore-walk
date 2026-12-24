@@ -76,9 +76,9 @@ class _PendingQuery:
 class GitNativePolicy(_GitIgnorePolicyBase):
     """Use Git's configured excludes and matching implementation explicitly.
 
-    Requires Git and the root of a non-bare worktree. Global/system/local/worktree
-    configuration, includes, XDG defaults, .git/info/exclude and repository ignore
-    files are resolved by Git itself. Uses ``--no-index``: rules are evaluated even
+    Requires a non-bare worktree root unless ``allow_subdirectory`` is enabled.
+    Git configuration, includes, XDG defaults, .git/info/exclude and repository
+    ignore files are resolved by Git itself. Uses ``--no-index``: rules are evaluated even
     for tracked files. This is an ignore-policy query, not a prediction of what
     Git will commit.
 
@@ -112,6 +112,7 @@ class GitNativePolicy(_GitIgnorePolicyBase):
         initial_excludes: Iterable[str] = DEFAULT_INITIAL_EXCLUDES,
         git_executable: PathInput = GIT_CLIENT.command,
         environment: Mapping[str, str] | None = None,
+        allow_subdirectory: bool = False,
         timeout: float = 30.0,
     ) -> None:
         """Create a Git-backed policy with explicit subprocess and timeout settings."""
@@ -128,7 +129,10 @@ class GitNativePolicy(_GitIgnorePolicyBase):
         }
         result = self._run(("rev-parse", "--show-toplevel"), accepted=(0,))
         worktree = Path(_decode_git_output(result.stdout.removesuffix(b"\n"))).resolve()
-        if worktree != self.root:
+        self.workspace_root: Path = worktree
+        if worktree != self.root and not (
+            allow_subdirectory and self.root.is_relative_to(worktree)
+        ):
             raise ValueError("GitNativePolicy root must be the Git worktree root")
 
     def resolve_target(self, target: PathInput) -> Path:
@@ -230,7 +234,7 @@ class GitNativePolicy(_GitIgnorePolicyBase):
                     source=_decode_git_output(source),
                     pattern=_decode_git_output(pattern),
                     line=line_number,
-                    scope=_scope_from_git_source(_decode_git_output(source), self.root),
+                    scope=_scope_from_git_source(_decode_git_output(source), self.workspace_root),
                     reason="matched-rule",
                     discovery_complete=True,
                 )

@@ -50,6 +50,21 @@ Use either hyphenated or snake_case keys. The dump includes defaults, uses
 hyphens and plain strings for paths, and omits null values. It does not
 preserve file formatting. An explicit `initial-excludes` replaces the defaults.
 
+## Detect a workspace at scan time
+
+```toml
+[ignore]
+mode = "auto"
+execution = "prefer-native"
+```
+
+Pass the decoded table to `load_policy_config` and call `config.select(folder)`.
+The same configuration can select different schemes for different folders.
+Omit `execution` for portable evaluation or set it to `"native"` to require
+the client. The result reports the concrete mode, backend and any fallback.
+Choose an explicit scheme for backend-specific settings, including exported
+Subversion properties. See [automatic selection](doctor.md#automatic-selection).
+
 ## Choose an execution mode
 
 Combine a [scheme name](policies.md#who-evaluates-the-rules) with `-portable`,

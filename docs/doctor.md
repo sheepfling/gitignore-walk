@@ -53,9 +53,20 @@ or set svn_executable to its absolute path in PolicyRuntime.
 To inspect only metadata without importing the adapters, use
 `gitignore_walk.discovery.discover_workspaces(".")`. It looks upward and returns
 the nearest markers first. A colocated Jujutsu and Git workspace has two candidates.
-Ask the application which policy to use. A `.git` marker alone cannot distinguish
-Sapling's Git storage. Perforce needs explicit selection. A directory without any
-markers can still use portable Git, Mercurial or local Perforce rules.
+
+## Automatic selection
+
+`discover_workspace()` in the same module chooses the nearest workspace.
+Colocated `.jj` or `.sl` takes precedence over `.git`. A lone `.git` selects Git,
+so select Sapling explicitly for Git storage without a Sapling marker.
+When there is no metadata, the nearest `.p4ignore` or `p4ignore.txt` serves
+as a Perforce hint. This cannot establish a client view or find custom names.
+
+`gitignore_walk.selection.discover_policy()` applies these rules and selects a
+concrete backend. Missing or ambiguous evidence raises `WorkspaceDiscoveryError`.
+Inspect its `root` and `candidates`, or use `check_policy` with `AutoPolicyConfig()`
+for diagnostic codes `workspace-not-found` and `ambiguous-workspace`.
+Choose an explicit mode to resolve either case. Discovery never runs clients.
 
 ## Choose features without probing a repository
 

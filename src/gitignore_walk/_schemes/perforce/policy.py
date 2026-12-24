@@ -30,6 +30,7 @@ from ..._policy import (
 from ..._util import is_case_sensitive, is_windows
 from ..._validation import normalize_excludes
 from ...capabilities import BackendCapabilities, ClientRequirement
+from ...discovery import PERFORCE_IGNORE_FILES
 from ...runtime import DEFAULT_RUNTIME
 from .errors import PerforceIgnoreError
 
@@ -48,7 +49,7 @@ PERFORCE_CLIENT: Final = ClientRequirement(
     network_features=("discover_client_workspace", "client_view_aware", "membership_aware"),
 )
 
-_DEFAULT_IGNORE_FILES: Final = (".p4ignore", "p4ignore.txt")
+
 _WINDOWS_PATH_SYNTAX: Final = is_windows()
 
 
@@ -233,7 +234,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
     Attributes:
         root: Caller-selected traversal boundary and target bound.
         scheme: Stable ``"perforce"`` identifier.
-        workspace_root: Native client root when discovery is enabled, otherwise the caller root.
+        workspace_root: Client root, explicit rule root, or the scan root by default.
         membership_aware: Whether native have-list and opened-file membership is queried.
         p4_executable: P4 client used for optional configuration and membership queries.
     """
@@ -286,6 +287,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
         p4ignore: str | None = None,
         read_client_config: bool = False,
         discover_client_workspace: bool = False,
+        rule_root: PathInput | None = None,
         client_view_aware: bool = False,
         membership_aware: bool = False,
         p4_executable: PathInput = PERFORCE_CLIENT.command,
@@ -306,9 +308,13 @@ class PerforceIgnorePolicy(IgnorePolicy):
         self._initial_excludes = normalize_excludes(initial_excludes)
         self._timeout = timeout
         self._discover_client_workspace = discover_client_workspace
+        if rule_root is not None and discover_client_workspace:
+            raise ValueError("Choose either a rule root or Perforce client discovery")
         self.workspace_root: Path = (
-            self._discover_workspace_root() if discover_client_workspace else self.root
+            self.root if rule_root is None else Path(rule_root).expanduser().resolve()
         )
+        if discover_client_workspace:
+            self.workspace_root = self._discover_workspace_root()
         if not self.root.is_relative_to(self.workspace_root):
             raise PerforceIgnoreError(
                 f"caller root {self.root} is outside Perforce client root {self.workspace_root}",
@@ -323,7 +329,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
         self.membership_aware = membership_aware
         selected = p4ignore if p4ignore is not None else self._environment.get(EnvVar.P4IGNORE)
         self._ignore_files = (
-            _DEFAULT_IGNORE_FILES
+            PERFORCE_IGNORE_FILES
             if selected is None
             else tuple(item for item in selected.split(";") if item)
         )
@@ -722,7 +728,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
                 p4ignore = value
                 break
         if p4ignore is None:
-            return _DEFAULT_IGNORE_FILES, self.workspace_root, p4config_name
+            return PERFORCE_IGNORE_FILES, self.workspace_root, p4config_name
         scope = source_path.parent if source_path is not None else self.workspace_root
         names = tuple(item for item in p4ignore.split(";") if item)
         return names, scope, p4config_name

@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from gitignore_walk import IgnoreError, IgnoreWalker
 from gitignore_walk.diagnostics import check_policy
 from gitignore_walk.runtime import PolicyRuntime
-from gitignore_walk.selection import load_policy_config
+from gitignore_walk.selection import discover_policy, load_policy_config
 
 _CLIENTS = {
     "mercurial": "hg",
@@ -189,6 +189,20 @@ def test_native_walk_matches_client_free_fixture(tmp_path: Path, scheme: str) ->
         assert included == set(IgnoreWalker(portable).iter_files(topdown=order))
         assert root / "keep.md" in included
         assert root / "hide me.tmp" not in included
+    nested = root / "docs"
+    nested.mkdir()
+    (nested / "readme.md").touch()
+    if client != "svn":
+        (nested / "skip.tmp").touch()
+    if client == "brz":
+        # The client inventory skips descendants of unversioned directories.
+        detected = discover_policy(nested, execution="native", runtime=runtime)
+        assert detected.policy.is_ignored("skip.tmp") == bool(run("brz", "ls", "--ignored", "docs"))
+        run("brz", "add", "docs", "--no-recurse")
+    for execution in ("portable", "native"):
+        selected = discover_policy(nested, execution=execution, runtime=runtime)
+        assert selected.backend == f"{scheme}-{execution}"
+        assert list(IgnoreWalker(selected.policy).iter_files()) == [nested / "readme.md"]
     if client == "jj":
         assert run("jj", "--ignore-working-copy", "op", "log", "-T", "id") == before
         assert not any(p.is_relative_to(root / ".git") for p in included)

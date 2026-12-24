@@ -26,6 +26,7 @@ from ..._policy import (
 )
 from ..._validation import normalize_excludes
 from ...capabilities import BackendCapabilities, ClientRequirement
+from ...discovery import _enclosing
 from ...runtime import DEFAULT_RUNTIME
 from .errors import DarcsBoringError
 
@@ -96,7 +97,7 @@ class DarcsBoringPolicy(IgnorePolicy):
     Attributes:
         root: Caller-selected Darcs repository boundary and target bound.
         scheme: Stable ``"darcs"`` identifier.
-        workspace_root: The caller-selected repository boundary.
+        workspace_root: The enclosing Darcs repository or the scan root.
     """
 
     capabilities: ClassVar[BackendCapabilities] = BackendCapabilities(
@@ -128,7 +129,8 @@ class DarcsBoringPolicy(IgnorePolicy):
             raise ValueError(f"Darcs policy root must be a directory: {self.root}")
         if not isfinite(timeout) or timeout <= 0:
             raise ValueError("Darcs command timeout must be finite and positive")
-        self.workspace_root: Path = self.root
+        workspace = next(_enclosing(self.root, "darcs"), None)
+        self.workspace_root: Path = workspace.root if workspace else self.root
         self._darcs_executable = executable_path(darcs_executable, DARCS_CLIENT.option)
         self._environment = dict(os.environ if environment is None else environment)
         self._timeout = timeout
@@ -239,7 +241,7 @@ class DarcsBoringPolicy(IgnorePolicy):
         try:
             result = subprocess.run(
                 [self._darcs_executable, *arguments],
-                cwd=self.root,
+                cwd=self.workspace_root,
                 env=self._environment,
                 capture_output=True,
                 text=True,
@@ -267,8 +269,9 @@ class DarcsBoringPolicy(IgnorePolicy):
                 discovery_complete=True,
                 diagnostics=inventory.diagnostics,
             )
-        normalized = _normalize_repository_path(relative)
         baseline = _baseline_match(relative, self._initial_excludes)
+        relative = path.relative_to(self.workspace_root).as_posix()
+        normalized = _normalize_repository_path(relative)
         if baseline is not None:
             return IgnoreDecision(
                 path=path,

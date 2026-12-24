@@ -12,10 +12,16 @@ from . import IgnoreDecision, IgnoreDiagnostic, IgnoreError, PathInput
 from ._execution import ExecutionModel
 from ._schemes.fossil.policy import SQLITE_AVAILABLE, SQLITE_REMEDY
 from .capabilities import BackendCapabilities, ClientRequirement, MembershipSupport
-from .discovery import Workspace, discover_workspaces
+from .discovery import Workspace, WorkspaceDiscoveryError, discover_workspaces
 from .git import GitPreferNativePolicyConfig
 from .runtime import DEFAULT_RUNTIME, PolicyRuntime
-from .selection import ConfigVariants, PolicyConfig, PolicySelection, load_policy_config
+from .selection import (
+    AutoPolicyConfig,
+    ExplicitPolicyConfig,
+    PolicyConfig,
+    PolicySelection,
+    load_policy_config,
+)
 
 __all__ = [
     "BackendStatus",
@@ -48,7 +54,7 @@ class BackendStatus:
         diagnostics: Remedies for missing default prerequisites.
     """
 
-    config: PolicyConfig
+    config: ExplicitPolicyConfig
     clients: tuple[ClientStatus, ...]
     diagnostics: tuple[IgnoreDiagnostic, ...]
 
@@ -110,7 +116,7 @@ def _missing_client(client: ClientRequirement, attempted: str | None = None) -> 
     )
 
 
-def _status(config: PolicyConfig) -> BackendStatus:
+def _status(config: ExplicitPolicyConfig) -> BackendStatus:
     issues: list[IgnoreDiagnostic] = []
     clients: list[ClientStatus] = []
     for requirement in config.capabilities.clients:
@@ -140,13 +146,15 @@ def inspect_workspace(root: PathInput) -> WorkspaceReport:
     workspaces = discover_workspaces(root)
     # The union owns the built-in list. Prefer-native is a selection strategy.
     backends: list[BackendStatus] = []
-    for config_type in get_args(ConfigVariants):
+    for config_type in get_args(ExplicitPolicyConfig):
         if config_type is GitPreferNativePolicyConfig:
             continue
         if issubclass(config_type, ExecutionModel):
             for mode in get_args(config_type.model_fields["mode"].annotation):
                 if not mode.endswith("-prefer-native"):
-                    backends.append(_status(load_policy_config({"mode": mode})))
+                    config = load_policy_config({"mode": mode})
+                    assert not isinstance(config, AutoPolicyConfig)
+                    backends.append(_status(config))
         else:
             backends.append(_status(config_type()))
     return WorkspaceReport(workspaces=tuple(workspaces), backends=tuple(backends))
@@ -220,6 +228,13 @@ def check_policy(
                 source=error.source or error.path,
                 severity="error",
             )
+    except WorkspaceDiscoveryError as error:
+        operation = "discovery"
+        diagnostic = IgnoreDiagnostic(
+            code="ambiguous-workspace" if error.candidates else "workspace-not-found",
+            message=str(error),
+            severity="error",
+        )
     except (ValueError, OSError) as error:
         operation = None
         diagnostic = IgnoreDiagnostic(

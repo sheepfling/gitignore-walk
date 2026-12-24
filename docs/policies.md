@@ -90,7 +90,9 @@ text protocols reject line breaks in names when a result would be ambiguous.
   `ignore-glob` string. Without an explicit setting, repository and user overrides
   are unknown. Native mode needs a client providing `test-glob`.
 - **Breezy** portable mode uses bundled Breezy 3.3 defaults and the host Python
-  regex engine. The short `breezy` mode queries the installed defaults and version.
+  regex engine. Native matching follows the client inventory, which can omit
+  ignored files below unversioned directories.
+  The short `breezy` mode queries the installed defaults and version.
 - **Darcs** portable mode combines repository and user boring files with a
   configured `boringfile` inside the repository.
   It handles Python-compatible extended regular expressions and ASCII digit
@@ -171,7 +173,10 @@ for path in walker.iter_files():
 ```
 
 This policy uses `git check-ignore --no-index` and requires an installed Git executable and a
-non-bare working tree.
+non-bare working tree. Direct construction requires the worktree root by default.
+Use `GitNativePolicy("docs", allow_subdirectory=True)` to scan a subdirectory,
+or set `allow-subdirectory = true` in Git native or prefer-native configuration.
+Automatic selection enables this option for Git.
 
 It honors Git configuration, including `core.excludesFile`, linked worktrees, and configuration includes.
 

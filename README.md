@@ -56,6 +56,27 @@ links to its import and an example.
 
 ## Quick start
 
+### Detect the workspace
+
+Run this inside a checkout. Discovery looks upward from the current directory.
+The walker stays inside the directory you started in.
+
+```python
+from gitignore_walk import IgnoreWalker
+from gitignore_walk.selection import discover_policy
+
+selection = discover_policy()
+print(selection.backend)
+for path in IgnoreWalker(selection.policy).iter_files():
+    print(path.relative_to(selection.policy.root))
+```
+
+Use `discover_policy("docs", execution="native")` to require the detected
+client, or `execution="prefer-native"` to allow portable matching if the
+executable is missing. The default is portable. [Discovery rules](docs/doctor.md#automatic-selection)
+explain ambiguous markers and Perforce hints. For a plain directory, choose a
+policy directly.
+
 ### List files in a project
 
 Run this from the directory you want to scan.
@@ -100,7 +121,7 @@ for nested rules and negation.
 
 ### Switch backends
 
-Choose a policy explicitly. For example, to read `.hgignore` without running
+You can also choose a policy explicitly. For example, to read `.hgignore` without running
 `hg`, change the policy passed to the walker.
 
 ```python

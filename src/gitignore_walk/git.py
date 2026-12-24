@@ -74,6 +74,9 @@ class GitPortablePolicyConfig(PolicyModel):
 
 
 class _GitClientConfig(PolicyModel):
+    allow_subdirectory: Annotated[
+        bool, Field(description="Allow a scan inside the Git worktree.")
+    ] = False
     capabilities: ClassVar[BackendCapabilities] = GitNativePolicy.capabilities
     initial_excludes: InitialExcludes = DEFAULT_INITIAL_EXCLUDES
     timeout: Timeout = 30.0
@@ -84,6 +87,7 @@ class _GitClientConfig(PolicyModel):
         return GitNativePolicy(
             root,
             initial_excludes=self.initial_excludes,
+            allow_subdirectory=self.allow_subdirectory,
             git_executable=runtime.git_executable,
             environment=environment,
             timeout=self.timeout,
