@@ -3,6 +3,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from os import PathLike
 from pathlib import Path
 from sys import maxsize
 from typing import Any, Final, TypeVar
@@ -115,11 +116,19 @@ class GitIgnoreTrace:
             raise ValueError("the effective match must agree with the decision")
 
 
-def validate_targets(targets: Iterable[PathInput]) -> None:
+def iter_targets(targets: Iterable[PathInput]) -> Iterator[PathInput]:
+    """Reject a single path without consuming or materializing a batch."""
+    message = "pass targets as an iterable such as [path], or use explain() or is_ignored()"
+    if isinstance(targets, bytes):
+        raise TypeError('pass targets as text paths, for example ["debug.log"]')
     if isinstance(targets, str):
-        raise TypeError(
-            "pass a collection of targets such as [path], or use explain() or is_ignored()"
-        )
+        raise TypeError(message)
+    try:
+        return iter(targets)
+    except TypeError as error:
+        if not isinstance(targets, PathLike):
+            raise
+        raise TypeError(message) from error
 
 
 def validate_batch_size(batch_size: object) -> None:
