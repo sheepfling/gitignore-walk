@@ -19,6 +19,8 @@ from ..._policy import (
     IgnoreTrace,
     IgnoreTraceMatch,
     _IgnoreWalkSession,
+    iter_targets,
+    validate_batch_size,
 )
 from ..._util import is_nested_workspace_directory
 from .errors import FossilIgnoreError
@@ -152,7 +154,7 @@ class FossilIgnorePolicy(IgnorePolicy):
 
     def explain_many(self, targets: Iterable[str | os.PathLike[str]]) -> list[IgnoreDecision]:
         """Explain an ordered set of paths using one effective-setting snapshot."""
-        paths = tuple(targets)
+        paths = tuple(iter_targets(targets))
         patterns = self._load_patterns()
         status_paths = self._load_status_membership() if self.membership_aware else _EMPTY_PATHS
         versioned_paths = (
@@ -164,11 +166,10 @@ class FossilIgnorePolicy(IgnorePolicy):
         self, targets: Iterable[str | os.PathLike[str]], *, batch_size: int = 256
     ) -> Iterator[IgnoreDecision]:
         """Lazily explain paths using one stable effective-setting snapshot."""
-        if batch_size < 1:
-            raise ValueError("batch_size must be positive")
+        validate_batch_size(batch_size)
         patterns = self._load_patterns()
         status_paths = self._load_status_membership() if self.membership_aware else _EMPTY_PATHS
-        for target in targets:
+        for target in iter_targets(targets):
             versioned_paths = (
                 self._load_membership((target,), status_paths) if self.membership_aware else None
             )

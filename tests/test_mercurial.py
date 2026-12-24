@@ -2699,3 +2699,11 @@ def test_pattern_size_limit_raises_with_source_context(tmp_path: Path) -> None:
     assert error.value.operation == "parse"
     assert error.value.source is not None
     assert error.value.line == 2
+
+
+def test_batch_inputs(tmp_path: Path) -> None:
+    policy = MercurialIgnorePolicy(tmp_path)
+    with pytest.raises(TypeError, match="targets"):
+        policy.explain_many("debug.log")
+    with pytest.raises(TypeError, match="batch_size"):
+        list(policy.iter_explain([], batch_size=True))

@@ -24,6 +24,8 @@ from ..._policy import (
     IgnoreTrace,
     IgnoreTraceMatch,
     _IgnoreWalkSession,
+    iter_targets,
+    validate_batch_size,
 )
 from ..._util import is_nested_workspace_directory
 from .errors import BreezyIgnoreError
@@ -202,17 +204,19 @@ class BreezyIgnorePolicy(IgnorePolicy):
         """Explain an ordered set of targets against one rule snapshot."""
         snapshot = self._load_snapshot()
         membership = self._load_membership() if self.membership_aware else None
-        return [self._explain_with_snapshot(target, snapshot, membership) for target in targets]
+        return [
+            self._explain_with_snapshot(target, snapshot, membership)
+            for target in iter_targets(targets)
+        ]
 
     def iter_explain(
         self, targets: Iterable[str | os.PathLike[str]], *, batch_size: int = 256
     ) -> Iterator[IgnoreDecision]:
         """Lazily explain targets against one stable rule snapshot."""
-        if batch_size < 1:
-            raise ValueError("batch_size must be positive")
+        validate_batch_size(batch_size)
         snapshot = self._load_snapshot()
         membership = self._load_membership() if self.membership_aware else None
-        for target in targets:
+        for target in iter_targets(targets):
             yield self._explain_with_snapshot(target, snapshot, membership)
 
     def trace(self, target: str | os.PathLike[str]) -> IgnoreTrace:

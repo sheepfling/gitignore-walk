@@ -21,6 +21,8 @@ from ..._policy import (
     IgnoreTrace,
     IgnoreTraceMatch,
     _IgnoreWalkSession,
+    iter_targets,
+    validate_batch_size,
 )
 from ._config import load_runtime_global_ignores
 from ._glob import matches_svn_glob, split_svn_property_patterns
@@ -227,7 +229,7 @@ class SubversionIgnorePolicy(IgnorePolicy):
 
     def explain_many(self, targets: Iterable[str | os.PathLike[str]]) -> list[IgnoreDecision]:
         """Explain an ordered set of targets against one native property snapshot."""
-        materialized = list(targets)
+        materialized = list(iter_targets(targets))
         snapshot = self._load_snapshot()
         nested_markers = self._nested_working_copy_markers(materialized)
         external_roots: frozenset[Path] = (
@@ -246,9 +248,8 @@ class SubversionIgnorePolicy(IgnorePolicy):
         self, targets: Iterable[str | os.PathLike[str]], *, batch_size: int = 256
     ) -> Iterator[IgnoreDecision]:
         """Lazily explain targets in bounded batches, refreshing properties between batches."""
-        if batch_size < 1:
-            raise ValueError("batch_size must be positive")
-        iterator = iter(targets)
+        validate_batch_size(batch_size)
+        iterator = iter_targets(targets)
         while batch := list(islice(iterator, batch_size)):
             yield from self.explain_many(batch)
 

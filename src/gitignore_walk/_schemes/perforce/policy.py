@@ -21,6 +21,8 @@ from ..._policy import (
     IgnoreTrace,
     IgnoreTraceMatch,
     _IgnoreWalkSession,
+    iter_targets,
+    validate_batch_size,
 )
 from .errors import PerforceIgnoreError
 
@@ -369,7 +371,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
 
     def explain_many(self, targets: Iterable[str | os.PathLike[str]]) -> list[IgnoreDecision]:
         """Explain an ordered target batch using one source snapshot."""
-        requested = list(targets)
+        requested = list(iter_targets(targets))
         paths = [self.resolve_target(target) for target in requested]
         membership = self._load_membership() if self.membership_aware else None
         membership_paths = (
@@ -404,9 +406,8 @@ class PerforceIgnorePolicy(IgnorePolicy):
         batch_size: int = 256,
     ) -> Iterator[IgnoreDecision]:
         """Lazily explain targets in batches with a fresh source snapshot per batch."""
-        if batch_size < 1:
-            raise ValueError("batch_size must be positive")
-        iterator = iter(targets)
+        validate_batch_size(batch_size)
+        iterator = iter_targets(targets)
         while batch := list(islice(iterator, batch_size)):
             yield from self.explain_many(batch)
 

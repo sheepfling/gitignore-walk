@@ -114,6 +114,23 @@ not require a repository.
 The matcher evaluates the patterns itself without launching Git. It intentionally does not
 interpret Git configuration such as custom `core.excludesFile` paths or conditional includes.
 
+### Choose a different ignore format
+
+The default walker uses Git rules. To scan a Mercurial tree, run this from its root.
+The portable policy reads `.hgignore` without invoking `hg`.
+
+```python
+from gitignore_walk import IgnoreWalker, MercurialPolicyConfig, select_policy
+
+policy = select_policy(".", MercurialPolicyConfig()).policy
+for path in IgnoreWalker(".", policy=policy).iter_files():
+    print(path.relative_to(policy.root))
+```
+
+For a Subversion working copy, use `SubversionPolicyConfig()` from the same package.
+That policy needs the `svn` executable to read properties. Select the format explicitly.
+The walker does not guess it from the working directory.
+
 ### Git-native matching
 
 When you need Git's actual configured ignore behavior:

@@ -14,7 +14,13 @@ from math import isfinite
 from pathlib import Path, PurePath
 from typing import Literal
 
-from ..._policy import IgnoreDecision, IgnoreTrace, _IgnoreWalkSession
+from ..._policy import (
+    IgnoreDecision,
+    IgnoreTrace,
+    _IgnoreWalkSession,
+    iter_targets,
+    validate_batch_size,
+)
 from ..._util import lexical_target_path
 from ..git._configuration import resolve_core_excludes_file
 from ..git.portable import (
@@ -139,10 +145,9 @@ class JujutsuIgnorePolicy(GitIgnorePolicy):
         batch_size: int = 256,
     ) -> Iterator[IgnoreDecision]:
         """Explain targets in order using one saved-tree membership snapshot per iteration."""
-        if batch_size < 1:
-            raise ValueError("batch_size must be positive")
+        validate_batch_size(batch_size)
         membership = self._load_membership() if self.membership_aware else None
-        requested_targets, policy_targets = tee(targets)
+        requested_targets, policy_targets = tee(iter_targets(targets))
         for decision, requested in zip(
             super().iter_explain(policy_targets, batch_size=batch_size),
             requested_targets,

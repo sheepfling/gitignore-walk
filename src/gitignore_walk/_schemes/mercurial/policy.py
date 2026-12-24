@@ -18,6 +18,8 @@ from ..._policy import (
     IgnoreTrace,
     IgnoreTraceMatch,
     _IgnoreWalkSession,
+    iter_targets,
+    validate_batch_size,
 )
 from ..._util import lexical_target_path
 from ._ignore_loader import HgIgnoreSources, load_ignore_sources
@@ -210,12 +212,11 @@ class MercurialIgnorePolicy(IgnorePolicy):
         batch_size: int = 256,
     ) -> Iterator[IgnoreDecision]:
         """Lazily explain targets in input order."""
-        if batch_size < 1:
-            raise ValueError("batch_size must be positive")
+        validate_batch_size(batch_size)
         del batch_size
         sources = self._load_sources()
         membership = self._load_membership() if self.membership_aware else None
-        for target in targets:
+        for target in iter_targets(targets):
             yield self._explain_with_sources(target, sources, membership)
 
     def can_prune_ignored_directory(self, target: Path, decision: IgnoreDecision) -> bool:

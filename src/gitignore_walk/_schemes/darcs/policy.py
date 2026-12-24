@@ -18,6 +18,8 @@ from ..._policy import (
     IgnorePolicy,
     IgnoreTrace,
     _IgnoreWalkSession,
+    iter_targets,
+    validate_batch_size,
 )
 from .errors import DarcsBoringError
 
@@ -137,7 +139,7 @@ class DarcsBoringPolicy(IgnorePolicy):
 
     def explain_many(self, targets: Iterable[str | os.PathLike[str]]) -> list[IgnoreDecision]:
         """Explain an ordered batch using one native candidate and membership snapshot."""
-        paths = [self.resolve_target(target) for target in targets]
+        paths = [self.resolve_target(target) for target in iter_targets(targets)]
         inventory = self._load_inventory()
         return [self._decision(path, inventory) for path in paths]
 
@@ -148,9 +150,8 @@ class DarcsBoringPolicy(IgnorePolicy):
         batch_size: int = 256,
     ) -> Iterator[IgnoreDecision]:
         """Lazily explain targets in batches, refreshing native state for each batch."""
-        if batch_size < 1:
-            raise ValueError("batch_size must be positive")
-        iterator = iter(targets)
+        validate_batch_size(batch_size)
+        iterator = iter_targets(targets)
         while batch := list(islice(iterator, batch_size)):
             yield from self.explain_many(batch)
 
