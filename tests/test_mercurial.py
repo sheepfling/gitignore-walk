@@ -23,6 +23,7 @@ from gitignore_walk.mercurial import (
     MercurialPolicyConfig,
     MercurialPolicySelection,
 )
+from gitignore_walk.runtime import PolicyRuntime
 from tests.oracles.expectations import load_profiles
 from tests.oracles.hg.run import (
     _case_config,
@@ -738,8 +739,8 @@ def test_selection_can_enable_native_config_discovery(
 
     monkeypatch.setattr(mercurial_policy_module.subprocess, "run", captured_config)
 
-    selection = MercurialPolicyConfig(read_client_config=True, environment=environment).select(
-        tmp_path
+    selection = MercurialPolicyConfig(read_client_config=True).select(
+        tmp_path, runtime=PolicyRuntime(environment=environment)
     )
 
     assert selection.policy.is_ignored("build/file.configured")
@@ -1142,11 +1143,9 @@ def test_membership_aware_policy_tracks_ignore_file_status_transitions(
     hg("add", ".hgignore", "tracked.tmp")
     hg("commit", "-m", "add ignored tracked file", "-u", "gitignore-walk test")
 
-    selection = MercurialPolicyConfig(
-        hg_executable=hg_executable,
-        membership_aware=True,
-        environment=environment,
-    ).select(root)
+    selection = MercurialPolicyConfig(membership_aware=True).select(
+        root, runtime=PolicyRuntime(hg_executable=hg_executable, environment=environment)
+    )
     assert isinstance(selection, MercurialPolicySelection)
     policy = selection.policy
     walker = IgnoreWalker(policy)
@@ -1314,7 +1313,9 @@ def test_membership_aware_policy_matches_native_status_classes(
         for record in native.split(b"\0")
         if record and len(record) >= 3 and record[1:2] == b" "
     }
-    selection = MercurialPolicyConfig(membership_aware=True, environment=environment).select(root)
+    selection = MercurialPolicyConfig(membership_aware=True).select(
+        root, runtime=PolicyRuntime(environment=environment)
+    )
     assert isinstance(selection, MercurialPolicySelection)
     policy = selection.policy
 
@@ -1455,11 +1456,9 @@ def test_membership_aware_walker_descends_into_ignored_directory(
         "cache/untracked.txt": "I",
     }
 
-    selection = MercurialPolicyConfig(
-        hg_executable=hg_executable,
-        membership_aware=True,
-        environment=environment,
-    ).select(root)
+    selection = MercurialPolicyConfig(membership_aware=True).select(
+        root, runtime=PolicyRuntime(hg_executable=hg_executable, environment=environment)
+    )
     assert isinstance(selection, MercurialPolicySelection)
     policy = selection.policy
     tracked_decision = policy.explain("cache/tracked.txt")
@@ -1540,7 +1539,9 @@ def test_sparse_excluded_versioned_paths_keep_unknown_membership(
     )
     assert missing_sparse_status.stdout == b""
 
-    selection = MercurialPolicyConfig(membership_aware=True, environment=environment).select(root)
+    selection = MercurialPolicyConfig(membership_aware=True).select(
+        root, runtime=PolicyRuntime(environment=environment)
+    )
     assert isinstance(selection, MercurialPolicySelection)
     policy = selection.policy
     assert policy.explain("sparse/tracked.tmp").ignored
@@ -1550,9 +1551,9 @@ def test_sparse_excluded_versioned_paths_keep_unknown_membership(
     assert untracked_sparse_decision.membership is None
     assert policy.explain("visible.txt").membership == "versioned"
 
-    subtree_selection = MercurialPolicyConfig(
-        membership_aware=True, environment=environment
-    ).select(sparse_file.parent)
+    subtree_selection = MercurialPolicyConfig(membership_aware=True).select(
+        sparse_file.parent, runtime=PolicyRuntime(environment=environment)
+    )
     assert isinstance(subtree_selection, MercurialPolicySelection)
     subtree_policy = subtree_selection.policy
     assert subtree_policy.explain("untracked.txt").membership is None
@@ -1703,7 +1704,9 @@ def test_sparse_symlink_status_membership_stays_separate_from_regular_file_walk(
         "inside/visible-link": "?",
     }
 
-    selection = MercurialPolicyConfig(membership_aware=True, environment=environment).select(root)
+    selection = MercurialPolicyConfig(membership_aware=True).select(
+        root, runtime=PolicyRuntime(environment=environment)
+    )
     assert isinstance(selection, MercurialPolicySelection)
     policy = selection.policy
     assert policy.explain("inside/external.tmp").ignored
@@ -1774,7 +1777,9 @@ def test_sparse_add_expands_membership_for_an_out_of_profile_path(
     before_records = native_records()
     assert before_records == {".hgsparse": "C", "included/visible.txt": "C"}
     assert not (root / "deferred/old.txt").exists()
-    selection = MercurialPolicyConfig(membership_aware=True, environment=environment).select(root)
+    selection = MercurialPolicyConfig(membership_aware=True).select(
+        root, runtime=PolicyRuntime(environment=environment)
+    )
     assert isinstance(selection, MercurialPolicySelection)
     policy = selection.policy
     walker = IgnoreWalker(policy)
@@ -1927,7 +1932,9 @@ def test_committed_sparse_profile_update_changes_native_walk_membership(
     assert not (root / "two/b.tmp").exists()
     assert not (root / "two/excluded.tmp").exists()
 
-    selection = MercurialPolicyConfig(membership_aware=True, environment=environment).select(root)
+    selection = MercurialPolicyConfig(membership_aware=True).select(
+        root, runtime=PolicyRuntime(environment=environment)
+    )
     assert isinstance(selection, MercurialPolicySelection)
     policy = selection.policy
     walker = IgnoreWalker(policy)
@@ -2101,7 +2108,9 @@ def test_sparse_profile_source_omitted_from_status_stays_membership_unknown(
     }
     assert native_paths == {".hgignore", ".hgsparse", "app/visible.txt"}
 
-    selection = MercurialPolicyConfig(membership_aware=True, environment=environment).select(root)
+    selection = MercurialPolicyConfig(membership_aware=True).select(
+        root, runtime=PolicyRuntime(environment=environment)
+    )
     assert isinstance(selection, MercurialPolicySelection)
     policy = selection.policy
     profile_decision = policy.explain("shared.sparse")
@@ -2161,7 +2170,9 @@ def test_ignored_fifo_matches_policy_but_is_not_a_native_walk_file(
     assert native_paths == {".hgignore"}
     assert hg("status", "--ignored", "-0").stdout == b""
 
-    selection = MercurialPolicyConfig(membership_aware=True, environment=environment).select(root)
+    selection = MercurialPolicyConfig(membership_aware=True).select(
+        root, runtime=PolicyRuntime(environment=environment)
+    )
     assert isinstance(selection, MercurialPolicySelection)
     policy = selection.policy
     decision = policy.explain("pipe.tmp")
@@ -2237,9 +2248,9 @@ def test_ignored_unix_socket_matches_policy_but_is_not_a_native_walk_file(topdow
             assert native_paths == {".hgignore"}
             assert hg("status", "--ignored", "-0").stdout == b""
 
-            selection = MercurialPolicyConfig(
-                membership_aware=True, environment=environment
-            ).select(root)
+            selection = MercurialPolicyConfig(membership_aware=True).select(
+                root, runtime=PolicyRuntime(environment=environment)
+            )
             assert isinstance(selection, MercurialPolicySelection)
             policy = selection.policy
             decision = policy.explain("special.sock")
@@ -2315,9 +2326,9 @@ def test_sparse_special_files_match_but_stay_out_of_native_file_walks(topdown: b
                 }
                 assert hg("status", "--ignored", "-0").stdout == b""
 
-                selection = MercurialPolicyConfig(
-                    membership_aware=True, environment=environment
-                ).select(root)
+                selection = MercurialPolicyConfig(membership_aware=True).select(
+                    root, runtime=PolicyRuntime(environment=environment)
+                )
                 assert isinstance(selection, MercurialPolicySelection)
                 policy = selection.policy
                 for relative in ("active/pipe.tmp", "active/service.sock"):

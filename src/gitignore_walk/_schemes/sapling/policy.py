@@ -26,6 +26,7 @@ from ..._policy import (
 from ..._util import is_case_sensitive, is_windows, lexical_target_path
 from ...capabilities import BackendCapabilities, ClientRequirement
 from ...discovery import _enclosing
+from ...runtime import DEFAULT_RUNTIME
 from ..git._configuration import GIT_CONFIG_CLIENT, resolve_core_excludes_file
 from ..git.portable import (
     GitPortablePolicy,
@@ -36,7 +37,7 @@ from ..git.portable import (
 from .errors import SaplingIgnoreError
 
 SAPLING_CLIENT: Final = ClientRequirement(
-    command="sl",
+    command=os.fspath(DEFAULT_RUNTIME.sapling_executable),
     option="sapling_executable",
     product="the Sapling SCM client",
     purpose="Query Sapling file membership",

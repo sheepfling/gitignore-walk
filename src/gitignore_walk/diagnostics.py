@@ -14,7 +14,8 @@ from .capabilities import BackendCapabilities, ClientRequirement, MembershipSupp
 from .discovery import Workspace, discover_workspaces
 from .fossil import FossilPolicyConfig
 from .git import GitPreferNativePolicyConfig
-from .selection import PolicyConfig, PolicySelection
+from .runtime import DEFAULT_RUNTIME, PolicyRuntime
+from .selection import ConfigVariants, PolicyConfig, PolicySelection
 
 __all__ = [
     "BackendStatus",
@@ -138,7 +139,7 @@ def inspect_workspace(root: PathInput) -> WorkspaceReport:
         workspaces=tuple(workspaces),
         backends=tuple(
             _status(config_type())
-            for config_type in get_args(PolicyConfig)
+            for config_type in get_args(ConfigVariants)
             if config_type is not GitPreferNativePolicyConfig
         ),
     )
@@ -171,7 +172,13 @@ class PolicyFailure:
 PolicyCheck: TypeAlias = PolicyReady | PolicyFailure
 
 
-def check_policy(root: PathInput, config: PolicyConfig, *, target: PathInput = ".") -> PolicyCheck:
+def check_policy(
+    root: PathInput,
+    config: PolicyConfig,
+    *,
+    runtime: PolicyRuntime = DEFAULT_RUNTIME,
+    target: PathInput = ".",
+) -> PolicyCheck:
     """Select one policy and explain a single path relative to its root.
 
     Uses the same clients and permissions as the requested configuration, including
@@ -180,7 +187,7 @@ def check_policy(root: PathInput, config: PolicyConfig, *, target: PathInput = "
     """
     client = None
     try:
-        selection = config.select(root)
+        selection = config.select(root, runtime=runtime)
         return PolicyReady(selection=selection, decision=selection.policy.explain(target))
     except IgnoreError as error:
         operation = error.operation

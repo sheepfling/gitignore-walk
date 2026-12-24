@@ -2,44 +2,39 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import ClassVar, Literal
+from typing import Annotated, ClassVar, Literal
 
+from pydantic import Field
+
+from ._config import InitialExcludes, PolicyModel, Timeout
 from ._paths import PathInput
 from ._schemes.darcs import DarcsBoringError, DarcsBoringPolicy
-from ._schemes.darcs.policy import DARCS_CLIENT
 from .capabilities import BackendCapabilities
+from .runtime import DEFAULT_RUNTIME, PolicyRuntime
 
 __all__ = ["DarcsBoringError", "DarcsBoringPolicy", "DarcsPolicyConfig", "DarcsPolicySelection"]
 
 
-@dataclass(frozen=True, slots=True)
-class DarcsPolicyConfig:
-    """Request native, membership-aware Darcs boring-file decisions.
-
-    Attributes:
-        darcs_executable: Darcs client used to query add candidates and managed paths.
-        environment: Optional complete environment passed to Darcs. It controls home-directory
-            preference discovery as well as process settings.
-        timeout: Maximum duration in seconds for each native query.
-        initial_excludes: Walker baseline exclusions, defaulting to Darcs' ``_darcs`` metadata.
-    """
+class DarcsPolicyConfig(PolicyModel):
+    """Request native, membership-aware Darcs boring-file decisions."""
 
     capabilities: ClassVar[BackendCapabilities] = DarcsBoringPolicy.capabilities
-    mode: Literal["darcs"] = field(default="darcs", init=False)
-    darcs_executable: PathInput = DARCS_CLIENT.command
-    environment: Mapping[str, str] | None = field(default=None, repr=False)
-    timeout: float = 30.0
-    initial_excludes: Sequence[str] = ("_darcs",)
+    mode: Annotated[
+        Literal["darcs"], Field(description="Select this ignore policy by its stable mode name.")
+    ] = "darcs"
+    timeout: Timeout = 30.0
+    initial_excludes: InitialExcludes = ("_darcs",)
 
-    def select(self, root: PathInput) -> DarcsPolicySelection:
+    def select(
+        self, root: PathInput, *, runtime: PolicyRuntime = DEFAULT_RUNTIME
+    ) -> DarcsPolicySelection:
         """Resolve the policy once for this working tree."""
         return DarcsPolicySelection(
             policy=DarcsBoringPolicy(
                 root,
-                darcs_executable=self.darcs_executable,
-                environment=self.environment,
+                darcs_executable=runtime.darcs_executable,
+                environment=runtime.environment,
                 timeout=self.timeout,
                 initial_excludes=self.initial_excludes,
             )

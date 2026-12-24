@@ -4,7 +4,7 @@ Walk a project tree, filter ignored files, and explain which rule matched a path
 The portable Git policy works without Git or a repository. Use native Git when you need
 the user's Git configuration.
 
-Python 3.10+ · No third-party runtime packages · [Migration from 0.0.2](CHANGELOG.md#moving-from-002-to-003)
+Python 3.10+ · Pydantic 2.10+ (v2) · [Migration from 0.0.2](CHANGELOG.md#moving-from-002-to-003)
 
 ## Quick start
 
@@ -97,6 +97,9 @@ for path in IgnoreWalker(policy).iter_files():
 Git is the primary supported format. The other eight backends are **experimental**.
 Import a policy from its module and pass it to `IgnoreWalker`. The wheel includes every
 adapter. Install system clients only for the features you use.
+
+For TOML or YAML settings, [validate a policy table](docs/configuration.md) once
+and call `config.select(root)`. The walker uses frozen, slotted records for file decisions.
 
 Use the [workspace doctor](docs/doctor.md) to check installed clients and find
 enclosing workspaces without running any VCS commands. Each client's report tells

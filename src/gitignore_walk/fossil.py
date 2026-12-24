@@ -2,46 +2,40 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import ClassVar, Literal
+from typing import Annotated, ClassVar, Literal
 
+from pydantic import Field
+
+from ._config import InitialExcludes, MembershipAware, PolicyModel, Timeout
 from ._paths import PathInput
 from ._schemes.fossil import FossilIgnoreError, FossilIgnorePolicy
-from ._schemes.fossil.policy import FOSSIL_CLIENT
 from .capabilities import BackendCapabilities
+from .runtime import DEFAULT_RUNTIME, PolicyRuntime
 
 __all__ = ["FossilIgnoreError", "FossilIgnorePolicy", "FossilPolicyConfig", "FossilPolicySelection"]
 
 
-@dataclass(frozen=True, slots=True)
-class FossilPolicyConfig:
-    """Request Fossil's effective ``ignore-glob`` setting for a checkout.
-
-    Attributes:
-        fossil_executable: Executable name or path used to query Fossil settings.
-        environment: Optional complete environment passed to Fossil subprocesses.
-        timeout: Maximum duration in seconds for each Fossil subprocess.
-        membership_aware: Query Fossil's structured directory and status commands to report known
-            file membership independently from ignore decisions.
-        initial_excludes: Hard baseline exclusions, defaulting to Fossil checkout markers.
-    """
+class FossilPolicyConfig(PolicyModel):
+    """Request Fossil's effective ``ignore-glob`` setting for a checkout."""
 
     capabilities: ClassVar[BackendCapabilities] = FossilIgnorePolicy.capabilities
-    mode: Literal["fossil"] = field(default="fossil", init=False)
-    fossil_executable: PathInput = FOSSIL_CLIENT.command
-    environment: Mapping[str, str] | None = field(default=None, repr=False)
-    timeout: float = 30.0
-    membership_aware: bool = False
-    initial_excludes: Sequence[str] = (".fslckout", "_FOSSIL_")
+    mode: Annotated[
+        Literal["fossil"], Field(description="Select this ignore policy by its stable mode name.")
+    ] = "fossil"
+    timeout: Timeout = 30.0
+    membership_aware: MembershipAware = False
+    initial_excludes: InitialExcludes = (".fslckout", "_FOSSIL_")
 
-    def select(self, root: PathInput) -> FossilPolicySelection:
+    def select(
+        self, root: PathInput, *, runtime: PolicyRuntime = DEFAULT_RUNTIME
+    ) -> FossilPolicySelection:
         """Resolve the policy once for this working tree."""
         return FossilPolicySelection(
             policy=FossilIgnorePolicy(
                 root,
-                fossil_executable=self.fossil_executable,
-                environment=self.environment,
+                fossil_executable=runtime.fossil_executable,
+                environment=runtime.environment,
                 timeout=self.timeout,
                 membership_aware=self.membership_aware,
                 initial_excludes=self.initial_excludes,

@@ -22,6 +22,7 @@ from gitignore_walk._schemes.breezy.policy import (
     _parse_client_python_version,
 )
 from gitignore_walk.breezy import BreezyIgnoreError, BreezyIgnorePolicy, BreezyPolicyConfig
+from gitignore_walk.runtime import PolicyRuntime
 from tests.oracles.expectations import load_profiles
 
 ORACLE_ROOT = Path(__file__).parent / "oracles" / "breezy"
@@ -482,11 +483,8 @@ def test_membership_aware_policy_matches_native_versioned_listing(
     assert "missing.txt" not in native_paths
 
     selection = BreezyPolicyConfig(
-        brz_executable=brz,
-        environment=environment,
-        global_ignore_file=home / "missing-global-ignore",
-        membership_aware=True,
-    ).select(root)
+        global_ignore_file=home / "missing-global-ignore", membership_aware=True
+    ).select(root, runtime=PolicyRuntime(brz_executable=brz, environment=environment))
     assert isinstance(selection.policy, BreezyIgnorePolicy)
     policy = selection.policy
     query_targets = [

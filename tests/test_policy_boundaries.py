@@ -1,6 +1,5 @@
 """Shared policy contracts exercised without installing native clients."""
 
-from dataclasses import replace
 from inspect import signature
 from pathlib import Path
 from subprocess import CompletedProcess, TimeoutExpired
@@ -17,6 +16,7 @@ from gitignore_walk.git import GitIgnoreError, GitNativePolicyConfig, GitPortabl
 from gitignore_walk.jujutsu import JujutsuIgnoreError, JujutsuPolicyConfig
 from gitignore_walk.mercurial import MercurialIgnoreError, MercurialPolicyConfig
 from gitignore_walk.perforce import PerforceIgnoreError, PerforcePolicyConfig
+from gitignore_walk.runtime import PolicyRuntime
 from gitignore_walk.sapling import SaplingIgnoreError, SaplingPolicyConfig
 from gitignore_walk.selection import PolicyConfig, PolicySelection
 from gitignore_walk.subversion import SubversionIgnoreError, SubversionPolicyConfig
@@ -38,7 +38,7 @@ def test_invalid_policy_inputs(tmp_path: Path, config: type[PolicyConfig]) -> No
     file.touch()
     with pytest.raises(ValueError, match="root must be a directory"):
         config().select(file)
-    with pytest.raises(ValueError, match="timeout must be finite and positive"):
+    with pytest.raises(ValueError, match="greater than 0"):
         config(timeout=0).select(tmp_path)
     with (
         pytest.raises(ValueError, match=r"resolve .* policy root") as failure,
@@ -51,7 +51,7 @@ def test_invalid_policy_inputs(tmp_path: Path, config: type[PolicyConfig]) -> No
 @pytest.mark.parametrize(
     ("config", "marker"),
     [
-        (BreezyPolicyConfig(environment={}), ".bzr"),
+        (BreezyPolicyConfig(), ".bzr"),
         (DarcsPolicyConfig(), "_darcs"),
         (FossilPolicyConfig(), ".fslckout"),
         (GitPortablePolicyConfig(), None),
@@ -72,8 +72,7 @@ def test_selection_and_streaming(tmp_path: Path, config: PolicyConfig, marker: s
     elif isinstance(config, DarcsPolicyConfig):
         output = ""
     with patch("subprocess.run", return_value=CompletedProcess([], 0, output, b"")):
-        assert isinstance(config, PolicyConfig)
-        selection = config.select(str(tmp_path))
+        selection = config.select(str(tmp_path), runtime=PolicyRuntime(environment={}))
         assert isinstance(selection, PolicySelection)
         policy = selection.policy
         targets = ["one", tmp_path / "two"]
@@ -98,7 +97,7 @@ def test_selection_and_streaming(tmp_path: Path, config: PolicyConfig, marker: s
 @pytest.mark.parametrize(
     ("config", "rules"),
     [
-        (BreezyPolicyConfig(environment={}), ".bzrignore"),
+        (BreezyPolicyConfig(), ".bzrignore"),
         (PerforcePolicyConfig(p4ignore=".p4ignore"), ".p4ignore"),
     ],
 )
@@ -115,7 +114,7 @@ def test_all_walk_includes_ignored_files(
     (child / "ignored.tmp").touch()
     (child / "visible").touch()
     with patch("subprocess.run", return_value=CompletedProcess([], 0, b"", b"")):
-        policy = config.select(tmp_path).policy
+        policy = config.select(tmp_path, runtime=PolicyRuntime(environment={})).policy
         assert policy.explain("src/child/ignored.tmp").ignored
         rows = list(IgnoreWalker(policy).walk(top, topdown=topdown, selection="all"))
     assert [row.directory for row in rows] == ([top, child] if topdown else [child, top])
@@ -126,7 +125,7 @@ def test_all_walk_includes_ignored_files(
 @pytest.mark.parametrize(
     ("config", "marker", "error", "operation"),
     [
-        (BreezyPolicyConfig(environment={}), ".bzr", BreezyIgnoreError, "default-rules"),
+        (BreezyPolicyConfig(), ".bzr", BreezyIgnoreError, "default-rules"),
         (DarcsPolicyConfig(), "_darcs", DarcsBoringError, "whatsnew"),
         (FossilPolicyConfig(), ".fslckout", FossilIgnoreError, "settings"),
         (SubversionPolicyConfig(), ".svn", SubversionIgnoreError, "info"),
@@ -143,7 +142,7 @@ def test_all_walk_includes_ignored_files(
         ),
         (PerforcePolicyConfig(membership_aware=True), None, PerforceIgnoreError, "membership"),
         (
-            PerforcePolicyConfig(read_client_config=True, environment={}),
+            PerforcePolicyConfig(read_client_config=True),
             None,
             PerforceIgnoreError,
             "config",
@@ -172,7 +171,12 @@ def test_native_command_failure(
             run.return_value = CompletedProcess([], 2, "", "client failed")
         else:
             run.return_value = CompletedProcess([], 2, b"", b"client failed")
-        result = check_policy(tmp_path, config, target="file")
+        result = check_policy(
+            tmp_path,
+            config,
+            runtime=PolicyRuntime(environment={}, allow_network=True),
+            target="file",
+        )
         assert not result.available
         expected_code = {
             "unavailable": "client-missing",
@@ -182,7 +186,9 @@ def test_native_command_failure(
         assert result.diagnostics[0].code == expected_code
         assert "client failed" not in result.diagnostics[0].message
         with pytest.raises(error) as caught:
-            config.select(tmp_path).policy.explain("file")
+            config.select(
+                tmp_path, runtime=PolicyRuntime(environment={}, allow_network=True)
+            ).policy.explain("file")
     assert caught.value.operation == ("ignore" if marker == ".bzr" and cause else operation)
     assert caught.value.__cause__ is cause
     if cause is not None:
@@ -211,7 +217,7 @@ def test_invalid_membership(
 ) -> None:
     (tmp_path / marker).mkdir()
     with patch("subprocess.run", return_value=CompletedProcess([], 0, b"", b"")) as run:
-        policy = config.select(tmp_path).policy
+        policy = config.select(tmp_path, runtime=PolicyRuntime(environment={})).policy
         run.return_value = CompletedProcess([], 0, output, b"")
         with pytest.raises(IgnoreError) as caught:
             policy.explain("file")
@@ -221,7 +227,7 @@ def test_invalid_membership(
 @pytest.mark.parametrize(
     "config",
     [
-        BreezyPolicyConfig(environment={}),
+        BreezyPolicyConfig(),
         FossilPolicyConfig(),
         JujutsuPolicyConfig(),
         SaplingPolicyConfig(),
@@ -230,14 +236,14 @@ def test_invalid_membership(
 )
 def test_missing_workspace(tmp_path: Path, config: PolicyConfig) -> None:
     with pytest.raises(ValueError, match=r"no .* found"):
-        config.select(tmp_path)
+        config.select(tmp_path, runtime=PolicyRuntime(environment={}))
 
 
 @pytest.mark.parametrize(
     ("config", "marker"),
     [
-        (PerforcePolicyConfig(environment={}), ".p4ignore"),
-        (SaplingPolicyConfig(environment={}), ".gitignore"),
+        (PerforcePolicyConfig(), ".p4ignore"),
+        (SaplingPolicyConfig(), ".gitignore"),
     ],
 )
 def test_workspace_case_matching(tmp_path: Path, config: PolicyConfig, marker: str) -> None:
@@ -247,7 +253,7 @@ def test_workspace_case_matching(tmp_path: Path, config: PolicyConfig, marker: s
     (tmp_path / "UPPER.TMP").touch()
     (tmp_path / "CACHE").mkdir()
     insensitive = (tmp_path / "upper.tmp").exists()
-    policy = config.select(tmp_path).policy
+    policy = config.select(tmp_path, runtime=PolicyRuntime(environment={})).policy
     assert policy.is_ignored("UPPER.TMP") is insensitive
     assert policy.is_ignored("CACHE/file") is insensitive
     assert policy.is_ignored("missing.tmp")
@@ -257,13 +263,13 @@ def test_workspace_case_matching(tmp_path: Path, config: PolicyConfig, marker: s
 @pytest.mark.parametrize(
     ("config", "marker"),
     [
-        (BreezyPolicyConfig(environment={}), ".bzr"),
+        (BreezyPolicyConfig(), ".bzr"),
         (DarcsPolicyConfig(), "_darcs"),
         (FossilPolicyConfig(), ".fslckout"),
-        (JujutsuPolicyConfig(environment={}), ".jj"),
+        (JujutsuPolicyConfig(), ".jj"),
         (MercurialPolicyConfig(), ".hg"),
-        (PerforcePolicyConfig(environment={}), None),
-        (SaplingPolicyConfig(environment={}), ".sl"),
+        (PerforcePolicyConfig(), None),
+        (SaplingPolicyConfig(), ".sl"),
         (SubversionPolicyConfig(), ".svn"),
     ],
 )
@@ -311,7 +317,7 @@ def test_file_selections_partition_walk(
         return CompletedProcess(command, 0, output, b"")
 
     with patch("subprocess.run", run):
-        walker = IgnoreWalker(config.select(tmp_path).policy)
+        walker = IgnoreWalker(config.select(tmp_path, runtime=PolicyRuntime(environment={})).policy)
         for topdown in (True, False):
             included = set(walker.iter_files(topdown=topdown))
             ignored = set(walker.iter_files(topdown=topdown, selection="ignored"))
@@ -329,7 +335,7 @@ def test_file_selections_partition_walk(
         PerforcePolicyConfig(membership_aware=True),
         SubversionPolicyConfig(membership_aware=True),
         FossilPolicyConfig(membership_aware=True),
-        BreezyPolicyConfig(membership_aware=True, environment={}),
+        BreezyPolicyConfig(membership_aware=True),
         DarcsPolicyConfig(),
         SaplingPolicyConfig(membership_aware=True),
         JujutsuPolicyConfig(membership_aware=True),
@@ -342,8 +348,8 @@ def test_empty_batches_and_argument_errors_do_not_run_clients(
         (tmp_path / marker).mkdir()
     (tmp_path / ".fslckout").touch()
     with patch("subprocess.run") as run:
-        with pytest.raises(TypeError, match="initial_excludes"):
-            replace(config, initial_excludes="build").select(tmp_path)
+        with pytest.raises(ValueError, match="initial_excludes"):
+            type(config)(initial_excludes="build").select(tmp_path)
         run.assert_not_called()
         if isinstance(config, GitNativePolicyConfig):
             output = str(tmp_path).encode() + b"\n"
@@ -355,12 +361,14 @@ def test_empty_batches_and_argument_errors_do_not_run_clients(
         else:
             output = b""
         run.return_value = CompletedProcess([], 0, output, b"")
-        policy = config.select(tmp_path).policy
+        policy = config.select(
+            tmp_path, runtime=PolicyRuntime(environment={}, allow_network=True)
+        ).policy
         assert policy.capabilities is config.capabilities
-        options = signature(type(config)).parameters
+        options = type(config).model_fields
         constructor = signature(type(policy)).parameters
         for client in policy.capabilities.clients:
-            assert options[client.option].default == client.command
+            assert signature(PolicyRuntime).parameters[client.option].default == client.command
             assert constructor[client.option].default == client.command
             assert set(client.network_features) <= set(client.features)
             assert set(client.features) <= options.keys()
@@ -377,18 +385,22 @@ def test_empty_batches_and_argument_errors_do_not_run_clients(
 
 
 def test_misplaced_single_values_name_the_option(tmp_path: Path) -> None:
-    with pytest.raises(TypeError, match="ignore_files"):
+    with pytest.raises(ValueError, match="ignore_files"):
         MercurialPolicyConfig(ignore_files="extra.ignore").select(tmp_path)
-    with pytest.raises(TypeError, match="global_ignores"):
+    with pytest.raises(ValueError, match="global_ignores"):
         SubversionPolicyConfig(global_ignores="*.tmp").select(tmp_path)
     with pytest.raises(ValueError, match="p4_executable"):
-        PerforcePolicyConfig(p4_executable="").select(tmp_path)
+        PerforcePolicyConfig().select(tmp_path, runtime=PolicyRuntime(p4_executable=""))
 
 
 def test_explicit_executable_paths_reach_client_as_text(tmp_path: Path) -> None:
     client = tmp_path / "tools with spaces" / "fossil"
     (tmp_path / ".fslckout").touch()
     with patch("subprocess.run", return_value=CompletedProcess([], 0, b"*.log", b"")) as run:
-        policy = FossilPolicyConfig(fossil_executable=client).select(tmp_path).policy
+        policy = (
+            FossilPolicyConfig()
+            .select(tmp_path, runtime=PolicyRuntime(fossil_executable=client))
+            .policy
+        )
         assert policy.is_ignored("debug.log")
         assert run.call_args.args[0][0] == str(client)

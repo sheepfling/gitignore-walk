@@ -18,6 +18,7 @@ from gitignore_walk.git import (
 )
 from gitignore_walk.jujutsu import JujutsuPolicyConfig
 from gitignore_walk.mercurial import MercurialPolicyConfig
+from gitignore_walk.runtime import PolicyRuntime
 from gitignore_walk.subversion import SubversionPolicyConfig
 
 
@@ -75,8 +76,10 @@ def test_application_uses_one_selection_for_explanation_and_scan(tmp_path: Path)
     (tmp_path / ".hgignore").write_text("syntax: glob\npublic.md\n", encoding="utf-8")
     for name in ("draft.md", "public.md"):
         (tmp_path / name).touch()
-    for config in (GitPortablePolicyConfig(environment={}), MercurialPolicyConfig(environment={})):
-        result = check_policy(str(tmp_path), config, target=Path("draft.md"))
+    for config in (GitPortablePolicyConfig(), MercurialPolicyConfig()):
+        result = check_policy(
+            str(tmp_path), config, runtime=PolicyRuntime(environment={}), target=Path("draft.md")
+        )
         assert result.available
         assert result.decision.ignored is isinstance(config, GitPortablePolicyConfig)
         assert result.diagnostics == result.decision.diagnostics
@@ -87,11 +90,15 @@ def test_application_uses_one_selection_for_explanation_and_scan(tmp_path: Path)
 
 def test_check_distinguishes_missing_client_fallback_and_invalid_root(tmp_path: Path) -> None:
     missing = tmp_path / "missing-git"
-    result = check_policy(tmp_path, GitNativePolicyConfig(git_executable=missing))
+    result = check_policy(
+        tmp_path, GitNativePolicyConfig(), runtime=PolicyRuntime(git_executable=missing)
+    )
     assert not result.available
     assert result.operation == "rev-parse"
     assert result.diagnostics[0].code == "client-missing"
-    fallback = check_policy(tmp_path, GitPreferNativePolicyConfig(git_executable=missing))
+    fallback = check_policy(
+        tmp_path, GitPreferNativePolicyConfig(), runtime=PolicyRuntime(git_executable=missing)
+    )
     assert fallback.available
     assert fallback.selection.backend == "git-portable"
     assert fallback.selection.policy.capabilities is GitPortablePolicyConfig.capabilities
@@ -136,8 +143,10 @@ def test_optional_git_is_independent_of_membership(tmp_path: Path) -> None:
         "jj": None,
         "git": Path("/bin/git"),
     }
-    config = JujutsuPolicyConfig(read_git_config=True, git_executable=tmp_path / "missing")
-    failure = check_policy(tmp_path, config)
+    config = JujutsuPolicyConfig(read_git_config=True)
+    failure = check_policy(
+        tmp_path, config, runtime=PolicyRuntime(git_executable=tmp_path / "missing")
+    )
     assert not failure.available
     assert failure.client is jj.capabilities.configuration_client
     assert failure.client.option == "git_executable"
@@ -151,8 +160,10 @@ def test_subversion_setup_advice_is_available_offline_and_on_failure(tmp_path: P
         report = inspect_workspace(tmp_path)
     svn = next(b for b in report.backends if b.scheme == "subversion")
     assert svn.client == "svn" and svn.client_required and not svn.available
-    config = SubversionPolicyConfig(svn_executable=tmp_path / "missing")
-    failure = check_policy(tmp_path, config)
+    config = SubversionPolicyConfig()
+    failure = check_policy(
+        tmp_path, config, runtime=PolicyRuntime(svn_executable=tmp_path / "missing")
+    )
     assert not failure.available
     assert failure.client is svn.capabilities.client
     assert failure.diagnostics[0].message == svn.diagnostics[0].message

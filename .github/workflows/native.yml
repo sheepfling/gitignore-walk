@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install 'pytest>=8.3'
+      - run: python -m pip install -e . 'pytest>=8.3'
       - name: Capture Jujutsu 0.45.1 compatibility profile
         run: |
           set -euo pipefail
@@ -206,7 +206,7 @@ jobs:
             bash -lc '
               set -e
               apt-get update -qq
-              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mercurial python3 util-linux
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mercurial python3 python3-pydantic util-linux
               su -s /bin/sh nobody -c "python3 tests/oracles/hg/run.py --output /tmp/hg-7.0.1-linux-x86_64.json"
               cp /tmp/hg-7.0.1-linux-x86_64.json /output/hg-7.0.1-linux-x86_64.json
               PYTHONPATH=/workspace/src python3 tests/oracles/hg/trust.py --hg /usr/bin/hg \
@@ -299,7 +299,7 @@ jobs:
             bash -lc '
               set -e
               apt-get update -qq
-              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mercurial python3 python3-pytest
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mercurial python3 python3-pydantic python3-pytest
               PYTHONPATH=/workspace/src:/workspace GITIGNORE_WALK_HG=/usr/bin/hg \
                 python3 -m pytest -q tests/test_mercurial.py \
                 -k test_membership_aware_policy_tracks_ignore_file_status_transitions
@@ -311,7 +311,7 @@ jobs:
             bash -lc '
               set -e
               apt-get update -qq
-              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mercurial python3 python3-pytest
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mercurial python3 python3-pydantic python3-pytest
               PYTHONPATH=/workspace/src:/workspace GITIGNORE_WALK_HG=/usr/bin/hg \
                 python3 -m pytest -q tests/test_mercurial.py \
                 -k test_membership_aware_policy_tracks_ignore_file_status_transitions
@@ -332,7 +332,7 @@ jobs:
               python3 -m venv /tmp/hg-venv
               /tmp/hg-venv/bin/pip install --disable-pip-version-check \
                 "https://www.mercurial-scm.org/release/mercurial-7.2.4.tar.gz#sha256=85839e0f39e6cb893a88932aa36ef661759f3c5c5de4551ad26bd9df53cb71a2" \
-                "pytest>=8.3"
+                "pytest>=8.3" "pydantic>=2.10,<3"
               /tmp/hg-venv/bin/hg --version
               su -s /bin/sh nobody -c \
                 "PYTHONPATH=/workspace/src:/workspace \
@@ -368,7 +368,7 @@ jobs:
               --env "IMAGE=$image" --workdir /workspace "$image" \
               bash -ec '
                 apt-get update -qq
-                DEBIAN_FRONTEND=noninteractive apt-get install -y -qq /tmp/darcs.deb python3
+                DEBIAN_FRONTEND=noninteractive apt-get install -y -qq /tmp/darcs.deb python3 python3-pydantic
                 case "$(dpkg --print-architecture)" in
                   amd64) arch=x86_64 ;;
                   arm64) arch=aarch64 ;;

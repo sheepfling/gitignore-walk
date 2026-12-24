@@ -35,7 +35,7 @@ class ClientRequirement:
         """Explain how to supply this executable without installing Python extras."""
         return (
             f"Install {self.product} to provide '{self.command}' on PATH "
-            f"or set {self.option} to its absolute path."
+            f"or set {self.option} to its absolute path in PolicyRuntime."
         )
 
 

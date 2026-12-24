@@ -15,6 +15,7 @@ from gitignore_walk._schemes.subversion._glob import (
     matches_svn_glob,
     split_svn_property_patterns,
 )
+from gitignore_walk.runtime import PolicyRuntime
 from gitignore_walk.subversion import (
     SubversionIgnoreError,
     SubversionIgnorePolicy,
@@ -453,9 +454,9 @@ def test_selector_builds_the_tagged_subversion_policy(
     monkeypatch.setattr("gitignore_walk._schemes.subversion.policy.subprocess.run", run)
     config_dir = tmp_path / "svn-config"
     config_dir.mkdir()
-    selection = SubversionPolicyConfig(
-        config_dir=config_dir, environment={}, membership_aware=True
-    ).select(tmp_path)
+    selection = SubversionPolicyConfig(config_dir=config_dir, membership_aware=True).select(
+        tmp_path, runtime=PolicyRuntime(environment={})
+    )
 
     assert isinstance(selection, SubversionPolicySelection)
     assert selection.mode == "subversion"

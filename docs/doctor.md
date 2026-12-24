@@ -8,7 +8,7 @@ Your application owns the configuration, policy choice, and text or JSON present
 Install the wheel once with Python 3.10 or newer. From a source checkout run
 `python -m pip install .`. All adapters ship together. For native features install
 the [corresponding system client](../README.md#choose-a-matching-policy) separately
-and put it on `PATH` or set its executable option on the policy configuration.
+and put it on `PATH` or pass a [trusted runtime](configuration.md#trusted-runtime-settings) to `check_policy`.
 
 Run this from the directory you want to inspect. No VCS command runs.
 
@@ -43,7 +43,7 @@ the following guidance.
 ```text
 Read working-copy ignore properties and status.
 Install the Subversion command-line client to provide 'svn' on PATH
-or set svn_executable to its absolute path.
+or set svn_executable to its absolute path in PolicyRuntime.
 ```
 
 To inspect only metadata without importing the adapters, use

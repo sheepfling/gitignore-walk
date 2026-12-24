@@ -57,6 +57,9 @@ for runnable Git and Mercurial examples.
 
 ### Selection and compatibility
 
+- Pydantic v2 (2.10 or newer) validates [policy settings](docs/configuration.md) at
+  the application boundary. Pass executable paths, a complete environment and permission
+  for connected Perforce queries separately through `PolicyRuntime`.
 - Use `config.select(root)` for a single scheme. Use the `PolicyConfig` and `PolicySelection`
   unions in `gitignore_walk.selection` when handling multiple schemes.
   Only `GitPreferNativePolicyConfig` supports fallback, and only if Git is missing.

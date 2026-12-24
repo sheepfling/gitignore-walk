@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import os
 import shutil
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import ClassVar, Literal
+from typing import Annotated, ClassVar, Literal
 
+from pydantic import Field
+
+from ._config import InitialExcludes, PolicyModel, Timeout
 from ._paths import PathInput
 from ._schemes.git import (
     GitIgnoreMatch,
@@ -23,10 +26,10 @@ from ._schemes.git import (
     parse_gitignore,
 )
 from ._schemes.git.errors import GitIgnoreError, GitIgnoreParseError
-from ._schemes.git.native import GIT_CLIENT
 from ._schemes.git.portable import DEFAULT_INITIAL_EXCLUDES
 from ._util import is_windows
 from .capabilities import BackendCapabilities
+from .runtime import DEFAULT_RUNTIME, PolicyRuntime
 
 __all__ = [
     "GitIgnoreError",
@@ -49,92 +52,89 @@ __all__ = [
 ]
 
 
-@dataclass(frozen=True, slots=True)
-class GitPortablePolicyConfig:
-    """Request portable ignore evaluation.
-
-    Attributes:
-        case_sensitive: Match ASCII letter case exactly in portable rules.
-        initial_excludes: Hard baseline rules replacing the default ``(".git",)`` baseline.
-        environment: Optional complete environment replacing the process environment. In portable
-            mode, HOME/USERPROFILE and XDG_CONFIG_HOME locate the conventional global ignore file;
-            other variables are not consulted.
-    """
+class GitPortablePolicyConfig(PolicyModel):
+    """Request portable ignore evaluation."""
 
     capabilities: ClassVar[BackendCapabilities] = GitPortablePolicy.capabilities
-    mode: Literal["git-portable"] = field(default="git-portable", init=False)
-    initial_excludes: Sequence[str] = DEFAULT_INITIAL_EXCLUDES
-    environment: Mapping[str, str] | None = field(default=None, repr=False)
-    case_sensitive: bool = True
+    mode: Annotated[
+        Literal["git-portable"],
+        Field(description="Select this ignore policy by its stable mode name."),
+    ] = "git-portable"
+    initial_excludes: InitialExcludes = DEFAULT_INITIAL_EXCLUDES
+    case_sensitive: Annotated[bool, Field(description="Match ASCII letter case exactly.")] = True
 
-    def select(self, root: PathInput) -> GitPortablePolicySelection:
+    def select(
+        self, root: PathInput, *, runtime: PolicyRuntime = DEFAULT_RUNTIME
+    ) -> GitPortablePolicySelection:
         """Resolve the policy once for this working tree."""
         return GitPortablePolicySelection(
             mode=self.mode,
             policy=GitPortablePolicy(
                 root,
                 initial_excludes=self.initial_excludes,
-                environment=self.environment,
+                environment=runtime.environment,
                 case_sensitive=self.case_sensitive,
             ),
         )
 
 
-@dataclass(frozen=True, slots=True)
-class _GitClientConfig:
+class _GitClientConfig(PolicyModel):
     capabilities: ClassVar[BackendCapabilities] = GitNativePolicy.capabilities
-    initial_excludes: Sequence[str] = DEFAULT_INITIAL_EXCLUDES
-    git_executable: PathInput = GIT_CLIENT.command
-    environment: Mapping[str, str] | None = field(default=None, repr=False)
-    timeout: float = 30.0
+    initial_excludes: InitialExcludes = DEFAULT_INITIAL_EXCLUDES
+    timeout: Timeout = 30.0
 
-    def _native(self, root: PathInput, environment: Mapping[str, str] | None) -> GitNativePolicy:
+    def _native(
+        self, root: PathInput, runtime: PolicyRuntime, environment: Mapping[str, str] | None
+    ) -> GitNativePolicy:
         return GitNativePolicy(
             root,
             initial_excludes=self.initial_excludes,
-            git_executable=self.git_executable,
+            git_executable=runtime.git_executable,
             environment=environment,
             timeout=self.timeout,
         )
 
 
-@dataclass(frozen=True, slots=True)
 class GitNativePolicyConfig(_GitClientConfig):
-    """Require native Git. Pass a complete subprocess environment when overriding it."""
+    """Require native Git."""
 
-    mode: Literal["git-native"] = field(default="git-native", init=False)
+    mode: Annotated[
+        Literal["git-native"],
+        Field(description="Select this ignore policy by its stable mode name."),
+    ] = "git-native"
 
-    def select(self, root: PathInput) -> GitNativePolicySelection:
+    def select(
+        self, root: PathInput, *, runtime: PolicyRuntime = DEFAULT_RUNTIME
+    ) -> GitNativePolicySelection:
         """Resolve native Git and propagate configuration and execution failures."""
-        return GitNativePolicySelection(mode=self.mode, policy=self._native(root, self.environment))
+        return GitNativePolicySelection(
+            mode=self.mode, policy=self._native(root, runtime, runtime.environment)
+        )
 
 
-@dataclass(frozen=True, slots=True)
 class GitPreferNativePolicyConfig(_GitClientConfig):
-    """Prefer native Git and allow fallback only when its executable is absent.
+    """Prefer native Git and allow fallback only when its executable is absent."""
 
-    Attributes:
-        initial_excludes: Hard baseline rules replacing the default ``(".git",)`` baseline.
-        git_executable: Executable name or path used to invoke Git.
-        environment: Optional complete environment replacing the process environment, not an
-            overlay. It is passed to Git subprocesses and supplies HOME/USERPROFILE and
-            XDG_CONFIG_HOME for portable fallback; include PATH and any required Git settings.
-        timeout: Maximum duration in seconds for each Git subprocess.
-    """
+    mode: Annotated[
+        Literal["git-prefer-native"],
+        Field(description="Select this ignore policy by its stable mode name."),
+    ] = "git-prefer-native"
 
-    mode: Literal["git-prefer-native"] = field(default="git-prefer-native", init=False)
-
-    def select(self, root: PathInput) -> GitNativePolicySelection | GitPortablePolicySelection:
+    def select(
+        self, root: PathInput, *, runtime: PolicyRuntime = DEFAULT_RUNTIME
+    ) -> GitNativePolicySelection | GitPortablePolicySelection:
         """Use native Git unless its executable is missing. Propagate other failures."""
-        effective_environment = dict(os.environ if self.environment is None else self.environment)
+        effective_environment = dict(
+            os.environ if runtime.environment is None else runtime.environment
+        )
         try:
-            policy = self._native(root, effective_environment)
+            policy = self._native(root, runtime, effective_environment)
         except GitIgnoreError as error:
             cause = error.__cause__
             if not (
                 isinstance(cause, FileNotFoundError)
                 and _executable_missing(
-                    os.fspath(self.git_executable), effective_environment, cause
+                    os.fspath(runtime.git_executable), effective_environment, cause
                 )
             ):
                 raise
@@ -146,7 +146,7 @@ class GitPreferNativePolicyConfig(_GitClientConfig):
             policy=GitPortablePolicy(
                 root,
                 initial_excludes=self.initial_excludes,
-                environment=self.environment,
+                environment=runtime.environment,
             ),
         )
 

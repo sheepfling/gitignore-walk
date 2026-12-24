@@ -1,0 +1,105 @@
+# Configure a walker from TOML or YAML
+
+Your application reads the file. Pass the decoded table to `load_policy_config`
+or use `PolicyConfig` as a field in a Pydantic v2 model. Both paths validate
+the same settings without running a VCS client. Select once per workspace and
+reuse the policy for queries and walks.
+
+## Start with a policy table
+
+Save this as `project.toml` to use portable Git rules with case-insensitive matching.
+
+```toml
+[ignore]
+mode = "git-portable"
+case-sensitive = false
+initial-excludes = [".git", "build"]
+```
+
+The equivalent YAML section works with the same Python API after decoding.
+
+```yaml
+ignore:
+  mode: git-portable
+  case-sensitive: false
+  initial-excludes: [".git", "build"]
+```
+
+This example uses Python 3.11 or later. On Python 3.10, use your application's
+TOML reader, such as `tomli`.
+
+```python
+import tomllib
+from pathlib import Path
+
+from gitignore_walk import IgnoreWalker
+from gitignore_walk.selection import dump_policy_config, load_policy_config
+
+project = tomllib.loads(Path("project.toml").read_text(encoding="utf-8"))
+config = load_policy_config(project["ignore"])
+selection = config.select(".")
+for path in IgnoreWalker(selection.policy).iter_files():
+    print(path)
+print(dump_policy_config(config))
+```
+
+Use a [backend mode](policies.md) such as `mercurial`, `subversion`, or
+`git-native`. The table requires an explicit `mode`. A misspelling, a setting
+from another mode, or a quoted boolean raises `pydantic.ValidationError`.
+Use either hyphenated or snake_case keys. The dump includes defaults, uses
+hyphens and plain strings for paths, and omits null values. It does not
+preserve file formatting. An explicit `initial-excludes` replaces the defaults.
+
+## Embed in an application model
+
+A documentation tool can own its include patterns and reuse the library's
+schema for ignore settings. No second list of backend names is needed.
+
+```python
+from pydantic import BaseModel, ConfigDict
+
+from gitignore_walk.selection import PolicyConfig
+
+
+class ProjectSettings(BaseModel):
+    """Settings for a documentation scan."""
+
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    ignore: PolicyConfig
+
+
+settings = ProjectSettings.model_validate({"ignore": {"mode": "mercurial"}})
+schema = ProjectSettings.model_json_schema()
+```
+
+Use `error.errors(include_input=False)` for structured validation diagnostics
+without the supplied values. Use the [workspace doctor](doctor.md) to check
+client availability and report selection failures separately.
+
+## Trusted runtime settings
+
+Keep executable paths, the subprocess environment and connected Perforce
+permission in application code. The settings table rejects these keys.
+
+```python
+from gitignore_walk.diagnostics import check_policy
+from gitignore_walk.runtime import PolicyRuntime
+from gitignore_walk.subversion import SubversionPolicyConfig
+
+runtime = PolicyRuntime(svn_executable="/opt/bin/svn")
+result = check_policy(".", SubversionPolicyConfig(), runtime=runtime)
+if not result.available:
+    for issue in result.diagnostics:
+        print(issue.message)
+```
+
+Pass the same runtime to `config.select(root, runtime=runtime)` for direct
+selection. An explicit environment replaces the whole process environment.
+The runtime snapshots that mapping and omits it from its representation.
+Keep the runtime out of serialized settings and logs.
+
+Connected Perforce discovery and membership require
+`PolicyRuntime(allow_network=True)`. Client-view filtering also requires
+`discover-client-workspace = true`. Native clients can still read their own
+configuration, and some modes read user-specified files. Only select trusted
+configurations or restrict the modes and paths your application permits.

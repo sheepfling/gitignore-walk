@@ -28,10 +28,11 @@ from ..._util import is_nested_workspace_directory
 from ..._validation import normalize_excludes
 from ...capabilities import BackendCapabilities, ClientRequirement
 from ...discovery import _MARKERS, _enclosing
+from ...runtime import DEFAULT_RUNTIME
 from .errors import FossilIgnoreError
 
 FOSSIL_CLIENT: Final = ClientRequirement(
-    command="fossil",
+    command=os.fspath(DEFAULT_RUNTIME.fossil_executable),
     option="fossil_executable",
     product="Fossil",
     purpose="Read the effective ignore-glob setting",

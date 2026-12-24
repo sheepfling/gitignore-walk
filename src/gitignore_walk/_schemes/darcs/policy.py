@@ -26,10 +26,11 @@ from ..._policy import (
 )
 from ..._validation import normalize_excludes
 from ...capabilities import BackendCapabilities, ClientRequirement
+from ...runtime import DEFAULT_RUNTIME
 from .errors import DarcsBoringError
 
 DARCS_CLIENT: Final = ClientRequirement(
-    command="darcs",
+    command=os.fspath(DEFAULT_RUNTIME.darcs_executable),
     option="darcs_executable",
     product="Darcs",
     purpose="List managed files and add candidates",

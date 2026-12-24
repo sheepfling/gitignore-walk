@@ -19,6 +19,7 @@ from gitignore_walk.darcs import (
     DarcsPolicyConfig,
     DarcsPolicySelection,
 )
+from gitignore_walk.runtime import PolicyRuntime
 
 DARCS_ORACLE_CASES = json.loads(
     (Path(__file__).parent / "oracles" / "darcs" / "cases.json").read_text(encoding="utf-8")
@@ -166,7 +167,7 @@ def test_darcs_policy_reports_native_command_errors(
 
 
 def test_darcs_selection_is_discriminated_and_native(tmp_path: Path) -> None:
-    selection = DarcsPolicyConfig(environment={}).select(tmp_path)
+    selection = DarcsPolicyConfig().select(tmp_path, runtime=PolicyRuntime(environment={}))
 
     assert isinstance(selection, DarcsPolicySelection)
     assert isinstance(selection.policy, DarcsBoringPolicy)

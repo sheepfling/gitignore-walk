@@ -14,6 +14,7 @@ import pytest
 from gitignore_walk import IgnoreWalker
 from gitignore_walk.git import GitIgnoreError, GitPortablePolicy
 from gitignore_walk.jujutsu import JujutsuIgnorePolicy, JujutsuPolicyConfig, JujutsuPolicySelection
+from gitignore_walk.runtime import PolicyRuntime
 from gitignore_walk.sapling import SaplingIgnorePolicy, SaplingPolicyConfig, SaplingPolicySelection
 from tests.oracles.expectations import load_profiles
 
@@ -437,19 +438,13 @@ def test_compatible_scheme_can_use_resolved_core_excludes_file(tmp_path: Path, s
 
     if scheme == "sapling":
         _git_init(root)
-        config = SaplingPolicyConfig(
-            environment=environment,
-            global_excludes_file=configured_ignore,
-        )
+        config = SaplingPolicyConfig(global_excludes_file=configured_ignore)
     else:
         (root / ".jj").mkdir()
-        config = JujutsuPolicyConfig(
-            environment=environment,
-            global_excludes_file=configured_ignore,
-        )
+        config = JujutsuPolicyConfig(global_excludes_file=configured_ignore)
     (root / "from-xdg.xdg").touch()
     (root / "from-config.configured").touch()
-    selection = config.select(root)
+    selection = config.select(root, runtime=PolicyRuntime(environment=environment))
 
     decisions = {
         decision.path.name: decision.ignored
@@ -488,22 +483,17 @@ def test_compatible_scheme_can_discover_global_git_config(
     }
     if scheme == "sapling":
         _git_init(root)
-        config = SaplingPolicyConfig(
-            environment=environment,
-            read_git_config=True,
-            git_executable=shutil.which("git") or "git",
-        )
+        config = SaplingPolicyConfig(read_git_config=True)
     else:
         (root / ".jj").mkdir()
-        config = JujutsuPolicyConfig(
-            environment=environment,
-            read_git_config=True,
-            git_executable=shutil.which("git") or "git",
-        )
+        config = JujutsuPolicyConfig(read_git_config=True)
     (root / "from-xdg.xdg").touch()
     (root / "from-config.configured").touch()
 
-    selection = config.select(root)
+    selection = config.select(
+        root,
+        runtime=PolicyRuntime(environment=environment, git_executable=shutil.which("git") or "git"),
+    )
     decisions = {
         decision.path.name: decision.ignored
         for decision in selection.policy.explain_many(["from-xdg.xdg", "from-config.configured"])
@@ -542,14 +532,14 @@ def test_compatible_scheme_honors_alternate_git_config_global_path(
     }
     if scheme == "sapling":
         _git_init(root)
-        config = SaplingPolicyConfig(environment=environment, read_git_config=True)
+        config = SaplingPolicyConfig(read_git_config=True)
     else:
         (root / ".jj").mkdir()
-        config = JujutsuPolicyConfig(environment=environment, read_git_config=True)
+        config = JujutsuPolicyConfig(read_git_config=True)
     (root / "from-env.envglobal").touch()
     (root / "visible.txt").touch()
 
-    selection = config.select(root)
+    selection = config.select(root, runtime=PolicyRuntime(environment=environment))
     decisions = {
         decision.path.name: decision.ignored
         for decision in selection.policy.explain_many(["from-env.envglobal", "visible.txt"])
@@ -610,14 +600,14 @@ def test_compatible_scheme_discovers_system_and_global_precedence(
     environment.pop("GIT_CONFIG_NOSYSTEM", None)
     if scheme == "sapling":
         _git_init(root)
-        config = SaplingPolicyConfig(environment=environment, read_git_config=True)
+        config = SaplingPolicyConfig(read_git_config=True)
     else:
         (root / ".jj").mkdir()
-        config = JujutsuPolicyConfig(environment=environment, read_git_config=True)
+        config = JujutsuPolicyConfig(read_git_config=True)
     for name in ("from-xdg.xdg", "from-system.system", "from-global.global"):
         (root / name).touch()
 
-    selection = config.select(root)
+    selection = config.select(root, runtime=PolicyRuntime(environment=environment))
     decisions = {
         decision.path.name: decision.ignored
         for decision in selection.policy.explain_many(
@@ -656,7 +646,7 @@ def test_compatible_scheme_discovers_gitdir_conditional_include(tmp_path: Path, 
     }
     if mode == "sapling-git":
         _git_init(root)
-        config = SaplingPolicyConfig(environment=environment, read_git_config=True)
+        config = SaplingPolicyConfig(read_git_config=True)
         expected = {"conditional.custom": True, "conditional.global": False}
     else:
         (root / ".jj").mkdir()
@@ -665,11 +655,11 @@ def test_compatible_scheme_discovers_gitdir_conditional_include(tmp_path: Path, 
             expected = {"conditional.custom": True, "conditional.global": False}
         else:
             expected = {"conditional.custom": False, "conditional.global": True}
-        config = JujutsuPolicyConfig(environment=environment, read_git_config=True)
+        config = JujutsuPolicyConfig(read_git_config=True)
     (root / "conditional.custom").touch()
     (root / "conditional.global").touch()
 
-    selection = config.select(root)
+    selection = config.select(root, runtime=PolicyRuntime(environment=environment))
     decisions = {
         decision.path.name: decision.ignored
         for decision in selection.policy.explain_many(["conditional.custom", "conditional.global"])
@@ -710,7 +700,7 @@ def test_compatible_scheme_uses_caller_gitdir_for_conditional_include(
     }
     if mode == "sapling-git":
         _git_init(root)
-        config = SaplingPolicyConfig(environment=environment, read_git_config=True)
+        config = SaplingPolicyConfig(read_git_config=True)
     else:
         (root / ".jj").mkdir()
         if mode == "jj-colocated":
@@ -718,10 +708,10 @@ def test_compatible_scheme_uses_caller_gitdir_for_conditional_include(
         else:
             internal_git_dir = root / ".jj" / "repo" / "store" / "git"
             subprocess.run(["git", "init", "--bare", "-q", str(internal_git_dir)], check=True)
-        config = JujutsuPolicyConfig(environment=environment, read_git_config=True)
+        config = JujutsuPolicyConfig(read_git_config=True)
     (root / "caller.override").touch()
 
-    selection = config.select(root)
+    selection = config.select(root, runtime=PolicyRuntime(environment=environment))
 
     assert selection.policy.explain("caller.override").ignored is True
 
@@ -758,22 +748,22 @@ def test_compatible_scheme_discovers_onbranch_include_with_workspace_context(
     if mode == "sapling-git":
         _git_init(root)
         _set_git_branch(root / ".git", "main")
-        config = SaplingPolicyConfig(environment=environment, read_git_config=True)
+        config = SaplingPolicyConfig(read_git_config=True)
     elif mode == "jj-colocated":
         (root / ".jj").mkdir()
         _git_init(root)
         _set_git_branch(root / ".git", "main")
-        config = JujutsuPolicyConfig(environment=environment, read_git_config=True)
+        config = JujutsuPolicyConfig(read_git_config=True)
     else:
         (root / ".jj").mkdir()
         git_dir = root / ".jj" / "repo" / "store" / "git"
         subprocess.run(["git", "init", "--bare", "-q", str(git_dir)], check=True)
         _set_git_branch(git_dir, "main")
-        config = JujutsuPolicyConfig(environment=environment, read_git_config=True)
+        config = JujutsuPolicyConfig(read_git_config=True)
     (root / "conditional.branch").touch()
     (root / "conditional.global").touch()
 
-    selection = config.select(root)
+    selection = config.select(root, runtime=PolicyRuntime(environment=environment))
     decisions = {
         decision.path.name: decision.ignored
         for decision in selection.policy.explain_many(["conditional.branch", "conditional.global"])
@@ -786,10 +776,10 @@ def test_compatible_scheme_discovers_onbranch_include_with_workspace_context(
     _set_git_branch(alternate_git_dir, "other")
     caller_context = {**environment, "GIT_DIR": str(alternate_git_dir)}
     alternate_selection = (
-        SaplingPolicyConfig(environment=caller_context, read_git_config=True)
+        SaplingPolicyConfig(read_git_config=True)
         if mode == "sapling-git"
-        else JujutsuPolicyConfig(environment=caller_context, read_git_config=True)
-    ).select(root)
+        else JujutsuPolicyConfig(read_git_config=True)
+    ).select(root, runtime=PolicyRuntime(environment=caller_context))
     alternate_decision = alternate_selection.policy.explain("conditional.branch")
     assert alternate_decision.ignored is False
 
@@ -835,21 +825,21 @@ def test_compatible_scheme_discovers_remote_url_conditional_include(
     if mode == "sapling-git":
         _git_init(root)
         git_dir = root / ".git"
-        config = SaplingPolicyConfig(environment=environment, read_git_config=True)
+        config = SaplingPolicyConfig(read_git_config=True)
     elif mode == "jj-colocated":
         (root / ".jj").mkdir()
         _git_init(root)
         git_dir = root / ".git"
-        config = JujutsuPolicyConfig(environment=environment, read_git_config=True)
+        config = JujutsuPolicyConfig(read_git_config=True)
     else:
         (root / ".jj").mkdir()
         git_dir = root / ".jj" / "repo" / "store" / "git"
         subprocess.run(["git", "init", "--bare", "-q", str(git_dir)], check=True)
-        config = JujutsuPolicyConfig(environment=environment, read_git_config=True)
+        config = JujutsuPolicyConfig(read_git_config=True)
     _set_git_remote(git_dir, remote_url)
     (root / "conditional.remote").touch()
 
-    selection = config.select(root)
+    selection = config.select(root, runtime=PolicyRuntime(environment=environment))
     decision = selection.policy.explain("conditional.remote")
 
     assert decision.ignored is expected_ignored
@@ -858,13 +848,15 @@ def test_compatible_scheme_discovers_remote_url_conditional_include(
     repository_ignore.write_text("*.repository\n", encoding="utf-8")
     _set_git_config(git_dir, "core.excludesFile", str(repository_ignore))
     (root / "configured.repository").touch()
-    repository_selection = config.select(root)
+    repository_selection = config.select(root, runtime=PolicyRuntime(environment=environment))
     assert repository_selection.policy.explain("configured.repository").ignored is True
 
     relative_ignore = root / "workspace.ignore"
     relative_ignore.write_text("*.workspace\n", encoding="utf-8")
     _set_git_config(git_dir, "core.excludesFile", relative_ignore.name)
-    decision = config.select(root).policy.explain("configured.workspace")
+    decision = config.select(root, runtime=PolicyRuntime(environment=environment)).policy.explain(
+        "configured.workspace"
+    )
     assert decision.ignored
     assert decision.source == f"user-global excludes {relative_ignore}"
 
@@ -906,22 +898,22 @@ def test_compatible_scheme_discovers_case_insensitive_gitdir_include(
     }
     if mode == "sapling-git":
         _git_init(root)
-        config = SaplingPolicyConfig(environment=environment, read_git_config=True)
+        config = SaplingPolicyConfig(read_git_config=True)
     elif mode == "sapling-sl":
         (root / ".sl").mkdir()
-        config = SaplingPolicyConfig(environment=environment, read_git_config=True)
+        config = SaplingPolicyConfig(read_git_config=True)
     elif mode == "jj-colocated":
         (root / ".jj").mkdir()
         _git_init(root)
-        config = JujutsuPolicyConfig(environment=environment, read_git_config=True)
+        config = JujutsuPolicyConfig(read_git_config=True)
     else:
         (root / ".jj").mkdir()
         git_dir = root / ".jj" / "repo" / "store" / "git"
         subprocess.run(["git", "init", "--bare", "-q", str(git_dir)], check=True)
-        config = JujutsuPolicyConfig(environment=environment, read_git_config=True)
+        config = JujutsuPolicyConfig(read_git_config=True)
 
     (root / "conditional.casefold").touch()
-    selection = config.select(root)
+    selection = config.select(root, runtime=PolicyRuntime(environment=environment))
     decision = selection.policy.explain("conditional.casefold")
     ignored_by_walker = [
         path.name for path in IgnoreWalker(selection.policy).iter_files(selection="ignored")
@@ -979,23 +971,23 @@ def test_compatible_scheme_resolves_worktree_conditionals_with_git_256(
     }
     if mode == "sapling-git":
         _git_init(root)
-        config = SaplingPolicyConfig(environment=environment, read_git_config=True)
+        config = SaplingPolicyConfig(read_git_config=True)
     elif mode == "sapling-sl":
         (root / ".sl").mkdir()
-        config = SaplingPolicyConfig(environment=environment, read_git_config=True)
+        config = SaplingPolicyConfig(read_git_config=True)
     elif mode == "jj-colocated":
         (root / ".jj").mkdir()
         _git_init(root)
-        config = JujutsuPolicyConfig(environment=environment, read_git_config=True)
+        config = JujutsuPolicyConfig(read_git_config=True)
     else:
         (root / ".jj").mkdir()
         git_dir = root / ".jj" / "repo" / "store" / "git"
         subprocess.run(["git", "init", "--bare", "-q", str(git_dir)], check=True)
-        config = JujutsuPolicyConfig(environment=environment, read_git_config=True)
+        config = JujutsuPolicyConfig(read_git_config=True)
 
     target = root / f"conditional.worktree{suffix}"
     target.touch()
-    selection = config.select(root)
+    selection = config.select(root, runtime=PolicyRuntime(environment=environment))
     decision = selection.policy.explain(target.name)
 
     assert decision.ignored is expected_ignored
@@ -1007,9 +999,9 @@ def test_compatible_scheme_config_discovery_errors_if_git_is_missing(tmp_path: P
     (root / ".jj").mkdir()
 
     with pytest.raises(GitIgnoreError, match=r"unable to read Git core.excludesFile"):
-        JujutsuPolicyConfig(
-            read_git_config=True, git_executable="missing-git-config-client"
-        ).select(root)
+        JujutsuPolicyConfig(read_git_config=True).select(
+            root, runtime=PolicyRuntime(git_executable="missing-git-config-client")
+        )
 
 
 @pytest.mark.parametrize("mode", sorted(_SOURCE_EXPECTATIONS))
@@ -1280,12 +1272,10 @@ def test_native_schemes_honor_git_config_count_environment(
         expected_status = b"I from-count.tmp\0" if native_ignored else b"? from-count.tmp\0"
         assert expected_status in native.stdout
         policy = (
-            SaplingPolicyConfig(
-                environment=environment,
-                read_git_config=True,
-                git_executable=git_executable,
+            SaplingPolicyConfig(read_git_config=True)
+            .select(
+                root, runtime=PolicyRuntime(environment=environment, git_executable=git_executable)
             )
-            .select(root)
             .policy
         )
     else:
@@ -1307,12 +1297,10 @@ def test_native_schemes_honor_git_config_count_environment(
         assert listing.returncode == 0, listing.stderr.decode(errors="replace")
         assert (b"from-count.tmp" in listing.stdout) is (not native_ignored)
         policy = (
-            JujutsuPolicyConfig(
-                environment=environment,
-                read_git_config=True,
-                git_executable=git_executable,
+            JujutsuPolicyConfig(read_git_config=True)
+            .select(
+                root, runtime=PolicyRuntime(environment=environment, git_executable=git_executable)
             )
-            .select(root)
             .policy
         )
 
@@ -1401,12 +1389,10 @@ def test_native_schemes_honor_git_config_nosystem(
         assert native.returncode == 0, native.stderr.decode(errors="replace")
         assert b"I system-probe.tmp\0" not in native.stdout
         policy = (
-            SaplingPolicyConfig(
-                environment=environment,
-                read_git_config=True,
-                git_executable=git_executable,
+            SaplingPolicyConfig(read_git_config=True)
+            .select(
+                root, runtime=PolicyRuntime(environment=environment, git_executable=git_executable)
             )
-            .select(root)
             .policy
         )
     else:
@@ -1420,12 +1406,10 @@ def test_native_schemes_honor_git_config_nosystem(
         assert native.returncode == 0, native.stderr.decode(errors="replace")
         assert b"system-probe.tmp" in native.stdout
         policy = (
-            JujutsuPolicyConfig(
-                environment=environment,
-                read_git_config=True,
-                git_executable=git_executable,
+            JujutsuPolicyConfig(read_git_config=True)
+            .select(
+                root, runtime=PolicyRuntime(environment=environment, git_executable=git_executable)
             )
-            .select(root)
             .policy
         )
 

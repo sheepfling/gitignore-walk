@@ -28,12 +28,13 @@ from ..._util import is_windows, lexical_target_path
 from ..._validation import normalize_excludes, reject_single_value
 from ...capabilities import BackendCapabilities, ClientRequirement
 from ...discovery import _enclosing
+from ...runtime import DEFAULT_RUNTIME
 from ._ignore_loader import HgIgnoreSources, load_ignore_sources
 from ._patterns import HgRule
 from .errors import MercurialIgnoreError
 
 MERCURIAL_CLIENT: Final = ClientRequirement(
-    command="hg",
+    command=os.fspath(DEFAULT_RUNTIME.hg_executable),
     option="hg_executable",
     product="Mercurial",
     purpose="Read client configuration or query tracked files",

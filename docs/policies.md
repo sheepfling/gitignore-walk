@@ -4,7 +4,7 @@ Use a policy directly for a single tree. To reuse settings across roots, constru
 configuration and call `config.select(root)`. Its `policy` works with the same
 [walker and query methods](usage.md) for every scheme.
 
-For applications accepting multiple schemes, `gitignore_walk.selection` exports the
+For [application configuration](configuration.md), `gitignore_walk.selection` exports the
 `PolicyConfig` and `PolicySelection` unions. This optional module imports every backend.
 Import individual policy modules to load only the implementation you use.
 
@@ -18,7 +18,7 @@ settings, call `config.select(root)` and pass the result's `policy` to `IgnoreWa
 ## Common setup questions
 
 - **Where do I install the client?** Install it on `PATH` or provide its executable name
-  or path as a string or `Path`, for example `svn_executable=Path("/opt/bin/svn")`.
+  or path as a string or `Path`, for example `PolicyRuntime(svn_executable="/opt/bin/svn")`.
   Prefer an absolute path for a specific binary. Commands run from the working tree.
 - **How do I pass one rule?** Use `initial_excludes=["build"]`. This replaces the
   default baseline, including any metadata exclusions. To retain them, include the
@@ -138,8 +138,8 @@ walker = IgnoreWalker(selection.policy)
 `GitPortablePolicyConfig` selects portable Git rules. `GitNativePolicyConfig` requires Git.
 Only `GitPreferNativePolicyConfig` allows fallback.
 `MercurialPolicyConfig`, `SaplingPolicyConfig`, and `JujutsuPolicyConfig`
-explicitly select their schemes. The Git configs accept `initial_excludes` and a complete
-`environment`. Configs that can launch Git also accept `git_executable` and `timeout`.
+explicitly select their schemes. The Git configs accept `initial_excludes`. Native modes also
+accept `timeout`. Pass `environment` and `git_executable` through `PolicyRuntime` at selection.
 
 Selection happens immediately, before iteration. The result's `mode` records the requested config;
 `backend` records the resolver actually selected. Git selections use `"git-native"` or
@@ -152,7 +152,7 @@ application needs. The returned policy never switches backends during queries or
 timeouts, invalid repositories, broken configuration, and later subprocess failures remain errors.
 An existing executable whose interpreter/loader is missing is not a missing Git.
 
-`environment` is a complete environment, not an overlay. Both the config and `GitPortablePolicy`
+`environment` is a complete environment, not an overlay. Both `PolicyRuntime` and `GitPortablePolicy`
 use supplied HOME/USERPROFILE and XDG_CONFIG_HOME for conventional global ignores without consulting
 ambient variables. An explicit environment without these locations has no conventional global file.
 Omitting the portable policy's environment retains its existing ambient discovery behavior.
@@ -580,7 +580,7 @@ Enable Git system/user config discovery when you need the configured `core.exclu
 ```python
 from gitignore_walk.jujutsu import JujutsuPolicyConfig
 
-selection = JujutsuPolicyConfig(read_git_config=True, git_executable="git").select(".")
+selection = JujutsuPolicyConfig(read_git_config=True).select(".")
 print(selection.policy.is_ignored("debug.log"))
 ```
 

@@ -11,6 +11,7 @@ from typing import Literal
 import pytest
 
 from gitignore_walk import IgnoreWalker
+from gitignore_walk.runtime import PolicyRuntime
 from gitignore_walk.sapling import SaplingPolicyConfig
 
 
@@ -103,11 +104,9 @@ def test_sapling_membership_walker_matches_native_status(
     assert native_records["ignored.tmp"] == "I"
     assert native_records["unknown.txt"] == "?"
 
-    selection = SaplingPolicyConfig(
-        environment=environment,
-        membership_aware=True,
-        sapling_executable=executable,
-    ).select(root)
+    selection = SaplingPolicyConfig(membership_aware=True).select(
+        root, runtime=PolicyRuntime(environment=environment, sapling_executable=executable)
+    )
     policy = selection.policy
     if broken_link_created:
         assert policy.explain("broken-link").membership == "versioned"

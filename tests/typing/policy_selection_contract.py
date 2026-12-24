@@ -33,8 +33,14 @@ from gitignore_walk.perforce import (
     PerforcePolicyConfig,
     PerforcePolicySelection,
 )
+from gitignore_walk.runtime import PolicyRuntime
 from gitignore_walk.sapling import SaplingIgnorePolicy, SaplingPolicyConfig, SaplingPolicySelection
-from gitignore_walk.selection import PolicyConfig, PolicySelection
+from gitignore_walk.selection import (
+    PolicyConfig,
+    PolicySelection,
+    dump_policy_config,
+    load_policy_config,
+)
 from gitignore_walk.subversion import (
     SubversionIgnorePolicy,
     SubversionPolicyConfig,
@@ -55,48 +61,66 @@ def check_policy_selection(root: Path, git_executable: str) -> None:
     portable_result = portable_config.select(root)
     assert_type(portable_result, GitPortablePolicySelection)
 
-    git_result = GitNativePolicyConfig(git_executable=git_executable).select(root)
+    git_result = GitNativePolicyConfig().select(
+        root, runtime=PolicyRuntime(git_executable=git_executable)
+    )
     assert_type(git_result, GitNativePolicySelection)
     assert_type(git_result.policy, GitNativePolicy)
 
-    mercurial_result = MercurialPolicyConfig(hg_executable=root / "hg").select(root)
+    mercurial_result = MercurialPolicyConfig().select(
+        root, runtime=PolicyRuntime(hg_executable=root / "hg")
+    )
     assert_type(mercurial_result, MercurialPolicySelection)
     assert_type(mercurial_result.policy, MercurialIgnorePolicy)
     assert_type(mercurial_result.policy.scheme, str)
 
-    subversion_result = SubversionPolicyConfig(svn_executable=root / "svn").select(root)
+    subversion_result = SubversionPolicyConfig().select(
+        root, runtime=PolicyRuntime(svn_executable=root / "svn")
+    )
     assert_type(subversion_result, SubversionPolicySelection)
     assert_type(subversion_result.policy, SubversionIgnorePolicy)
 
-    fossil_result = FossilPolicyConfig(fossil_executable=root / "fossil").select(root)
+    fossil_result = FossilPolicyConfig().select(
+        root, runtime=PolicyRuntime(fossil_executable=root / "fossil")
+    )
     assert_type(fossil_result, FossilPolicySelection)
     assert_type(fossil_result.policy, FossilIgnorePolicy)
 
-    breezy_result = BreezyPolicyConfig(brz_executable=root / "brz").select(root)
+    breezy_result = BreezyPolicyConfig().select(
+        root, runtime=PolicyRuntime(brz_executable=root / "brz")
+    )
     assert_type(breezy_result, BreezyPolicySelection)
     assert_type(breezy_result.policy, BreezyIgnorePolicy)
 
-    perforce_result = PerforcePolicyConfig(p4_executable=root / "p4").select(root)
+    perforce_result = PerforcePolicyConfig().select(
+        root, runtime=PolicyRuntime(p4_executable=root / "p4")
+    )
     assert_type(perforce_result, PerforcePolicySelection)
     assert_type(perforce_result.policy, PerforceIgnorePolicy)
 
-    darcs_result = DarcsPolicyConfig(darcs_executable=root / "darcs").select(root)
+    darcs_result = DarcsPolicyConfig().select(
+        root, runtime=PolicyRuntime(darcs_executable=root / "darcs")
+    )
     assert_type(darcs_result, DarcsPolicySelection)
     assert_type(darcs_result.policy, DarcsBoringPolicy)
 
-    sapling_result = SaplingPolicyConfig(
-        sapling_executable=root / "sl", git_executable=Path(git_executable), membership_aware=True
-    ).select(root)
+    sapling_result = SaplingPolicyConfig(membership_aware=True).select(
+        root,
+        runtime=PolicyRuntime(sapling_executable=root / "sl", git_executable=Path(git_executable)),
+    )
     assert_type(sapling_result, SaplingPolicySelection)
     assert_type(sapling_result.policy, SaplingIgnorePolicy)
 
-    jujutsu_result = JujutsuPolicyConfig(
-        jujutsu_executable=root / "jj", git_executable=Path(git_executable), membership_aware=True
-    ).select(root)
+    jujutsu_result = JujutsuPolicyConfig(membership_aware=True).select(
+        root,
+        runtime=PolicyRuntime(jujutsu_executable=root / "jj", git_executable=Path(git_executable)),
+    )
     assert_type(jujutsu_result, JujutsuPolicySelection)
     assert_type(jujutsu_result.policy, JujutsuIgnorePolicy)
 
-    preferred = GitPreferNativePolicyConfig(git_executable=git_executable).select(root)
+    preferred = GitPreferNativePolicyConfig().select(
+        root, runtime=PolicyRuntime(git_executable=git_executable)
+    )
     if preferred.backend == "git-native":
         assert_type(preferred.policy, GitNativePolicy)
         assert_type(preferred.fallback_reason, None)
@@ -109,7 +133,7 @@ def check_policy_selection(root: Path, git_executable: str) -> None:
         )
         assert_type(preferred.mode, Literal["git-portable", "git-prefer-native"])
 
-    config: PolicyConfig = GitPreferNativePolicyConfig(git_executable=git_executable)
+    config: PolicyConfig = GitPreferNativePolicyConfig()
     check_policy_config(config)
     mercurial_config: PolicyConfig = MercurialPolicyConfig()
     check_policy_config(mercurial_config)
@@ -131,7 +155,9 @@ def check_policy_selection(root: Path, git_executable: str) -> None:
 
 def check_policy_config(config: PolicyConfig) -> None:
     """Check that the config tag narrows its fields to the matching variant."""
-    assert_type(config.select("."), PolicySelection)
+    data = assert_type(dump_policy_config(config), dict[str, object])
+    assert_type(load_policy_config(data), PolicyConfig)
+    assert_type(config.select(".", runtime=PolicyRuntime()), PolicySelection)
     if config.mode == "git-portable":
         assert_type(config, GitPortablePolicyConfig)
     elif config.mode == "git-native":

@@ -52,7 +52,9 @@ tools. Git is needed for the tests that compare results against Git's own ignore
 1. Tests (`pytest tests -q`), including Git comparisons when Git is installed.
 2. Ruff lint (`ruff check .`) and formatting (`ruff format --check .`).
 3. Strict type checking (`pyright`) and public API completeness
-   (`pyright --verifytypes gitignore_walk`).
+   (`pyright --verifytypes gitignore_walk --ignoreexternal`). The completeness score covers
+   first-party declarations, excluding Pydantic internals. Strict checking still covers
+   application calls to Pydantic and the consumer examples in `tests/typing`.
 4. Markdown style (`rumdl check .`) and, when installed, repository policy
    (`python -m mdrepo check .`).
 5. Package validation: build a wheel and source archive, check both with Twine, install the wheel in
@@ -159,8 +161,8 @@ Before publishing a substantial change, also run the available local Python matr
 python -m scripts.ci matrix --versions 3.10 3.11 3.12 3.13 3.14 3.15
 ```
 
-Each interpreter needs pytest. Missing interpreters fail the command; they are not silently counted
-as coverage. This tests the host platform only. The `local` command can provision a Windows Python
+Install the project and pytest in each interpreter. Missing interpreters fail the command.
+This tests the host platform only. The `local` command can provision a Windows Python
 matrix on Windows and a Linux Docker matrix on either host. Use `--skip-windows` or `--skip-linux`
 and the corresponding version options to narrow those runs explicitly. Linux containers install
 Git, Mercurial, and Subversion for native-backed tests; Python 3.12 also runs quality and package

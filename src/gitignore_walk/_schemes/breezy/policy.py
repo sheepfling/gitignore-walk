@@ -34,10 +34,11 @@ from ..._util import is_nested_workspace_directory, is_windows
 from ..._validation import normalize_excludes
 from ...capabilities import BackendCapabilities, ClientRequirement
 from ...discovery import _enclosing
+from ...runtime import DEFAULT_RUNTIME
 from .errors import BreezyIgnoreError
 
 BREEZY_CLIENT: Final = ClientRequirement(
-    command="brz",
+    command=os.fspath(DEFAULT_RUNTIME.brz_executable),
     option="brz_executable",
     product="Breezy",
     purpose="Load built-in ignore rules and regex compatibility information",

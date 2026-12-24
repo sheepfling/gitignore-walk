@@ -30,10 +30,11 @@ from ..._policy import (
 from ..._util import is_case_sensitive, is_windows
 from ..._validation import normalize_excludes
 from ...capabilities import BackendCapabilities, ClientRequirement
+from ...runtime import DEFAULT_RUNTIME
 from .errors import PerforceIgnoreError
 
 PERFORCE_CLIENT: Final = ClientRequirement(
-    command="p4",
+    command=os.fspath(DEFAULT_RUNTIME.p4_executable),
     option="p4_executable",
     product="the Perforce P4 CLI",
     purpose="Read client settings, workspace mappings or membership",
@@ -49,6 +50,11 @@ PERFORCE_CLIENT: Final = ClientRequirement(
 
 _DEFAULT_IGNORE_FILES: Final = (".p4ignore", "p4ignore.txt")
 _WINDOWS_PATH_SYNTAX: Final = is_windows()
+
+
+def validate_client_view(*, client_view_aware: bool, discover_client_workspace: bool) -> None:
+    if client_view_aware and not discover_client_workspace:
+        raise ValueError("client_view_aware requires discover_client_workspace=True")
 
 
 def _tagged_records(output: str) -> tuple[dict[str, str], ...]:
@@ -310,8 +316,9 @@ class PerforceIgnorePolicy(IgnorePolicy):
             )
         self._case_sensitive = is_case_sensitive(self.workspace_root)
         self._read_client_config = read_client_config and p4ignore is None
-        if client_view_aware and not discover_client_workspace:
-            raise ValueError("client_view_aware requires discover_client_workspace=True")
+        validate_client_view(
+            client_view_aware=client_view_aware, discover_client_workspace=discover_client_workspace
+        )
         self._client_view_aware = client_view_aware
         self.membership_aware = membership_aware
         selected = p4ignore if p4ignore is not None else self._environment.get(EnvVar.P4IGNORE)

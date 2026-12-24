@@ -2,48 +2,43 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import ClassVar, Literal
+from typing import Annotated, ClassVar, Literal
 
+from pydantic import Field
+
+from ._config import ConfigPath, InitialExcludes, MembershipAware, PolicyModel, Timeout
 from ._paths import PathInput
 from ._schemes.breezy import BreezyIgnoreError, BreezyIgnorePolicy
-from ._schemes.breezy.policy import BREEZY_CLIENT
 from .capabilities import BackendCapabilities
+from .runtime import DEFAULT_RUNTIME, PolicyRuntime
 
 __all__ = ["BreezyIgnoreError", "BreezyIgnorePolicy", "BreezyPolicyConfig", "BreezyPolicySelection"]
 
 
-@dataclass(frozen=True, slots=True)
-class BreezyPolicyConfig:
-    """Request Breezy's native default and working-tree ignore rules.
-
-    Attributes:
-        brz_executable: Breezy client used to query built-in default rules.
-        environment: Optional complete environment passed to Breezy and used to locate global
-            ignore configuration. Include PATH when ``brz_executable`` is not absolute.
-        global_ignore_file: Optional explicit user ignore file overriding standard discovery.
-        timeout: Maximum duration for each native Breezy query.
-        membership_aware: Query Breezy's versioned-file listing for known file membership.
-        initial_excludes: Walker baseline exclusions, defaulting to Breezy's ``.bzr`` metadata.
-    """
+class BreezyPolicyConfig(PolicyModel):
+    """Request Breezy's native default and working-tree ignore rules."""
 
     capabilities: ClassVar[BackendCapabilities] = BreezyIgnorePolicy.capabilities
-    mode: Literal["breezy"] = field(default="breezy", init=False)
-    brz_executable: PathInput = BREEZY_CLIENT.command
-    environment: Mapping[str, str] | None = field(default=None, repr=False)
-    global_ignore_file: PathInput | None = None
-    timeout: float = 30.0
-    membership_aware: bool = False
-    initial_excludes: Sequence[str] = (".bzr",)
+    mode: Annotated[
+        Literal["breezy"], Field(description="Select this ignore policy by its stable mode name.")
+    ] = "breezy"
+    global_ignore_file: Annotated[
+        ConfigPath | None, Field(description="Path to the user-wide ignore file.")
+    ] = None
+    timeout: Timeout = 30.0
+    membership_aware: MembershipAware = False
+    initial_excludes: InitialExcludes = (".bzr",)
 
-    def select(self, root: PathInput) -> BreezyPolicySelection:
+    def select(
+        self, root: PathInput, *, runtime: PolicyRuntime = DEFAULT_RUNTIME
+    ) -> BreezyPolicySelection:
         """Resolve the policy once for this working tree."""
         return BreezyPolicySelection(
             policy=BreezyIgnorePolicy(
                 root,
-                brz_executable=self.brz_executable,
-                environment=self.environment,
+                brz_executable=runtime.brz_executable,
+                environment=runtime.environment,
                 global_ignore_file=self.global_ignore_file,
                 timeout=self.timeout,
                 membership_aware=self.membership_aware,

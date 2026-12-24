@@ -29,12 +29,13 @@ from ..._policy import (
 from ..._validation import normalize_excludes, reject_single_value
 from ...capabilities import BackendCapabilities, ClientRequirement
 from ...discovery import _enclosing
+from ...runtime import DEFAULT_RUNTIME
 from ._config import load_runtime_global_ignores
 from ._glob import matches_svn_glob, split_svn_property_patterns
 from .errors import SubversionIgnoreError
 
 SUBVERSION_CLIENT: Final = ClientRequirement(
-    command="svn",
+    command=os.fspath(DEFAULT_RUNTIME.svn_executable),
     option="svn_executable",
     product="the Subversion command-line client",
     purpose="Read working-copy ignore properties and status",

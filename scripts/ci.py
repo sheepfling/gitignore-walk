@@ -440,6 +440,7 @@ def _prepare_windows_test_environment(base_python: str, version: str) -> str:
             "pip",
             "install",
             "--disable-pip-version-check",
+            ".",
             "pytest>=8.3",
         ]
     )
@@ -534,6 +535,8 @@ def _quality() -> int:
                 "pyright",
                 "--pythonpath",
                 sys.executable,
+                # Measure this package. Pydantic metaclass internals have incomplete types.
+                "--ignoreexternal",
                 "--verifytypes",
                 "gitignore_walk",
             ],
@@ -777,7 +780,7 @@ def _package() -> int:
         environment.pop(EnvVar.PYTHONHOME, None)
         environment[EnvVar.PYTHONPATH] = str(install_dir)
         smoke = (
-            "import gitignore_walk; "
+            "import gitignore_walk.selection; "
             "path = gitignore_walk.__file__; "
             "assert any(part.casefold() == 'site-packages' "
             "for part in __import__('pathlib').Path(path).parts), path; "

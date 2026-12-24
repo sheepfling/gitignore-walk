@@ -19,6 +19,7 @@ from ..._paths import PathInput, executable_path
 from ..._policy import DEFAULT_BATCH_SIZE, IgnoreDecision, iter_targets, validate_batch_size
 from ..._util import is_windows
 from ...capabilities import BackendCapabilities, ClientRequirement
+from ...runtime import DEFAULT_RUNTIME
 from .errors import GitIgnoreError
 from .portable import (
     DEFAULT_INITIAL_EXCLUDES,
@@ -29,7 +30,7 @@ from .portable import (
 )
 
 GIT_CLIENT: Final = ClientRequirement(
-    command="git",
+    command=os.fspath(DEFAULT_RUNTIME.git_executable),
     option="git_executable",
     product="Git",
     purpose="Evaluate checkout rules with git check-ignore",

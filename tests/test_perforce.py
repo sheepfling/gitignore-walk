@@ -19,6 +19,7 @@ from gitignore_walk.perforce import (
     PerforcePolicyConfig,
     PerforcePolicySelection,
 )
+from gitignore_walk.runtime import PolicyRuntime
 from tests.oracles.expectations import load_profiles
 
 ORACLE_ROOT = Path(__file__).parent / "oracles" / "perforce"
@@ -160,7 +161,7 @@ def test_perforce_windows_path_policy_matches_native_capture(tmp_path: Path) -> 
 def test_perforce_selection_is_discriminated_and_scheme_local(tmp_path: Path) -> None:
     (tmp_path / ".p4ignore").write_text("*.tmp\n", encoding="utf-8")
 
-    selection = PerforcePolicyConfig(environment={}).select(tmp_path)
+    selection = PerforcePolicyConfig().select(tmp_path, runtime=PolicyRuntime(environment={}))
 
     assert isinstance(selection, PerforcePolicySelection)
     assert isinstance(selection.policy, PerforceIgnorePolicy)
@@ -230,7 +231,9 @@ def test_perforce_membership_uses_have_and_opened_without_changing_ignore_decisi
 
 
 def test_perforce_membership_is_forwarded_by_discriminated_config(tmp_path: Path) -> None:
-    selection = PerforcePolicyConfig(environment={}, membership_aware=True).select(tmp_path)
+    selection = PerforcePolicyConfig(membership_aware=True).select(
+        tmp_path, runtime=PolicyRuntime(environment={}, allow_network=True)
+    )
 
     assert isinstance(selection.policy, PerforceIgnorePolicy)
     assert selection.policy.membership_aware is True
@@ -253,9 +256,9 @@ def test_perforce_can_discover_workspace_without_widening_caller_bound(
         return subprocess.CompletedProcess(command, 0, f"... clientRoot {workspace}\n", "")
 
     monkeypatch.setattr(perforce_policy_module.subprocess, "run", captured_p4_info)
-    selection = PerforcePolicyConfig(
-        environment={"P4CLIENT": "client"}, discover_client_workspace=True
-    ).select(caller_root)
+    selection = PerforcePolicyConfig(discover_client_workspace=True).select(
+        caller_root, runtime=PolicyRuntime(environment={"P4CLIENT": "client"}, allow_network=True)
+    )
 
     assert isinstance(selection.policy, PerforceIgnorePolicy)
     assert selection.policy.root == caller_root
@@ -306,11 +309,9 @@ def test_perforce_client_view_filters_files_without_pruning_unmapped_directories
         )
 
     monkeypatch.setattr(perforce_policy_module.subprocess, "run", captured_p4)
-    selection = PerforcePolicyConfig(
-        environment={"P4CLIENT": "client"},
-        discover_client_workspace=True,
-        client_view_aware=True,
-    ).select(workspace)
+    selection = PerforcePolicyConfig(discover_client_workspace=True, client_view_aware=True).select(
+        workspace, runtime=PolicyRuntime(environment={"P4CLIENT": "client"}, allow_network=True)
+    )
     assert isinstance(selection, PerforcePolicySelection)
     policy = selection.policy
 
