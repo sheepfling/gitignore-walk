@@ -11,7 +11,7 @@ import sqlite3
 import subprocess
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
-from typing import Any, cast
+from typing import TypeGuard, cast
 
 from ..._policy import (
     IgnoreDecision,
@@ -271,10 +271,9 @@ class FossilIgnorePolicy(IgnorePolicy):
                     operation="membership-directory",
                     path=directory or ".",
                 )
-            entries = cast(list[dict[str, object]], entries_value)
+            entries = cast(list[object], entries_value)
             for entry in entries:
-                name = entry.get("name")
-                if not isinstance(name, str):
+                if not _is_json_object(entry) or not isinstance(name := entry.get("name"), str):
                     raise FossilIgnoreError(
                         "Fossil directory JSON contained an invalid entry.",
                         operation="membership-directory",
@@ -299,10 +298,9 @@ class FossilIgnorePolicy(IgnorePolicy):
             raise FossilIgnoreError(
                 "Fossil status JSON did not contain a files list.", operation="membership-status"
             )
-        files = cast(list[dict[str, object]], files_value)
+        files = cast(list[object], files_value)
         for item in files:
-            relative = item.get("name")
-            if not isinstance(relative, str):
+            if not _is_json_object(item) or not isinstance(relative := item.get("name"), str):
                 raise FossilIgnoreError(
                     "Fossil status JSON contained an invalid file entry.",
                     operation="membership-status",
@@ -326,7 +324,7 @@ class FossilIgnorePolicy(IgnorePolicy):
             )
         return candidate
 
-    def _run_json(self, arguments: Sequence[str], *, operation: str) -> dict[str, Any]:
+    def _run_json(self, arguments: Sequence[str], *, operation: str) -> dict[str, object]:
         """Run a read-only Fossil JSON command and validate its response envelope."""
         try:
             result = subprocess.run(
@@ -357,23 +355,21 @@ class FossilIgnorePolicy(IgnorePolicy):
                 path=str(self.workspace_root),
             )
         try:
-            document: Any = json.loads(result.stdout)
+            document: object = json.loads(result.stdout)
         except (UnicodeDecodeError, json.JSONDecodeError) as error:
             raise FossilIgnoreError(
                 f"Fossil {operation} query returned invalid JSON: {error}",
                 operation=operation,
                 path=str(self.workspace_root),
             ) from error
-        payload: Any = (
-            cast(dict[str, Any], document).get("payload") if isinstance(document, dict) else None
-        )
-        if not isinstance(payload, dict):
+        payload = document.get("payload") if _is_json_object(document) else None
+        if not _is_json_object(payload):
             raise FossilIgnoreError(
                 f"Fossil {operation} JSON did not contain a payload object.",
                 operation=operation,
                 path=str(self.workspace_root),
             )
-        return cast(dict[str, Any], payload)
+        return payload
 
     def _explain_with_patterns(
         self,
@@ -431,6 +427,11 @@ class FossilIgnorePolicy(IgnorePolicy):
             discovery_complete=True,
             membership=membership,
         )
+
+
+def _is_json_object(value: object) -> TypeGuard[dict[str, object]]:
+    """JSON decoding guarantees string keys for every object."""
+    return isinstance(value, dict)
 
 
 def _find_workspace_root(root: Path) -> Path:

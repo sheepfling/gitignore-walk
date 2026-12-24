@@ -36,6 +36,10 @@ _USER_HIVE = object()
     ("pattern", "name", "expected"),
     [
         (r"\a", "a", True),
+        ("?", "x", True),
+        ("trailing\\", "trailing\\", True),
+        ("[]a]", "]", True),
+        (r"[\-]", "-", True),
         (r"\*", "*", True),
         ("[!a]", "x", True),
         ("[!a]", "a", False),
@@ -481,3 +485,67 @@ def test_native_property_discovery_errors_keep_operation_context(
 
     assert raised.value.operation == "proplist"
     assert raised.value.path == str(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("operation", "flag", "response"),
+    [
+        ("info", "empty", b"<"),
+        ("info", "empty", b"<info/>"),
+        ("info", "infinity", b"<"),
+        (
+            "info",
+            "infinity",
+            b'<info><entry path="../escape">'
+            b"<wc-info><depth>exclude</depth></wc-info></entry></info>",
+        ),
+        ("proplist", "--verbose", b"<"),
+        (
+            "proplist",
+            "--verbose",
+            b'<properties><target path="../escape">'
+            b'<property name="svn:ignore">x</property></target></properties>',
+        ),
+        (
+            "proplist",
+            "--verbose",
+            b'<properties><target path="">'
+            b'<inherited_property name="svn:global-ignores">x</inherited_property>'
+            b"</target></properties>",
+        ),
+        ("status", "--no-ignore", b"<"),
+        (
+            "status",
+            "--no-ignore",
+            b'<status><target><entry path="../escape">'
+            b'<wc-status switched="true"/></entry></target></status>',
+        ),
+        ("status", "--verbose", b"<"),
+        (
+            "status",
+            "--verbose",
+            b'<status><target><entry path="../escape">'
+            b'<wc-status item="normal"/></entry></target></status>',
+        ),
+    ],
+)
+def test_invalid_working_copy_metadata(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, operation: str, flag: str, response: bytes
+) -> None:
+    (tmp_path / ".svn").mkdir()
+
+    def run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[bytes]:
+        if command[2] == operation and flag in command:
+            output = response
+        elif command[2] == "info":
+            output = INFO_XML.replace(b"{root}", str(tmp_path).encode())
+        else:
+            output = b"<properties/>" if command[2] == "proplist" else b"<status/>"
+        return subprocess.CompletedProcess(command, 0, output, b"")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    with pytest.raises(SubversionIgnoreError) as error:
+        SubversionIgnorePolicy(tmp_path, membership_aware=True)
+    assert error.value.operation == operation
+    if b"../escape" in response:
+        assert error.value.path == "../escape"

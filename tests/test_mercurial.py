@@ -2651,3 +2651,14 @@ def test_batch_inputs(tmp_path: Path) -> None:
         policy.explain_many("debug.log")
     with pytest.raises(TypeError, match="batch_size"):
         list(policy.iter_explain([], batch_size=True))
+
+
+def test_nested_braces_respect_classes_and_escaped_commas(tmp_path: Path) -> None:
+    (tmp_path / ".hgignore").write_text(r"glob:{a\,b,[xy],{c,d}}.tmp" + "\n", encoding="utf-8")
+    policy = MercurialIgnorePolicy(tmp_path)
+    for name in ("a,b.tmp", "x.tmp", "y.tmp", "c.tmp", "d.tmp"):
+        assert policy.is_ignored(name)
+    assert not policy.is_ignored("b.tmp")
+    (tmp_path / ".hgignore").write_text("glob:unfinished{a", encoding="utf-8")
+    with pytest.raises(MercurialIgnoreError, match="unclosed brace"):
+        policy.explain("file")

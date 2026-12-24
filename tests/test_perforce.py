@@ -419,3 +419,60 @@ def test_perforce_policy_reports_source_read_failures(tmp_path: Path) -> None:
 
     with pytest.raises(PerforceIgnoreError, match="Unable to read Perforce ignore source"):
         policy.explain("target")
+
+
+@pytest.mark.parametrize("outside", [True, False])
+def test_invalid_client_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outside: bool
+) -> None:
+    client = tmp_path / "other"
+    if outside:
+        client.mkdir()
+    root = tmp_path / "caller"
+    root.mkdir()
+
+    def run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(command, 0, f"... clientRoot {client}\n", "")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    with pytest.raises(PerforceIgnoreError) as caught:
+        PerforceIgnorePolicy(root, discover_client_workspace=True)
+    assert caught.value.operation == "workspace"
+    assert ("outside" if outside else "not a directory") in str(caught.value)
+
+
+def test_custom_baseline_and_empty_rules(tmp_path: Path) -> None:
+    (tmp_path / ".p4ignore").write_text("  \n!\n*.tmp\n", encoding="utf-8")
+    policy = PerforceIgnorePolicy(tmp_path, p4ignore=".p4ignore", initial_excludes=["build"])
+    assert policy.is_ignored("build/file")
+    assert policy.is_ignored("file.tmp")
+    assert not policy.is_ignored("file")
+
+
+@pytest.mark.parametrize("response", ["unknown", "failed", "timeout"])
+def test_client_view_response(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, response: str
+) -> None:
+    file = tmp_path / "file"
+    file.touch()
+
+    def run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        if command[2] == "info":
+            return subprocess.CompletedProcess(command, 0, f"... clientRoot {tmp_path}", "")
+        assert command[2] == "where"
+        if response == "timeout":
+            raise subprocess.TimeoutExpired(command, 1)
+        if response == "failed":
+            return subprocess.CompletedProcess(command, 1, "", "client failed")
+        return subprocess.CompletedProcess(command, 0, "... unmap \nunrecognized record", "")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    policy = PerforceIgnorePolicy(tmp_path, discover_client_workspace=True, client_view_aware=True)
+    files = IgnoreWalker(policy).iter_files()
+    if response == "unknown":
+        assert list(files) == [file]
+    else:
+        with pytest.raises(PerforceIgnoreError) as error:
+            list(files)
+        assert error.value.operation == "client-view"
+        assert error.value.source == str(file)

@@ -7,12 +7,13 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
 from gitignore_walk import IgnoreWalker
 from gitignore_walk._schemes.fossil.policy import _matches_glob, _parse_glob_list
-from gitignore_walk.fossil import FossilIgnorePolicy, FossilPolicyConfig
+from gitignore_walk.fossil import FossilIgnoreError, FossilIgnorePolicy, FossilPolicyConfig
 
 
 def test_fossil_glob_list_uses_quotes_and_separators() -> None:
@@ -331,6 +332,9 @@ def test_fossil_membership_uses_native_json_without_changing_ignore_decisions(
     ]
     selection = FossilPolicyConfig(environment=environment, membership_aware=True).select(checkout)
     assert selection.policy.explain("tracked.tmp").membership == "versioned"
+    trace = policy.trace("tracked.tmp")
+    assert trace.decision == next(policy.iter_explain(["tracked.tmp"]))
+    assert trace.matches and trace.decision.ignored
 
     walker = IgnoreWalker(selection.policy)
 
@@ -437,3 +441,42 @@ def test_fossil_membership_walk_descends_into_ignored_directory(
         "cache.tmp/tracked.txt",
         "cache.tmp/untracked.txt",
     }
+
+
+@pytest.mark.parametrize(
+    ("query", "response"),
+    [
+        ("directory", b'{"payload":{"entries":false}}'),
+        ("directory", b'{"payload":{"entries":[null]}}'),
+        ("directory", b'{"payload":{"entries":[{"name":"../escape"}]}}'),
+        ("status", b'{"payload":{"files":{}}}'),
+        ("status", b'{"payload":{"files":[1]}}'),
+        ("status", b'{"payload":{"files":[{}]}}'),
+        ("status", b'{"payload":null}'),
+        ("status", b"invalid"),
+        ("status", FileNotFoundError()),
+        ("status", subprocess.TimeoutExpired("fossil", 1)),
+        ("status", None),
+    ],
+)
+def test_membership_query_errors(
+    tmp_path: Path, query: str, response: bytes | Exception | None
+) -> None:
+    (tmp_path / ".fslckout").touch()
+    with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, b"*.tmp")) as run:
+        policy = FossilIgnorePolicy(tmp_path, membership_aware=True)
+        failure = (
+            response
+            if isinstance(response, Exception)
+            else subprocess.CompletedProcess([], int(response is None), response, b"failed")
+        )
+        with pytest.raises(FossilIgnoreError) as caught:
+            if query == "directory":
+                run.side_effect = [failure]
+                policy.explain("item.tmp")
+            else:
+                run.side_effect = [subprocess.CompletedProcess([], 0, b"*.tmp"), failure]
+                list(policy.iter_explain(["item.tmp"]))
+    assert caught.value.operation == f"membership-{query}"
+    if isinstance(response, Exception):
+        assert caught.value.__cause__ is response

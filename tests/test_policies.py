@@ -352,6 +352,12 @@ class TestPolicyContract(RepositoryCase):
         policy = self.native() if native else GitPortablePolicy(self.root)
         with pytest.raises(TypeError, match="targets"):
             policy.explain_many("a.log")
+        with pytest.raises(TypeError, match="targets"):
+            policy.explain_many(self.root / "a.log")
+        with pytest.raises(TypeError, match="text paths"):
+            policy.explain_many(b"a.log")
+        with pytest.raises(TypeError):
+            policy.explain_many(None)
         with pytest.raises(TypeError, match="batch_size"):
             list(policy.iter_explain([], batch_size=True))
 
@@ -566,6 +572,19 @@ class TestPortable(RepositoryCase):
         spec = parse_gitignore(["cache/"], source="test")
         assert matches_gitignore(spec, "cache", is_directory=True)
         assert not (matches_gitignore(spec, "cache", is_directory=False))
+
+    def test_pattern_entry_and_inherited_match(self) -> None:
+        pattern = parse_gitignore(["cache/"], source="test").patterns[0]
+        assert pattern.matches("cache/file", is_directory=False)
+        assert not pattern.matches(".", is_directory=True)
+        assert not pattern.matches_entry("cache/file", is_directory=False)
+        assert pattern.matches_entry(Path("cache"), is_directory=True)
+        with pytest.raises(ValueError, match="metadata"):
+            replace(pattern, directory_only=False)
+        with pytest.raises(ValueError, match="positive integer"):
+            replace(pattern, source_line=0)
+        with pytest.raises(TypeError, match="iterable of lines"):
+            parse_gitignore("cache/", source="test")
 
     def test_baseline_is_authoritative(self) -> None:
         self.write(".gitignore", "!drop.tmp\n")
@@ -1447,3 +1466,10 @@ assert loaded == set(sys.argv[2:]), loaded
         },
         check=True,
     )
+
+
+def test_walk_rejects_missing_decisions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "file").touch()
+    monkeypatch.setattr(NonPruningPolicy, "explain_many", lambda self, targets: [])
+    with pytest.raises(ValueError, match="exactly one decision per target"):
+        list(IgnoreWalker(NonPruningPolicy(tmp_path)).walk())
