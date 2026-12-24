@@ -8,12 +8,23 @@ from typing import Annotated, ClassVar, Literal
 from pydantic import Field
 
 from ._config import ConfigPath, InitialExcludes, MembershipAware, PolicyModel, Timeout
+from ._execution import BackendSelection, ExecutionModel, select_execution
 from ._paths import PathInput
 from ._schemes.breezy import BreezyIgnoreError, BreezyIgnorePolicy
+from ._schemes.breezy.native import BreezyNativePolicy
+from ._schemes.breezy.policy import BreezyPortablePolicy
 from .capabilities import BackendCapabilities
 from .runtime import DEFAULT_RUNTIME, PolicyRuntime
 
-__all__ = ["BreezyIgnoreError", "BreezyIgnorePolicy", "BreezyPolicyConfig", "BreezyPolicySelection"]
+__all__ = [
+    "BreezyExecutionConfig",
+    "BreezyIgnoreError",
+    "BreezyIgnorePolicy",
+    "BreezyNativePolicy",
+    "BreezyPolicyConfig",
+    "BreezyPolicySelection",
+    "BreezyPortablePolicy",
+]
 
 
 class BreezyPolicyConfig(PolicyModel):
@@ -55,3 +66,35 @@ class BreezyPolicySelection:
     backend: Literal["breezy-native-defaults"] = field(default="breezy-native-defaults", init=False)
     policy: BreezyIgnorePolicy
     fallback_reason: None = field(default=None, init=False)
+
+
+class BreezyExecutionConfig(ExecutionModel):
+    """Select client-free or client-backed Breezy evaluation explicitly."""
+
+    mode: Annotated[
+        Literal["breezy-portable", "breezy-native", "breezy-prefer-native"],
+        Field(description="Evaluator choice. Prefer-native falls back only for a missing client."),
+    ] = "breezy-native"
+
+    @property
+    def capabilities(self) -> BackendCapabilities:
+        """Describe the requested evaluator before checking client availability."""
+        if self.mode == "breezy-portable":
+            return BreezyPortablePolicy.capabilities
+        return BreezyNativePolicy.capabilities
+
+    def select(
+        self, root: PathInput, *, runtime: PolicyRuntime = DEFAULT_RUNTIME
+    ) -> BackendSelection:
+        """Resolve the requested evaluator once for this root."""
+        excludes = (".bzr",) if self.initial_excludes is None else self.initial_excludes
+        return select_execution(
+            self.mode,
+            runtime,
+            lambda: BreezyPortablePolicy(
+                root, environment=runtime.environment, initial_excludes=excludes
+            ),
+            lambda: BreezyNativePolicy(
+                root, runtime=runtime, timeout=self.timeout, initial_excludes=excludes
+            ),
+        )

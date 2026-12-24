@@ -50,6 +50,34 @@ Use either hyphenated or snake_case keys. The dump includes defaults, uses
 hyphens and plain strings for paths, and omits null values. It does not
 preserve file formatting. An explicit `initial-excludes` replaces the defaults.
 
+## Choose an execution mode
+
+Combine a [scheme name](policies.md#who-evaluates-the-rules) with `-portable`,
+`-native` or `-prefer-native`. For example, the same application can select
+`breezy-portable` offline or `breezy-native` in a working tree with `brz`.
+Inspect `selection.backend` and `selection.fallback_reason` after selection.
+
+For a Subversion export, provide directory properties relative to the scan root.
+A local property covers immediate children. An inherited property covers the
+directory and nested directories. Explicit empty tables mean no such properties.
+
+```toml
+[ignore]
+mode = "subversion-portable"
+global-ignores = ["*.o", "*.pyc"]
+
+[ignore.ignore-properties]
+"." = ["build"]
+"docs" = ["draft.*"]
+
+[ignore.inherited-properties]
+"." = ["*.tmp"]
+```
+
+With `subversion-prefer-native` these settings apply only to the portable fallback.
+The same rule applies to Fossil's `ignore-glob`. Strict native modes use client
+settings. Keep executable paths and the environment in the trusted runtime.
+
 ## Embed in an application model
 
 A documentation tool can own its include patterns and reuse the library's

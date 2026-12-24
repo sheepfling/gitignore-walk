@@ -2,20 +2,24 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Annotated, ClassVar, Literal
 
 from pydantic import Field
 
 from ._config import ConfigPath, MembershipAware, Patterns, PolicyModel, Timeout
+from ._execution import BackendSelection, ExecutionModel, select_execution
 from ._paths import PathInput
 from ._schemes.sapling import SaplingIgnoreError, SaplingIgnorePolicy
+from ._schemes.sapling.native import SaplingNativePolicy
 from .capabilities import BackendCapabilities
 from .runtime import DEFAULT_RUNTIME, PolicyRuntime
 
 __all__ = [
+    "SaplingExecutionConfig",
     "SaplingIgnoreError",
     "SaplingIgnorePolicy",
+    "SaplingNativePolicy",
     "SaplingPolicyConfig",
     "SaplingPolicySelection",
 ]
@@ -72,3 +76,41 @@ class SaplingPolicySelection:
     )
     policy: SaplingIgnorePolicy
     fallback_reason: None = field(default=None, init=False)
+
+
+class SaplingExecutionConfig(ExecutionModel):
+    """Select client-free or client-backed Sapling evaluation explicitly."""
+
+    mode: Annotated[
+        Literal["sapling-portable", "sapling-native", "sapling-prefer-native"],
+        Field(description="Evaluator choice. Prefer-native falls back only for a missing client."),
+    ] = "sapling-native"
+
+    @property
+    def capabilities(self) -> BackendCapabilities:
+        """Describe the requested evaluator before checking client availability."""
+        if self.mode == "sapling-portable":
+            return replace(
+                SaplingIgnorePolicy.capabilities,
+                client=None,
+                configuration_client=None,
+                configuration="none",
+                membership="none",
+            )
+        return SaplingNativePolicy.capabilities
+
+    def select(
+        self, root: PathInput, *, runtime: PolicyRuntime = DEFAULT_RUNTIME
+    ) -> BackendSelection:
+        """Resolve the requested evaluator once for this root."""
+        excludes = None if self.initial_excludes is None else self.initial_excludes
+        return select_execution(
+            self.mode,
+            runtime,
+            lambda: SaplingIgnorePolicy(
+                root, environment=runtime.environment, initial_excludes=excludes
+            ),
+            lambda: SaplingNativePolicy(
+                root, runtime=runtime, timeout=self.timeout, initial_excludes=excludes
+            ),
+        )

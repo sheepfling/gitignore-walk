@@ -12,32 +12,32 @@ from unittest.mock import patch
 import pytest
 
 from gitignore_walk import IgnoreWalker
-from gitignore_walk._schemes.fossil.policy import _matches_glob, _parse_glob_list
+from gitignore_walk._schemes.fossil.policy import _matches_glob, parse_glob_list
 from gitignore_walk.fossil import FossilIgnoreError, FossilIgnorePolicy, FossilPolicyConfig
 from gitignore_walk.runtime import PolicyRuntime
 
 
 def test_fossil_glob_list_uses_quotes_and_separators() -> None:
-    assert _parse_glob_list('"two words.tmp",*.bak other') == (
+    assert parse_glob_list('"two words.tmp",*.bak other') == (
         "two words.tmp",
         "*.bak",
         "other",
     )
-    assert _parse_glob_list('"a"b') == ("a", "b")
-    assert _parse_glob_list('"unterminated') == ("unterminated",)
-    assert _parse_glob_list("a,,b") == ("a", "b")
-    assert _parse_glob_list("# comment\n*.tmp") == ("#", "comment", "*.tmp")
-    assert _parse_glob_list("#literal") == ("#literal",)
-    assert _parse_glob_list(r"\#literal") == (r"\#literal",)
+    assert parse_glob_list('"a"b') == ("a", "b")
+    assert parse_glob_list('"unterminated') == ("unterminated",)
+    assert parse_glob_list("a,,b") == ("a", "b")
+    assert parse_glob_list("# comment\n*.tmp") == ("#", "comment", "*.tmp")
+    assert parse_glob_list("#literal") == ("#literal",)
+    assert parse_glob_list(r"\#literal") == (r"\#literal",)
 
 
 def test_fossil_glob_list_splits_only_ascii_separators() -> None:
     separators = ("\u0085", "\u001c", "\u2028", "\u2029", "\u00a0")
     for separator in separators:
         pattern = f"one{separator}two"
-        assert _parse_glob_list(pattern) == (pattern,)
-        assert _parse_glob_list(f"{separator}name") == (f"{separator}name",)
-        assert _parse_glob_list(f"name{separator}") == (f"name{separator}",)
+        assert parse_glob_list(pattern) == (pattern,)
+        assert parse_glob_list(f"{separator}name") == (f"{separator}name",)
+        assert parse_glob_list(f"name{separator}") == (f"name{separator}",)
 
 
 @pytest.mark.parametrize(

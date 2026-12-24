@@ -2,22 +2,26 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Annotated, ClassVar, Literal
 
 from pydantic import Field, model_validator
 from typing_extensions import Self
 
 from ._config import InitialExcludes, MembershipAware, PolicyModel, Timeout
+from ._execution import BackendSelection, ExecutionModel, select_execution
 from ._paths import PathInput
 from ._schemes.perforce import PerforceIgnoreError, PerforceIgnorePolicy
+from ._schemes.perforce.native import PerforceNativePolicy
 from ._schemes.perforce.policy import validate_client_view
 from .capabilities import BackendCapabilities
 from .runtime import DEFAULT_RUNTIME, PolicyRuntime
 
 __all__ = [
+    "PerforceExecutionConfig",
     "PerforceIgnoreError",
     "PerforceIgnorePolicy",
+    "PerforceNativePolicy",
     "PerforcePolicyConfig",
     "PerforcePolicySelection",
 ]
@@ -91,3 +95,41 @@ class PerforcePolicySelection:
     backend: Literal["perforce-python"] = field(default="perforce-python", init=False)
     policy: PerforceIgnorePolicy
     fallback_reason: None = field(default=None, init=False)
+
+
+class PerforceExecutionConfig(ExecutionModel):
+    """Select client-free or client-backed Perforce evaluation explicitly."""
+
+    mode: Annotated[
+        Literal["perforce-portable", "perforce-native", "perforce-prefer-native"],
+        Field(description="Evaluator choice. Prefer-native falls back only for a missing client."),
+    ] = "perforce-native"
+
+    @property
+    def capabilities(self) -> BackendCapabilities:
+        """Describe the requested evaluator before checking client availability."""
+        if self.mode == "perforce-portable":
+            return replace(
+                PerforceIgnorePolicy.capabilities,
+                client=None,
+                configuration_client=None,
+                configuration="none",
+                membership="none",
+            )
+        return PerforceNativePolicy.capabilities
+
+    def select(
+        self, root: PathInput, *, runtime: PolicyRuntime = DEFAULT_RUNTIME
+    ) -> BackendSelection:
+        """Resolve the requested evaluator once for this root."""
+        excludes = () if self.initial_excludes is None else self.initial_excludes
+        return select_execution(
+            self.mode,
+            runtime,
+            lambda: PerforceIgnorePolicy(
+                root, environment=runtime.environment, initial_excludes=excludes
+            ),
+            lambda: PerforceNativePolicy(
+                root, runtime=runtime, timeout=self.timeout, initial_excludes=excludes
+            ),
+        )

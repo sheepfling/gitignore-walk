@@ -52,7 +52,7 @@ class BackendCapabilities:
     matching: Literal["local", "native"] = "local"
     configuration: Literal["none", "optional", "automatic"]
     case_matching: Literal["sensitive", "configurable", "workspace", "native", "pattern"]
-    provenance: Literal["line", "property", "setting", "candidate"]
+    provenance: Literal["line", "property", "setting", "candidate", "boolean"]
     workspace_required: bool
     experimental: bool = True
     membership: MembershipSupport = "optional"

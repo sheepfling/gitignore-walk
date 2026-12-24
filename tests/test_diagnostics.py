@@ -57,9 +57,9 @@ def test_inspection_is_offline_and_distinguishes_optional_clients(tmp_path: Path
         "subversion",
     ]
     backends = {b.config.mode: b for b in report.backends}
-    assert len(backends) == 10
+    assert all(not mode.endswith("-prefer-native") for mode in backends)
     assert {mode for mode, b in backends.items() if b.available} == {
-        "git-portable",
+        *(mode for mode in backends if mode.endswith("-portable")),
         "mercurial",
         "perforce",
         "sapling",
@@ -177,7 +177,10 @@ def test_subversion_setup_advice_is_available_offline_and_on_failure(tmp_path: P
 
 def test_client_features_distinguish_local_and_server_operations(tmp_path: Path) -> None:
     modes = {b.config.mode: b.capabilities for b in inspect_workspace(tmp_path).backends}
-    assert {name for name, c in modes.items() if c.matching == "native"} == {"git-native", "darcs"}
+    assert {name for name, c in modes.items() if c.matching == "native"} == {
+        "darcs",
+        *(name for name in modes if name.endswith("-native")),
+    }
     assert {name for name, c in modes.items() if not c.experimental} == {
         "git-native",
         "git-portable",

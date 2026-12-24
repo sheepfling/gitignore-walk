@@ -3,16 +3,14 @@
 from __future__ import annotations
 
 import os
-import shutil
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Annotated, ClassVar, Literal
 
 from pydantic import Field
 
 from ._config import InitialExcludes, PolicyModel, Timeout
-from ._paths import PathInput
+from ._paths import PathInput, executable_missing
 from ._schemes.git import (
     GitIgnoreMatch,
     GitIgnoreMatcher,
@@ -26,7 +24,6 @@ from ._schemes.git import (
 )
 from ._schemes.git.errors import GitIgnoreError, GitIgnoreParseError
 from ._schemes.git.portable import DEFAULT_INITIAL_EXCLUDES
-from ._util import is_windows
 from .capabilities import BackendCapabilities
 from .runtime import DEFAULT_RUNTIME, PolicyRuntime
 
@@ -131,7 +128,7 @@ class GitPreferNativePolicyConfig(_GitClientConfig):
             cause = error.__cause__
             if not (
                 isinstance(cause, FileNotFoundError)
-                and _executable_missing(
+                and executable_missing(
                     os.fspath(runtime.git_executable), effective_environment, cause
                 )
             ):
@@ -186,33 +183,3 @@ class GitNativePolicySelection:
     backend: Literal["git-native"] = field(default="git-native", init=False)
     policy: GitNativePolicy
     fallback_reason: None = field(default=None, init=False)
-
-
-def _executable_missing(
-    executable: str, environment: Mapping[str, str], error: FileNotFoundError
-) -> bool:
-    # ENOENT can also mean an existing script's interpreter or binary's loader is
-    # missing. Likewise, which() conflates absence with lack of execute permission.
-    # Conservatively require every candidate to be absent, including dangling links.
-    if is_windows():
-        # CreateProcess reports missing programs as ERROR_FILE_NOT_FOUND (2).
-        # Missing DLLs (126), bad images (193), and access errors (5) must not fall
-        # back. Also reject an identifiable existing executable or script.
-        if getattr(error, "winerror", None) != 2:
-            return False
-        if shutil.which(executable, path=os.pathsep.join(os.get_exec_path(environment))):
-            return False
-        candidates = [Path(executable), Path(executable + ".exe")]
-    elif os.path.dirname(executable):
-        candidates = [Path(executable)]
-    else:
-        candidates = [Path(directory) / executable for directory in os.get_exec_path(environment)]
-    for candidate in candidates:
-        try:
-            candidate.lstat()
-        except FileNotFoundError:
-            continue
-        except OSError:
-            return False
-        return False
-    return True

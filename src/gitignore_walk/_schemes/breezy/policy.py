@@ -191,7 +191,9 @@ class BreezyIgnorePolicy(IgnorePolicy):
             Path(global_ignore_file).expanduser() if global_ignore_file is not None else None
         )
         self._initial_excludes = normalize_excludes(initial_excludes)
-        self.workspace_root: Path = _find_workspace_root(self.root)
+        self.workspace_root: Path = _find_workspace_root(
+            self.root, required=self.capabilities.workspace_required
+        )
         self._client_python_version: tuple[int, int] | None = None
         self._client_python_version_loaded = False
         self._default_patterns = self._load_default_patterns()
@@ -581,10 +583,12 @@ class BreezyIgnorePolicy(IgnorePolicy):
         )
 
 
-def _find_workspace_root(root: Path) -> Path:
+def _find_workspace_root(root: Path, *, required: bool = True) -> Path:
     """Find the nearest Breezy tree marker at or above ``root``."""
     workspace = next(_enclosing(root, "breezy"), None)
     if workspace is None:
+        if not required:
+            return root
         raise ValueError(f"no Breezy working tree found at or above policy root: {root}")
     return workspace.root
 
@@ -878,3 +882,48 @@ def _path_matches_prefix(path: str, pattern: str) -> bool:
     """Match a baseline exclusion against the target or one of its ancestors."""
     expression = re.compile(_glob_to_regex(pattern))
     return any(expression.fullmatch(item) is not None for item in _path_prefixes(path))
+
+
+class BreezyPortablePolicy(BreezyIgnorePolicy):
+    """Match Breezy rule files with Breezy 3.3 defaults and the host regex engine."""
+
+    capabilities: ClassVar[BackendCapabilities] = BackendCapabilities(
+        scheme="breezy",
+        configuration="none",
+        case_matching="pattern",
+        provenance="line",
+        workspace_required=False,
+        membership="none",
+    )
+
+    def __init__(
+        self,
+        root: PathInput,
+        *,
+        environment: Mapping[str, str] | None = None,
+        global_ignore_file: PathInput | None = None,
+        initial_excludes: Sequence[str] = (_WORKSPACE_MARKER,),
+    ) -> None:
+        super().__init__(
+            root,
+            environment=environment,
+            global_ignore_file=global_ignore_file,
+            initial_excludes=initial_excludes,
+        )
+
+    def _load_default_patterns(self) -> tuple[str, ...]:
+        return (
+            "*.a",
+            "*.o",
+            "*.py[co]",
+            "*.so",
+            "*.sw[nop]",
+            "*~",
+            ".#*",
+            "[#]*#",
+            "__pycache__",
+            "bzr-orphans",
+        )
+
+    def _load_client_python_version(self) -> tuple[int, int]:
+        return sys.version_info.major, sys.version_info.minor

@@ -36,7 +36,7 @@ DARCS_CLIENT: Final = ClientRequirement(
     purpose="List managed files and add candidates",
 )
 
-_DEFAULT_INITIAL_EXCLUDES: Final = ("_darcs",)
+DEFAULT_INITIAL_EXCLUDES: Final = ("_darcs",)
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,7 +117,7 @@ class DarcsBoringPolicy(IgnorePolicy):
         darcs_executable: PathInput = DARCS_CLIENT.command,
         environment: Mapping[str, str] | None = None,
         timeout: float = 30.0,
-        initial_excludes: Sequence[str] = _DEFAULT_INITIAL_EXCLUDES,
+        initial_excludes: Sequence[str] = DEFAULT_INITIAL_EXCLUDES,
     ) -> None:
         """Bind a repository root and native Darcs command settings."""
         try:
@@ -188,6 +188,13 @@ class DarcsBoringPolicy(IgnorePolicy):
     def _open_walk(self) -> _IgnoreWalkSession:
         """Create a walk session that holds one native inventory snapshot."""
         return _DarcsWalkSession(self)
+
+    def check_client(self) -> None:
+        """Verify the selected client can start before committing to native evaluation."""
+        if self._run(["--version"], "version").returncode:
+            raise DarcsBoringError(
+                "Darcs version query failed", operation="version", client=DARCS_CLIENT
+            )
 
     def _load_inventory(self) -> _DarcsInventory:
         candidates = self._run(["whatsnew", "--look-for-adds", "--summary"], "whatsnew")

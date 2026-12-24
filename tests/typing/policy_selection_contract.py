@@ -36,6 +36,7 @@ from gitignore_walk.perforce import (
 from gitignore_walk.runtime import PolicyRuntime
 from gitignore_walk.sapling import SaplingIgnorePolicy, SaplingPolicyConfig, SaplingPolicySelection
 from gitignore_walk.selection import (
+    BackendSelection,
     PolicyConfig,
     PolicySelection,
     dump_policy_config,
@@ -178,8 +179,10 @@ def check_policy_config(config: PolicyConfig) -> None:
         assert_type(config, DarcsPolicyConfig)
     elif config.mode == "sapling":
         assert_type(config, SaplingPolicyConfig)
-    else:
+    elif config.mode == "jujutsu":
         assert_type(config, JujutsuPolicyConfig)
+    else:
+        assert_type(config.select(root="."), BackendSelection)
 
 
 def check_doctor(root: Path) -> None:

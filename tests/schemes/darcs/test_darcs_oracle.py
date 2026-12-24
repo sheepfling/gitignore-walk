@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from gitignore_walk.darcs import DarcsPortablePolicy
 from tests.oracles.darcs.run import _global_boring_path, _paths_from_annotated_lines
 from tests.oracles.expectations import ORACLES, load_profiles
 
@@ -209,3 +210,26 @@ def test_darcs_leading_space_pattern_matches_leading_space_filename(profile: str
     assert observation["observed_boring"] is False
     assert " #space" not in observation["candidate_paths"]
     assert " unignored" in observation["candidate_paths"]
+
+
+@pytest.mark.parametrize(
+    "case", [c for c in CASES if not c["setup"].get("tracked")], ids=lambda c: c["id"]
+)
+def test_portable_rules_against_untracked_candidates(tmp_path: Path, case: dict[str, Any]) -> None:
+    setup = case["setup"]
+    prefs = tmp_path / "_darcs/prefs"
+    prefs.mkdir(parents=True)
+    (prefs / "boring").write_text(setup["local_boring"], encoding="utf-8")
+    if "boringfile" in setup:
+        (prefs / "prefs").write_text("boringfile " + setup["boringfile"] + "\n", encoding="utf-8")
+    for name, content in setup.get("files", {}).items():
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+    env = {"HOME": str(tmp_path), "APPDATA": str(tmp_path)}
+    if "global_boring" in setup:
+        path = _global_boring_path(env)
+        path.parent.mkdir(parents=True)
+        path.write_text(setup["global_boring"], encoding="utf-8")
+    result = DarcsPortablePolicy(tmp_path, environment=env).explain(case["query"])
+    assert result.ignored is case["expected_boring"]

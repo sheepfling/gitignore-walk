@@ -51,7 +51,7 @@ SQLITE_AVAILABLE: Final[bool] = sqlite3 is not None
 SQLITE_REMEDY: Final[str] = "Use a Python build with sqlite3 for Fossil."
 
 _WORKSPACE_MARKERS: Final = _MARKERS["fossil"]
-_DEFAULT_INITIAL_EXCLUDES: Final = _WORKSPACE_MARKERS
+DEFAULT_INITIAL_EXCLUDES: Final = _WORKSPACE_MARKERS
 _EMPTY_PATHS: Final[frozenset[Path]] = frozenset()
 
 
@@ -156,7 +156,7 @@ class FossilIgnorePolicy(IgnorePolicy):
         self.timeout = timeout
         self._environment = dict(os.environ if environment is None else environment)
         self.membership_aware = membership_aware
-        excludes = _DEFAULT_INITIAL_EXCLUDES if initial_excludes is None else initial_excludes
+        excludes = DEFAULT_INITIAL_EXCLUDES if initial_excludes is None else initial_excludes
         self._initial_excludes = normalize_excludes(excludes)
         self.workspace_root: Path = _find_workspace_root(self.root)
         self._load_patterns()
@@ -278,7 +278,7 @@ class FossilIgnorePolicy(IgnorePolicy):
                 operation="settings",
                 path=str(self.workspace_root),
             )
-        return _parse_glob_list(result.stdout.decode("utf-8", errors="replace"))
+        return parse_glob_list(result.stdout.decode("utf-8", errors="replace"))
 
     def _load_membership(
         self,
@@ -428,8 +428,8 @@ class FossilIgnorePolicy(IgnorePolicy):
             _matches_glob(baseline, item) for item in self._initial_excludes
         ):
             return ()
-        prefixes = _path_prefixes(relative)
-        return _matching_patterns(prefixes, patterns)
+        prefixes = path_prefixes(relative)
+        return matching_patterns(prefixes, patterns)
 
     def _decision(
         self, path: Path, pattern: str | None, versioned_paths: frozenset[Path] | None = None
@@ -482,7 +482,7 @@ def _find_workspace_root(root: Path) -> Path:
     return workspace.root
 
 
-def _parse_glob_list(value: str) -> tuple[str, ...]:
+def parse_glob_list(value: str) -> tuple[str, ...]:
     """Split Fossil's ASCII whitespace/comma list while preserving quote-delimited patterns."""
     patterns: list[str] = []
     token: list[str] = []
@@ -515,10 +515,10 @@ def _parse_glob_list(value: str) -> tuple[str, ...]:
 
 def _matches_glob(path: str, pattern: str) -> bool:
     """Apply SQLite's case-sensitive GLOB operator to one path and one pattern."""
-    return bool(_matching_patterns((path,), (pattern,)))
+    return bool(matching_patterns((path,), (pattern,)))
 
 
-def _matching_patterns(paths: tuple[str, ...], patterns: tuple[str, ...]) -> tuple[str, ...]:
+def matching_patterns(paths: tuple[str, ...], patterns: tuple[str, ...]) -> tuple[str, ...]:
     """Return patterns matching any candidate path, preserving setting order."""
     if not paths or not patterns:
         return ()
@@ -536,7 +536,7 @@ def _matching_patterns(paths: tuple[str, ...], patterns: tuple[str, ...]) -> tup
         )
 
 
-def _path_prefixes(path: str) -> tuple[str, ...]:
+def path_prefixes(path: str) -> tuple[str, ...]:
     """Return a path and its directory prefixes from most specific to least specific."""
     parts = path.split("/")
     return tuple("/".join(parts[:index]) for index in range(len(parts), 0, -1))

@@ -2,20 +2,24 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Annotated, ClassVar, Literal
 
 from pydantic import Field
 
 from ._config import ConfigPath, InitialExcludes, MembershipAware, PolicyModel, Timeout
+from ._execution import BackendSelection, ExecutionModel, select_execution
 from ._paths import PathInput
 from ._schemes.jujutsu import JujutsuIgnoreError, JujutsuIgnorePolicy
+from ._schemes.jujutsu.native import JujutsuNativePolicy
 from .capabilities import BackendCapabilities
 from .runtime import DEFAULT_RUNTIME, PolicyRuntime
 
 __all__ = [
+    "JujutsuExecutionConfig",
     "JujutsuIgnoreError",
     "JujutsuIgnorePolicy",
+    "JujutsuNativePolicy",
     "JujutsuPolicyConfig",
     "JujutsuPolicySelection",
 ]
@@ -73,3 +77,41 @@ class JujutsuPolicySelection:
     )
     policy: JujutsuIgnorePolicy
     fallback_reason: None = field(default=None, init=False)
+
+
+class JujutsuExecutionConfig(ExecutionModel):
+    """Select client-free or client-backed Jujutsu evaluation explicitly."""
+
+    mode: Annotated[
+        Literal["jujutsu-portable", "jujutsu-native", "jujutsu-prefer-native"],
+        Field(description="Evaluator choice. Prefer-native falls back only for a missing client."),
+    ] = "jujutsu-native"
+
+    @property
+    def capabilities(self) -> BackendCapabilities:
+        """Describe the requested evaluator before checking client availability."""
+        if self.mode == "jujutsu-portable":
+            return replace(
+                JujutsuIgnorePolicy.capabilities,
+                client=None,
+                configuration_client=None,
+                configuration="none",
+                membership="none",
+            )
+        return JujutsuNativePolicy.capabilities
+
+    def select(
+        self, root: PathInput, *, runtime: PolicyRuntime = DEFAULT_RUNTIME
+    ) -> BackendSelection:
+        """Resolve the requested evaluator once for this root."""
+        excludes = (".jj",) if self.initial_excludes is None else self.initial_excludes
+        return select_execution(
+            self.mode,
+            runtime,
+            lambda: JujutsuIgnorePolicy(
+                root, environment=runtime.environment, initial_excludes=excludes
+            ),
+            lambda: JujutsuNativePolicy(
+                root, runtime=runtime, timeout=self.timeout, initial_excludes=excludes
+            ),
+        )

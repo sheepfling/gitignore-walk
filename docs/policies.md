@@ -29,32 +29,82 @@ settings, call `config.select(root)` and pass the result's `policy` to `IgnoreWa
 
 ## Who evaluates the rules?
 
-**Can I walk without a VCS executable?** Yes for Git portable, Mercurial, Perforce,
-Sapling and Jujutsu. Sapling and Jujutsu still need a workspace. See the
-[installation table](../README.md#choose-a-matching-policy) for prerequisites.
+Choose a scheme and an execution mode together, for example `perforce-portable`,
+`perforce-native` or `perforce-prefer-native`. All nine schemes accept these suffixes.
 
-**Can I delegate matching to the client?** Git lets you choose between two matchers.
-Darcs always asks the client for candidates. The other policies match locally, even
-when the client supplies rules, configuration or file status. The table shows what
-each client does and which features you can turn on.
+- **Portable** runs without a VCS executable. It can only use local rule sources
+  and settings available to that policy.
+- **Native** requires the named client. Some clients evaluate a pattern for any path.
+  Others report the files visible in a working tree. An inventory cannot predict
+  the status of a hypothetical file.
+- **Prefer native** selects the client when available. Only a missing executable
+  selects portable evaluation. A timeout, a broken installation or a failed
+  workspace query is an error. The selected policy stays fixed for the walk.
 
-| Backend                     | Default behavior                                                                                      | Optional client behavior                                                                         |
-| --------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| [Git](#git)                 | Choose local `GitPortablePolicy` or [`GitNativePolicy`](#git-native-matching) with `git check-ignore` | [Prefer native with explicit fallback](#prefer-git-with-an-explicit-fallback)                    |
-| [Mercurial](#mercurial)     | Match `.hgignore` locally                                                                             | `hg` reads configuration with `read_client_config=True` or reports membership                    |
-| [Subversion](#subversion)   | `svn` reads properties and checks working-copy status and externals. Match globs locally              | `svn` reports membership                                                                         |
-| [Perforce](#perforce)       | Match P4IGNORE rules locally                                                                          | `p4` reads configuration, discovers the workspace, filters the client view or reports membership |
-| [Fossil](#fossil)           | `fossil` reads settings. SQLite matches globs                                                         | `fossil` reports membership with JSON support                                                    |
-| [Breezy](#breezy)           | `brz` supplies defaults and version information. Match globs and regexes locally                      | `brz` reports membership                                                                         |
-| [Darcs](#darcs)             | `darcs` lists managed files and add candidates                                                        | None                                                                                             |
-| [Sapling](#sapling-example) | Match Git-compatible rules locally                                                                    | `sl` reports membership. `git` reads configuration in Git storage mode                           |
-| [Jujutsu](#jujutsu-example) | Match Git-compatible rules locally                                                                    | `jj` reads saved-tree membership. `git` reads configuration                                      |
+| Scheme                        | Portable input                                  | Native operation                                           |
+| ----------------------------- | ----------------------------------------------- | ---------------------------------------------------------- |
+| [`git`](#git)                 | Git rule files and exclusions                   | `git check-ignore --no-index`                              |
+| [`mercurial`](#mercurial)     | `.hgignore` and included rules                  | `hg debugignore`                                           |
+| [`subversion`](#subversion)   | Supplied directory properties and runtime globs | `svn status --no-ignore --xml` inventory                   |
+| [`perforce`](#perforce)       | Local P4IGNORE files                            | `p4 ignores -i` without a server query                     |
+| [`fossil`](#fossil)           | Versioned or supplied ignore-glob using SQLite  | `fossil test-glob @ignore-glob` with the effective setting |
+| [`breezy`](#breezy)           | `.bzrignore`, user rules and bundled defaults   | `brz ls --ignored --null` inventory                        |
+| [`darcs`](#darcs)             | Repository and user boring files                | `darcs whatsnew` and `darcs show files` inventory          |
+| [`sapling`](#sapling-example) | Git-compatible files in a Sapling workspace     | `sl debugignore`                                           |
+| [`jujutsu`](#jujutsu-example) | Git-compatible files in a Jujutsu workspace     | `jj file list` in an isolated workspace                    |
 
-Set `membership_aware=True` on a policy configuration that supports membership.
-For example, `MercurialPolicyConfig()` needs no executable, while
-`MercurialPolicyConfig(membership_aware=True)` also runs `hg status`. Both use the
-same matcher. A tracked file can match a rule and still appear in an included walk.
-Use `decision.ignored` for the rule match and `decision.membership` for tracking status.
+Use [decoded settings](configuration.md#choose-an-execution-mode) for a common interface.
+For typed construction, import the scheme's execution configuration directly.
+For example, in a Mercurial repository:
+
+```python
+from gitignore_walk.mercurial import MercurialExecutionConfig
+
+config = MercurialExecutionConfig(mode="mercurial-native")
+selection = config.select(".")
+print(selection.backend, selection.policy.is_ignored("build/output.txt"))
+```
+
+### Choosing between rules and inventory
+
+The original short modes (`mercurial`, `subversion`, `perforce`, `fossil`, `breezy`,
+`darcs`, `sapling` and `jujutsu`) retain their documented behavior below. Use these
+when you need optional membership, client configuration discovery or detailed
+local rule provenance. For example, `mercurial` with `membership-aware = true`
+uses local rules and asks `hg status` which files are tracked. `mercurial-native`
+asks Mercurial to evaluate rules directly. A tracked file can still match a rule.
+
+New native modes require a workspace except for Perforce. Inventory results can
+omit files beneath unversioned directories or treat tracked files as visible.
+For an explanation, check `decision.discovery_complete` and `policy.trace(path).complete`.
+Native clients need not return the winning pattern or a source line. Path-based
+text protocols reject line breaks in names when a result would be ambiguous.
+
+### Limits of the experimental modes
+
+- **Subversion** portable mode cannot discover working-copy properties. Supply
+  exported rules as shown in the [configuration example](configuration.md#choose-an-execution-mode).
+  Omitted property maps leave discovery incomplete. Use the short `subversion`
+  mode for property discovery and local rule explanations.
+- **Fossil** portable mode reads `.fossil-settings/ignore-glob` or an explicit
+  `ignore-glob` string. Without an explicit setting, repository and user overrides
+  are unknown. Native mode needs a client providing `test-glob`.
+- **Breezy** portable mode uses bundled Breezy 3.3 defaults and the host Python
+  regex engine. The short `breezy` mode queries the installed defaults and version.
+- **Darcs** portable mode combines repository and user boring files with a
+  configured `boringfile` inside the repository.
+  It handles Python-compatible extended regular expressions and ASCII digit
+  and alphabetic classes. It reports skipped expressions in diagnostics. Use
+  native Darcs for tracked membership and full client regex semantics.
+- **Jujutsu** native mode runs a disposable colocated repository for each walk
+  or query batch. It copies ignore sources and creates empty files at the scanned
+  paths. It never snapshots the user's working copy. Budget temporary space and
+  time proportional to the number of files. This measures new-file visibility,
+  without replicating tracked state, linked Git metadata or repository-specific
+  configuration. Use `jujutsu` with membership enabled to inspect the saved tree.
+- **Sapling** and **Mercurial** native modes require clients with `debugignore`.
+  Unrecognized responses raise a scheme error. **Perforce** native mode reads the
+  client's P4IGNORE configuration. Use `perforce` for server-backed view filtering.
 
 ## Git
 
@@ -148,17 +198,16 @@ walker = IgnoreWalker(selection.policy)
 ```
 
 `GitPortablePolicyConfig` selects portable Git rules. `GitNativePolicyConfig` requires Git.
-Only `GitPreferNativePolicyConfig` allows fallback.
-`MercurialPolicyConfig`, `SaplingPolicyConfig`, and `JujutsuPolicyConfig`
-explicitly select their schemes. The Git configs accept `initial_excludes`. Native modes also
+Use `GitPreferNativePolicyConfig` to allow fallback for Git.
+The Git configs accept `initial_excludes`. Native modes also
 accept `timeout`. Pass `environment` and `git_executable` through `PolicyRuntime` at selection.
 
 Selection happens immediately, before iteration. The result's `mode` records the requested config;
 `backend` records the resolver actually selected. Git selections use `"git-native"` or
 `"git-portable"`.
-Mercurial uses `"mercurial-python"`. Checking `mode` or `backend` narrows `policy` to its concrete
-type for static type checkers. The
-`fallback_reason` is `"git-executable-missing"` only on fallback, otherwise `None`. The library
+Checking the Git selection’s `backend` narrows `policy` to its concrete type for static
+type checkers. Git sets `fallback_reason` to `"git-executable-missing"` on fallback.
+The experimental schemes report `"executable-missing"`. Otherwise the value is `None`. The library
 does not log automatically; inspect `backend` or `fallback_reason` and report it at the level your
 application needs. The returned policy never switches backends during queries or walks. Permissions,
 timeouts, invalid repositories, broken configuration, and later subprocess failures remain errors.

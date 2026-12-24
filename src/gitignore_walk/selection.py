@@ -10,9 +10,10 @@ from typing import Annotated, Final, TypeAlias
 
 from pydantic import ConfigDict, Field, TypeAdapter
 
-from .breezy import BreezyPolicyConfig, BreezyPolicySelection
-from .darcs import DarcsPolicyConfig, DarcsPolicySelection
-from .fossil import FossilPolicyConfig, FossilPolicySelection
+from ._execution import BackendSelection
+from .breezy import BreezyExecutionConfig, BreezyPolicyConfig, BreezyPolicySelection
+from .darcs import DarcsExecutionConfig, DarcsPolicyConfig, DarcsPolicySelection
+from .fossil import FossilExecutionConfig, FossilPolicyConfig, FossilPolicySelection
 from .git import (
     GitNativePolicyConfig,
     GitNativePolicySelection,
@@ -20,33 +21,48 @@ from .git import (
     GitPortablePolicySelection,
     GitPreferNativePolicyConfig,
 )
-from .jujutsu import JujutsuPolicyConfig, JujutsuPolicySelection
-from .mercurial import MercurialPolicyConfig, MercurialPolicySelection
-from .perforce import PerforcePolicyConfig, PerforcePolicySelection
-from .sapling import SaplingPolicyConfig, SaplingPolicySelection
-from .subversion import SubversionPolicyConfig, SubversionPolicySelection
+from .jujutsu import JujutsuExecutionConfig, JujutsuPolicyConfig, JujutsuPolicySelection
+from .mercurial import MercurialExecutionConfig, MercurialPolicyConfig, MercurialPolicySelection
+from .perforce import PerforceExecutionConfig, PerforcePolicyConfig, PerforcePolicySelection
+from .sapling import SaplingExecutionConfig, SaplingPolicyConfig, SaplingPolicySelection
+from .subversion import SubversionExecutionConfig, SubversionPolicyConfig, SubversionPolicySelection
 
-__all__ = ["PolicyConfig", "PolicySelection", "dump_policy_config", "load_policy_config"]
+__all__ = [
+    "BackendSelection",
+    "PolicyConfig",
+    "PolicySelection",
+    "dump_policy_config",
+    "load_policy_config",
+]
 
 ConfigVariants: TypeAlias = (
     GitPortablePolicyConfig
     | GitNativePolicyConfig
     | GitPreferNativePolicyConfig
     | MercurialPolicyConfig
+    | MercurialExecutionConfig
     | PerforcePolicyConfig
+    | PerforceExecutionConfig
     | SubversionPolicyConfig
+    | SubversionExecutionConfig
     | FossilPolicyConfig
+    | FossilExecutionConfig
     | BreezyPolicyConfig
+    | BreezyExecutionConfig
     | DarcsPolicyConfig
+    | DarcsExecutionConfig
     | SaplingPolicyConfig
+    | SaplingExecutionConfig
     | JujutsuPolicyConfig
+    | JujutsuExecutionConfig
 )
 
 
 PolicyConfig: TypeAlias = Annotated[ConfigVariants, Field(discriminator="mode")]
 
 PolicySelection: TypeAlias = (
-    GitPortablePolicySelection
+    BackendSelection
+    | GitPortablePolicySelection
     | GitNativePolicySelection
     | MercurialPolicySelection
     | PerforcePolicySelection

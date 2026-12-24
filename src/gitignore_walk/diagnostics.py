@@ -9,13 +9,13 @@ from subprocess import TimeoutExpired
 from typing import Literal, TypeAlias, get_args
 
 from . import IgnoreDecision, IgnoreDiagnostic, IgnoreError, PathInput
+from ._execution import ExecutionModel
 from ._schemes.fossil.policy import SQLITE_AVAILABLE, SQLITE_REMEDY
 from .capabilities import BackendCapabilities, ClientRequirement, MembershipSupport
 from .discovery import Workspace, discover_workspaces
-from .fossil import FossilPolicyConfig
 from .git import GitPreferNativePolicyConfig
 from .runtime import DEFAULT_RUNTIME, PolicyRuntime
-from .selection import ConfigVariants, PolicyConfig, PolicySelection
+from .selection import ConfigVariants, PolicyConfig, PolicySelection, load_policy_config
 
 __all__ = [
     "BackendStatus",
@@ -120,7 +120,11 @@ def _status(config: PolicyConfig) -> BackendStatus:
         )
         if requirement.required and location is None:
             issues.append(_missing_client(requirement))
-    if isinstance(config, FossilPolicyConfig) and not SQLITE_AVAILABLE:
+    if (
+        config.capabilities.scheme == "fossil"
+        and config.capabilities.matching == "local"
+        and not SQLITE_AVAILABLE
+    ):
         issues.append(
             IgnoreDiagnostic(code="sqlite-unavailable", message=SQLITE_REMEDY, severity="error")
         )
@@ -135,14 +139,17 @@ def inspect_workspace(root: PathInput) -> WorkspaceReport:
     """
     workspaces = discover_workspaces(root)
     # The union owns the built-in list. Prefer-native is a selection strategy.
-    return WorkspaceReport(
-        workspaces=tuple(workspaces),
-        backends=tuple(
-            _status(config_type())
-            for config_type in get_args(ConfigVariants)
-            if config_type is not GitPreferNativePolicyConfig
-        ),
-    )
+    backends: list[BackendStatus] = []
+    for config_type in get_args(ConfigVariants):
+        if config_type is GitPreferNativePolicyConfig:
+            continue
+        if issubclass(config_type, ExecutionModel):
+            for mode in get_args(config_type.model_fields["mode"].annotation):
+                if not mode.endswith("-prefer-native"):
+                    backends.append(_status(load_policy_config({"mode": mode})))
+        else:
+            backends.append(_status(config_type()))
+    return WorkspaceReport(workspaces=tuple(workspaces), backends=tuple(backends))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

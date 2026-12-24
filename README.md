@@ -24,7 +24,13 @@ Git is the primary supported backend. The other eight are experimental.
 For `.gitignore` files in any directory, use `GitPortablePolicy`. To apply the
 user's Git configuration in a checkout, use `GitNativePolicy`.
 
-The table lists the default requirements. A workspace is a checkout or working tree.
+All nine schemes offer `-portable`, `-native` and `-prefer-native` modes.
+Use `load_policy_config({"mode": "mercurial-native"})` to select one by name.
+Portable modes run without a VCS executable. Some need exported settings to
+match a configured workspace. [Compare the modes](docs/policies.md#who-evaluates-the-rules)
+before choosing one for a scan.
+
+The table lists requirements for these policies. A workspace is a checkout or working tree.
 Membership checks tell you whether a file is under version control. Each policy
 links to its import and an example.
 
@@ -106,8 +112,22 @@ for path in IgnoreWalker(policy).iter_files():
     print(path.relative_to(policy.root))
 ```
 
-Only [`GitPreferNativePolicyConfig`](docs/policies.md#prefer-git-with-an-explicit-fallback)
-falls back to portable Git, and only when the Git executable is missing.
+To let an application choose the evaluator, pass a mode from configuration.
+In a Mercurial workspace, this example asks `hg` to match rules when installed.
+
+```python
+from gitignore_walk import IgnoreWalker
+from gitignore_walk.selection import load_policy_config
+
+config = load_policy_config({"mode": "mercurial-prefer-native"})
+selection = config.select(".")
+print(selection.backend, selection.fallback_reason)
+for path in IgnoreWalker(selection.policy).iter_files():
+    print(path.relative_to(selection.policy.root))
+```
+
+Only a missing executable triggers fallback. A broken client or invalid workspace
+raises an error. For a directory without a repository, use `mercurial-portable`.
 
 ### Try rules without creating files
 

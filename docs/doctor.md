@@ -31,6 +31,10 @@ for backend in report.backends:
         print(issue.code, issue.message)
 ```
 
+The report lists portable and native modes separately, alongside the original
+short modes. A prefer-native strategy chooses between those evaluators at selection
+time. Use `check_policy` with a representative file to test that choice.
+
 Here `available` means the default policy has its local prerequisites. An optional
 client can be absent while local matching works. A present executable can still
 fail in the chosen workspace. For example, Mercurial needs `hg` for membership

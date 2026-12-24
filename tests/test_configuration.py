@@ -22,7 +22,20 @@ class _RepoSettings(BaseModel):
 def test_all_policy_modes_round_trip_through_consumer_schema() -> None:
     schema = TypeAdapter(PolicyConfig).json_schema()
     modes = schema["discriminator"]["mapping"]
-    assert len(modes) == 11
+    for scheme in (
+        "git",
+        "mercurial",
+        "subversion",
+        "perforce",
+        "breezy",
+        "darcs",
+        "fossil",
+        "sapling",
+        "jujutsu",
+    ):
+        assert {
+            f"{scheme}-{kind}" for kind in ("native", "portable", "prefer-native")
+        } <= modes.keys()
     for mode in modes:
         config = load_policy_config(MappingProxyType({"mode": mode}))
         assert config.mode == mode

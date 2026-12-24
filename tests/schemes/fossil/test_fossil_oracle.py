@@ -13,8 +13,8 @@ import pytest
 
 from gitignore_walk import IgnoreWalker
 from gitignore_walk._schemes.fossil import policy as fossil_policy_module
-from gitignore_walk._schemes.fossil.policy import _matches_glob, _parse_glob_list
-from gitignore_walk.fossil import FossilIgnorePolicy
+from gitignore_walk._schemes.fossil.policy import _matches_glob, parse_glob_list
+from gitignore_walk.fossil import FossilIgnorePolicy, FossilPortablePolicy
 from tests.oracles.expectations import ORACLES, load_profiles
 
 ORACLE_ROOT = ORACLES / "fossil"
@@ -170,6 +170,8 @@ def test_fossil_policy_matches_captured_ignore_decisions(
     policy = FossilIgnorePolicy(root, environment={"PATH": ""})
 
     assert policy.explain(query).ignored is case["expected_candidate"]
+    portable = FossilPortablePolicy(root, ignore_glob=setting)
+    assert portable.is_ignored(query) is case["expected_candidate"]
 
 
 @pytest.mark.parametrize("profile", CAPTURE_FILES)
@@ -362,6 +364,6 @@ def test_fossil_tokenizer_probes_match_captured_observations(
     probes = observation["setting_probes"]
     assert probes
     for probe in probes:
-        patterns = _parse_glob_list(probe["value"])
+        patterns = parse_glob_list(probe["value"])
         actual = any(_matches_glob(probe["query"], pattern) for pattern in patterns)
         assert actual is probe["observed_ignored"], probe

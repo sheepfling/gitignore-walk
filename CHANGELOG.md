@@ -38,6 +38,9 @@ for runnable Git and Mercurial examples.
 
 ### Added
 
+- [Portable, native and prefer-native modes](docs/policies.md#who-evaluates-the-rules)
+  for all nine schemes. The eight experimental backends retain their short modes.
+  Client inventories, portable rule sets and native matching have different limits.
 - [Workspace discovery and diagnostics](docs/doctor.md) for offline client inventories,
   explicit policy checks and reusable selections.
 - Portable Git supports explicit ASCII case-insensitive matching with `case_sensitive=False`.
@@ -65,8 +68,8 @@ for runnable Git and Mercurial examples.
   for connected Perforce queries separately through `PolicyRuntime`.
 - Use `config.select(root)` for a single scheme. Use the `PolicyConfig` and `PolicySelection`
   unions in `gitignore_walk.selection` when handling multiple schemes.
-  Only `GitPreferNativePolicyConfig` supports fallback, and only if Git is missing.
-- Mercurial matching remains local and portable. Reading Mercurial's configured `ui.ignore` list is
+  Each `-prefer-native` mode falls back only if its executable is missing.
+- The short `mercurial` mode matches locally. Reading the configured `ui.ignore` list is
   opt-in and requires the `hg` executable. Ignore decisions describe rule matches, not tracked or
   versioned membership.
 - Breezy evaluates equal-priority ignore rules in the captured source order: global ignore file,

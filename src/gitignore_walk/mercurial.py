@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Annotated, ClassVar, Literal
 
 from pydantic import Field
@@ -14,14 +14,18 @@ from ._config import (
     PolicyModel,
     Timeout,
 )
+from ._execution import BackendSelection, ExecutionModel, select_execution
 from ._paths import PathInput
 from ._schemes.mercurial import MercurialIgnoreError, MercurialIgnorePolicy
+from ._schemes.mercurial.native import MercurialNativePolicy
 from .capabilities import BackendCapabilities
 from .runtime import DEFAULT_RUNTIME, PolicyRuntime
 
 __all__ = [
+    "MercurialExecutionConfig",
     "MercurialIgnoreError",
     "MercurialIgnorePolicy",
+    "MercurialNativePolicy",
     "MercurialPolicyConfig",
     "MercurialPolicySelection",
 ]
@@ -78,3 +82,41 @@ class MercurialPolicySelection:
     backend: Literal["mercurial-python"] = field(default="mercurial-python", init=False)
     policy: MercurialIgnorePolicy
     fallback_reason: None = field(default=None, init=False)
+
+
+class MercurialExecutionConfig(ExecutionModel):
+    """Select client-free or client-backed Mercurial evaluation explicitly."""
+
+    mode: Annotated[
+        Literal["mercurial-portable", "mercurial-native", "mercurial-prefer-native"],
+        Field(description="Evaluator choice. Prefer-native falls back only for a missing client."),
+    ] = "mercurial-native"
+
+    @property
+    def capabilities(self) -> BackendCapabilities:
+        """Describe the requested evaluator before checking client availability."""
+        if self.mode == "mercurial-portable":
+            return replace(
+                MercurialIgnorePolicy.capabilities,
+                client=None,
+                configuration_client=None,
+                configuration="none",
+                membership="none",
+            )
+        return MercurialNativePolicy.capabilities
+
+    def select(
+        self, root: PathInput, *, runtime: PolicyRuntime = DEFAULT_RUNTIME
+    ) -> BackendSelection:
+        """Resolve the requested evaluator once for this root."""
+        excludes = (".hg",) if self.initial_excludes is None else self.initial_excludes
+        return select_execution(
+            self.mode,
+            runtime,
+            lambda: MercurialIgnorePolicy(
+                root, environment=runtime.environment, initial_excludes=excludes
+            ),
+            lambda: MercurialNativePolicy(
+                root, runtime=runtime, timeout=self.timeout, initial_excludes=excludes
+            ),
+        )

@@ -42,8 +42,8 @@ SUBVERSION_CLIENT: Final = ClientRequirement(
     features=("membership_aware",),
 )
 
-_DEFAULT_INITIAL_EXCLUDES: Final = (".svn",)
-_DEFAULT_GLOBAL_IGNORES: Final = (
+DEFAULT_INITIAL_EXCLUDES: Final = (".svn",)
+DEFAULT_GLOBAL_IGNORES: Final = (
     "*.o",
     "*.lo",
     "*.la",
@@ -63,12 +63,12 @@ _DEFAULT_GLOBAL_IGNORES: Final = (
     ".DS_Store",
     "[Tt]humbs.db",
 )
-_IGNORE_PROPERTY: Final = "svn:ignore"
-_GLOBAL_IGNORE_PROPERTY: Final = "svn:global-ignores"
+IGNORE_PROPERTY: Final = "svn:ignore"
+GLOBAL_IGNORE_PROPERTY: Final = "svn:global-ignores"
 
 
 @dataclass(frozen=True, slots=True)
-class _SvnRule:
+class SvnRule:
     """One native-discovered Subversion glob and its versioned property source."""
 
     source: str
@@ -82,7 +82,7 @@ class _SvnPropertySnapshot:
     """Ignore properties and optional membership observed in one working-copy query."""
 
     workspace_root: Path
-    rules: tuple[_SvnRule, ...]
+    rules: tuple[SvnRule, ...]
     versioned_paths: frozenset[Path] = frozenset()
     unversioned_paths: frozenset[Path] = frozenset()
     excluded_roots: frozenset[Path] = frozenset()
@@ -180,7 +180,7 @@ class SubversionIgnorePolicy(IgnorePolicy):
         timeout: float = 30.0,
         membership_aware: bool = False,
         global_ignores: Sequence[str] = (),
-        initial_excludes: Sequence[str] = _DEFAULT_INITIAL_EXCLUDES,
+        initial_excludes: Sequence[str] = DEFAULT_INITIAL_EXCLUDES,
     ) -> None:
         """Bind a caller root to a working copy and load its ignore rules.
 
@@ -331,7 +331,7 @@ class SubversionIgnorePolicy(IgnorePolicy):
 
     def _matching_rules_from_snapshots(
         self, target: Path, snapshots: Sequence[_SvnPropertySnapshot]
-    ) -> tuple[_SvnRule, ...]:
+    ) -> tuple[SvnRule, ...]:
         applicable = tuple(
             snapshot for snapshot in snapshots if target.is_relative_to(snapshot.workspace_root)
         )
@@ -343,7 +343,7 @@ class SubversionIgnorePolicy(IgnorePolicy):
             for snapshot in applicable
             for rule in self._matching_rules(target, snapshot)
             if snapshot.workspace_root == deepest_root
-            or rule.property_name not in (_IGNORE_PROPERTY, _GLOBAL_IGNORE_PROPERTY)
+            or rule.property_name not in (IGNORE_PROPERTY, GLOBAL_IGNORE_PROPERTY)
         )
         return tuple(dict.fromkeys(rules))
 
@@ -464,7 +464,7 @@ class SubversionIgnorePolicy(IgnorePolicy):
                 operation="proplist",
                 path=str(query_root),
             ) from error
-        rules: list[_SvnRule] = []
+        rules: list[SvnRule] = []
         for target in document.findall("./target"):
             relative = target.attrib.get("path", ".").replace("\\", "/")
             inherited = target.findall("./inherited_property")
@@ -479,11 +479,11 @@ class SubversionIgnorePolicy(IgnorePolicy):
             scope = scope_path.as_posix() or "."
             for prop in explicit:
                 name = prop.attrib.get("name", "")
-                if name not in (_IGNORE_PROPERTY, _GLOBAL_IGNORE_PROPERTY):
+                if name not in (IGNORE_PROPERTY, GLOBAL_IGNORE_PROPERTY):
                     continue
                 for pattern in split_svn_property_patterns(prop.text or ""):
                     rules.append(
-                        _SvnRule(
+                        SvnRule(
                             source=str(query_root / scope_path),
                             scope=scope,
                             property_name=name,
@@ -492,7 +492,7 @@ class SubversionIgnorePolicy(IgnorePolicy):
                     )
             for prop in inherited:
                 name = prop.attrib.get("name", "")
-                if name not in (_GLOBAL_IGNORE_PROPERTY,):
+                if name not in (GLOBAL_IGNORE_PROPERTY,):
                     continue
                 if not relative:
                     raise SubversionIgnoreError(
@@ -501,7 +501,7 @@ class SubversionIgnorePolicy(IgnorePolicy):
                     )
                 for pattern in split_svn_property_patterns(prop.text or ""):
                     rules.append(
-                        _SvnRule(
+                        SvnRule(
                             source=relative,
                             scope=".",
                             property_name=name,
@@ -558,11 +558,11 @@ class SubversionIgnorePolicy(IgnorePolicy):
                 source = target.attrib.get("path", "")
                 for prop in target.findall("./inherited_property"):
                     name = prop.attrib.get("name", "")
-                    if name != _GLOBAL_IGNORE_PROPERTY:
+                    if name != GLOBAL_IGNORE_PROPERTY:
                         continue
                     for pattern in split_svn_property_patterns(prop.text or ""):
                         rules.append(
-                            _SvnRule(
+                            SvnRule(
                                 source=source,
                                 scope=switched_path,
                                 property_name=name,
@@ -572,11 +572,11 @@ class SubversionIgnorePolicy(IgnorePolicy):
         runtime_ignores = load_runtime_global_ignores(
             config_dir=self.config_dir,
             environment=self._environment,
-            default_patterns=_DEFAULT_GLOBAL_IGNORES,
+            default_patterns=DEFAULT_GLOBAL_IGNORES,
         )
         for pattern in runtime_ignores.patterns:
             rules.append(
-                _SvnRule(
+                SvnRule(
                     source=runtime_ignores.source,
                     scope=".",
                     property_name="global-ignores",
@@ -586,7 +586,7 @@ class SubversionIgnorePolicy(IgnorePolicy):
         for pattern in self._global_ignores:
             if pattern:
                 rules.append(
-                    _SvnRule(
+                    SvnRule(
                         source="caller-supplied Subversion global-ignores",
                         scope=".",
                         property_name="global-ignores",
@@ -712,7 +712,7 @@ class SubversionIgnorePolicy(IgnorePolicy):
         decision_snapshot = max(applicable, key=lambda item: len(item.workspace_root.parts))
         return self._decision(path, matches[0] if matches else None, decision_snapshot)
 
-    def _matching_rules(self, target: Path, snapshot: _SvnPropertySnapshot) -> tuple[_SvnRule, ...]:
+    def _matching_rules(self, target: Path, snapshot: _SvnPropertySnapshot) -> tuple[SvnRule, ...]:
         try:
             relative = target.relative_to(snapshot.workspace_root).as_posix()
         except ValueError:
@@ -722,10 +722,10 @@ class SubversionIgnorePolicy(IgnorePolicy):
             return ()
         basename = components[-1]
         parent_parts = components[:-1]
-        matched: list[_SvnRule] = []
+        matched: list[SvnRule] = []
         for rule in snapshot.rules:
             scope_parts = () if rule.scope == "." else tuple(rule.scope.split("/"))
-            if rule.property_name == _IGNORE_PROPERTY:
+            if rule.property_name == IGNORE_PROPERTY:
                 applies = parent_parts == scope_parts
             else:
                 applies = (
@@ -740,7 +740,7 @@ class SubversionIgnorePolicy(IgnorePolicy):
         return tuple(matched)
 
     def _decision(
-        self, path: Path, rule: _SvnRule | None, snapshot: _SvnPropertySnapshot
+        self, path: Path, rule: SvnRule | None, snapshot: _SvnPropertySnapshot
     ) -> IgnoreDecision:
         relative = path.relative_to(self.root).as_posix()
         baseline = next(
