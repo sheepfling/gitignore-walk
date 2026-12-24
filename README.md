@@ -13,9 +13,14 @@ the root and the ignore rules. Changing schemes only changes how you construct t
 
 ## Quick start
 
-These examples use the 0.0.3 API. From this checkout, run
-`python -m pip install .` with Python 3.10 or newer. If you use `GitIgnoreWalker` from
-0.0.2, see the [migration guide](CHANGELOG.md#moving-from-002-to-003).
+Install the 0.0.3 release with Python 3.10 or newer.
+
+```sh
+python -m pip install gitignore-walk==0.0.3
+```
+
+To try this checkout before publication, run `python -m pip install .` from its root.
+If you use `GitIgnoreWalker` from 0.0.2, see the [migration guide](CHANGELOG.md#moving-from-002-to-003).
 
 ### List files in a project
 

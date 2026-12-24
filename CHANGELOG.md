@@ -2,7 +2,7 @@
 
 Notable user-facing changes are recorded here.
 
-## Unreleased
+## 0.0.3
 
 ### Moving from 0.0.2 to 0.0.3
 
@@ -47,11 +47,12 @@ for runnable Git and Mercurial examples.
 - Initial read-only Sapling and Jujutsu policies for captured Git-compatible ignore sources,
   with separate workspace discovery and typed selection. Captured cases also cover directory
   negation barriers, child re-inclusion, root anchoring, and recursive `**` patterns.
-- Native-oracle fixtures and profile-specific result captures for matching, discovery, and walking.
+- Reviewed expectations for matching, discovery and walking. Raw captures stay in CI artifacts.
 
 ### Selection and compatibility
 
-- VCS selection is explicit. `select_policy(root, config)` requires a tagged config.
+- Use `config.select(root)` for a single scheme. The optional `gitignore_walk.selection` module
+  loads all built-in schemes for applications that need `select_policy(root, config)`.
   Only `GitPreferNativePolicyConfig` supports fallback, and only if Git is missing.
 - Mercurial matching remains local and portable. Reading Mercurial's configured `ui.ignore` list is
   opt-in and requires the `hg` executable. Ignore decisions describe rule matches, not tracked or

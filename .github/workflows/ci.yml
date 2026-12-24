@@ -458,7 +458,7 @@ jobs:
               )
               nested = json.loads(nested_path.read_text(encoding="utf-8"))
               assert nested["status"] == "captured", nested
-              assert nested["client"]["version"] == "2.18.5 (release)"
+              assert nested["client"]["darcs"] == "2.18.5 (release)"
               assert expected_architecture in nested["client"]["platform"]
               assert nested["case"]["candidate_matches_native"] is True
               assert nested["case"]["native_matches_expected"] is True
