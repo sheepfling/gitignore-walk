@@ -60,7 +60,7 @@ def resolve_core_excludes_file(
         )
     if not value:
         return None
-    return Path(os.fsdecode(value)).expanduser()
+    return root / Path(os.fsdecode(value)).expanduser()
 
 
 def _environment_with_git_dir(

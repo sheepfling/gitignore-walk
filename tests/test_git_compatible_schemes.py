@@ -861,6 +861,13 @@ def test_compatible_scheme_discovers_remote_url_conditional_include(
     repository_selection = config.select(root)
     assert repository_selection.policy.explain("configured.repository").ignored is True
 
+    relative_ignore = root / "workspace.ignore"
+    relative_ignore.write_text("*.workspace\n", encoding="utf-8")
+    _set_git_config(git_dir, "core.excludesFile", relative_ignore.name)
+    decision = config.select(root).policy.explain("configured.workspace")
+    assert decision.ignored
+    assert decision.source == f"user-global excludes {relative_ignore}"
+
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="Git config discovery needs git")
 @pytest.mark.parametrize(

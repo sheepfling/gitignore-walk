@@ -109,6 +109,8 @@ class _BreezyWalkSession:
         return self._policy.should_select_file(target)
 
     def can_prune_ignored_directory(self, target: Path, decision: IgnoreDecision) -> bool:
+        if self._membership is not None:
+            return False
         return self._policy._can_prune(target, decision, self._snapshot)
 
 

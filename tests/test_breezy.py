@@ -591,3 +591,20 @@ def test_pruned_descendants_belong_to_ignored_walk(breezy_root: Path, topdown: b
     for top in (breezy_root, child.parent.parent, child.parent):
         assert child not in walker.iter_files(top, topdown=topdown)
         assert child in walker.iter_files(top, topdown=topdown, selection="ignored")
+
+
+@pytest.mark.parametrize("topdown", [True, False])
+def test_walk_keeps_tracked_files_under_ignored_parents(breezy_root: Path, topdown: bool) -> None:
+    """A file-only membership snapshot must protect tracked descendants from pruning."""
+    (breezy_root / ".bzrignore").write_text("cache\n*.tmp\n", encoding="utf-8")
+    cache = breezy_root / "cache"
+    cache.mkdir()
+    tracked = cache / "tracked.txt"
+    tracked.touch()
+    ignored = cache / "other.tmp"
+    ignored.touch()
+    policy = BreezyIgnorePolicy(breezy_root, environment={}, membership_aware=True)
+    walker = IgnoreWalker(policy)
+    with patch.object(policy, "_load_membership", return_value=frozenset({"cache/tracked.txt"})):
+        assert tracked in walker.iter_files(topdown=topdown)
+        assert list(walker.iter_files(topdown=topdown, selection="ignored")) == [ignored]
