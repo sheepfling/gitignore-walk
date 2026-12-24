@@ -10,17 +10,17 @@ from types import ModuleType
 
 import pytest
 
-from gitignore_walk import (
-    SubversionIgnoreError,
-    SubversionIgnorePolicy,
-    SubversionPolicyConfig,
-    SubversionPolicySelection,
-    select_policy,
-)
 from gitignore_walk._schemes.subversion import _config
 from gitignore_walk._schemes.subversion._glob import (
     matches_svn_glob,
     split_svn_property_patterns,
+)
+from gitignore_walk.selection import select_policy
+from gitignore_walk.subversion import (
+    SubversionIgnoreError,
+    SubversionIgnorePolicy,
+    SubversionPolicyConfig,
+    SubversionPolicySelection,
 )
 
 INFO_XML = b"<info><entry><wc-info><wcroot-abspath>{root}</wcroot-abspath></wc-info></entry></info>"

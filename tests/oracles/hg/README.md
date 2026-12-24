@@ -29,8 +29,8 @@ cases have 71 matching closed observations and two open native-client errors; al
 fixtures match. A hosted Ubuntu x86_64 capture records Mercurial 6.7.2 from
 the native Linux CI job. A supplementary Ubuntu 24.04 x86_64 container capture of the same 6.7.2
 client extends its config-precedence coverage; the container uses LinuxKit's x86_64 kernel.
-The hosted runner's full 73-case capture is retained as
-`results/hg-6.7.2-ubuntu-24.04-x86_64.json` and replayed by the Mercurial test suite: 71 closed
+The hosted runner’s 73-case profile is retained as
+`hg-6.7.2-ubuntu-24.04-x86_64.json` and replayed by the Mercurial test suite: 71 closed
 observations match the policy, and the include-cycle and nested-subinclude client errors remain open.
 The current Mercurial 7.2.4 Windows profile is installed from a checksum-pinned
 CPython 3.12 wheel; the Windows job also runs the focused membership-transition test against that
@@ -87,7 +87,7 @@ x86_64, and Mercurial 7.0.1 on Debian 13 Linux aarch64 and x86_64. The POSIX cap
 the platform's supported variable syntax.
 The full Mercurial test module passes in Debian 13 Linux aarch64 and x86_64 containers.
 
-The reviewed historical Windows capture is committed in `results/hg-7.1.2-windows-x86_64.json`: 60 closed
+The reviewed historical Windows capture is committed in `hg-7.1.2-windows-x86_64.json`: 60 closed
 boolean comparisons and the structured invalid-syntax result match, with no differing closed
 result; four path probes skip for platform constraints. The include-cycle observation remains the
 documented safe divergence. The nested-subinclude case is also captured here: Mercurial raises
@@ -100,13 +100,13 @@ confirm the unignored result. Four path probes remain explicitly skipped for POS
 reserved/backslash filenames, and POSIX unreadable-file permissions. The Windows client emits
 `skipping unreadable pattern file ...: Invalid argument` for file and directory symlink sources;
 the library now marks those sources unavailable and leaves their paths unignored. The walk capture
-is in `results/hg-walk-7.1.2-windows-x86_64.json`; all six fixtures match, including the repeated
+is in `hg-walk-7.1.2-windows-x86_64.json`; all six fixtures match, including the repeated
 source under two symlink scopes, whose paths remain unknown because Windows Mercurial does not read
 the symlinked sources. The remaining skips leave POSIX-specific behavior unverified on Windows.
 Mercurial 7.2.4 on Windows captures 73 policy cases: 67 closed observations match, six remain open,
 and four are skipped because their fixtures require POSIX behavior. Its full ignored/unknown walk
-profile matches all six fixtures. Results are in `results/hg-7.2.4-windows-x86_64.json` and
-`results/hg-walk-7.2.4-windows-x86_64.json`; the regression suite replays both captures.
+profile matches all six fixtures. Results are in `hg-7.2.4-windows-x86_64.json` and
+`hg-walk-7.2.4-windows-x86_64.json`; the regression suite replays both captures.
 
 The `oracle-hg` command also probes repository-config trust on POSIX. It creates a temporary
 repository whose `.hg/hgrc` enables one ignore file, observes the file as owned by the
@@ -133,7 +133,7 @@ The local native gate validates either the known `ProgrammingError` profile or a
 that restores versioned membership, and requires the policy to agree with native status. Native CI
 captures Mercurial 7.0.1 on Debian 13 x86_64 and ARM64, plus the pinned Mercurial 7.2.4 client on
 Windows. The Windows 7.2.4 `ProgrammingError` profile is versioned as
-`results/hg-sparse-refresh-7.2.4-windows-x86_64.json`; it records the resulting `?` status and the
+`hg-sparse-refresh-7.2.4-windows-x86_64.json`; it records the resulting `?` status and the
 matching `unversioned` policy membership. This probe only uses a fresh temporary repository.
 
 The six walk fixtures cover
@@ -149,10 +149,8 @@ discovery cases, and writes the raw command output to the ignored
 `capture.local.json`. Client failures and unmatched output remain visible per case; a missing client
 is recorded as `skipped`, never as a pass. Do not run this oracle against a real working copy.
 
-Committed files in `results/` retain normalized output, the client/platform profile, candidate
-comparison, and hashes of the normalized stdout/stderr. Normalization only replaces the random
-temporary repository and home paths. Raw local output is retained by the runner for auditing that
-normalization.
+The regression suite reads `expected.json` by profile name. It retains the observed fields
+used by the tests. The local runner preserves full command output for investigation.
 
 `walk_cases.json` defines native ignored-file enumerations captured on macOS with Mercurial 7.2.4,
 hosted Ubuntu x86_64 with Mercurial 6.7.2, and Debian 13 Linux on aarch64 and x86_64 with

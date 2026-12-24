@@ -8,7 +8,8 @@ from typing import Any
 
 import pytest
 
-from gitignore_walk import BreezyIgnorePolicy, IgnoreWalker
+from gitignore_walk import IgnoreWalker
+from gitignore_walk.breezy import BreezyIgnorePolicy
 from tests.oracles.breezy.run import (
     _capture_profile_name,
     _client_python_version,
@@ -20,6 +21,7 @@ from tests.oracles.breezy.source_precedence import (
 )
 
 ORACLE_ROOT = Path(__file__).parent / "oracles" / "breezy"
+EXPECTED = json.loads((ORACLE_ROOT / "expected.json").read_text(encoding="utf-8"))
 CASES = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))["cases"]
 CAPTURE_FILES = (
     "brz-3.3.24-macos-arm64.json",
@@ -28,17 +30,13 @@ CAPTURE_FILES = (
     "brz-3.3.24-windows-x86_64-py312.json",
     "brz-3.3.11-linux-x86_64-py313.json",
 )
-CAPTURES: dict[str, dict[str, Any]] = {
-    name: json.loads((ORACLE_ROOT / "results" / name).read_text(encoding="utf-8"))
-    for name in CAPTURE_FILES
-}
+CAPTURES: dict[str, dict[str, Any]] = {name: EXPECTED[name] for name in CAPTURE_FILES}
 NESTED_TREE_BOUNDARY_CAPTURE_FILES = (
     "brz-nested-tree-boundary-3.3.24-macos-arm64.json",
     "brz-nested-tree-boundary-3.3.24-ubuntu24.04-linuxkit-x86_64-py312.json",
 )
 NESTED_TREE_BOUNDARY_CAPTURES = {
-    name: json.loads((ORACLE_ROOT / "results" / name).read_text(encoding="utf-8"))
-    for name in NESTED_TREE_BOUNDARY_CAPTURE_FILES
+    name: EXPECTED[name] for name in NESTED_TREE_BOUNDARY_CAPTURE_FILES
 }
 
 

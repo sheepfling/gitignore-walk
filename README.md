@@ -22,7 +22,8 @@ These examples use the 0.0.3 API. From this checkout, run
 Run this from the directory you want to scan.
 
 ```python
-from gitignore_walk import GitPortablePolicy, IgnoreWalker
+from gitignore_walk import IgnoreWalker
+from gitignore_walk.git import GitPortablePolicy
 
 policy = GitPortablePolicy(".")
 walker = IgnoreWalker(policy)
@@ -37,7 +38,7 @@ results. To scan just an existing `src` directory, use `walker.iter_files(top="s
 ### Check one path
 
 ```python
-from gitignore_walk import is_gitignored
+from gitignore_walk.git import is_gitignored
 
 print(is_gitignored(".", "build/output.log"))
 ```
@@ -50,7 +51,7 @@ reuse a `GitPortablePolicy` or the walker's `policy` attribute.
 This example has the same result in any directory. It checks only the rules you supply.
 
 ```python
-from gitignore_walk import matches_gitignore, parse_gitignore
+from gitignore_walk.git import matches_gitignore, parse_gitignore
 
 rules = parse_gitignore(["*.log", "!keep.log"], source="example")
 for name in ["debug.log", "keep.log", "main.py"]:
@@ -88,18 +89,28 @@ To scan a Mercurial tree, run this from its root.
 The portable policy reads `.hgignore` without invoking `hg`.
 
 ```python
-from gitignore_walk import IgnoreWalker, MercurialPolicyConfig, select_policy
+from gitignore_walk import IgnoreWalker
+from gitignore_walk.mercurial import MercurialIgnorePolicy
 
-policy = select_policy(".", MercurialPolicyConfig()).policy
+policy = MercurialIgnorePolicy(".")
 for path in IgnoreWalker(policy).iter_files():
     print(path.relative_to(policy.root))
 ```
 
-For a Subversion working copy, use `SubversionPolicyConfig()` from the same package.
+For a Subversion working copy, import `SubversionIgnorePolicy` from `gitignore_walk.subversion`.
 That policy needs the `svn` executable to read properties. Select the format explicitly.
 The walker does not guess it from the working directory.
 
 ## Policies and backends
+
+The wheel includes all nine backends and requires no third-party Python packages.
+Import the walker from `gitignore_walk` and your policy from its own module. Choose
+`gitignore_walk.git`, `.mercurial`, `.subversion`, `.perforce`, `.fossil`, `.breezy`,
+`.darcs`, `.sapling` or `.jujutsu`. Sapling and Jujutsu reuse the Git matcher.
+
+Install native clients separately only for the [features that need them](#choose-a-matching-policy).
+For example, portable Git needs no client, native Git needs `git`, and Subversion needs `svn`.
+Python package extras do not install these system executables.
 
 For Git, two policies let applications choose whether to use the bundled evaluator or Git itself:
 
@@ -139,7 +150,8 @@ remaining conformance work.
 When you need Git's actual configured ignore behavior:
 
 ```python
-from gitignore_walk import GitNativePolicy, IgnoreWalker
+from gitignore_walk import IgnoreWalker
+from gitignore_walk.git import GitNativePolicy
 
 policy = GitNativePolicy("/path/to/checkout")
 
@@ -179,9 +191,10 @@ Use `GitNativePolicyConfig` when Git is required.
 ```python
 import logging
 
-from gitignore_walk import GitPreferNativePolicyConfig, IgnoreWalker, select_policy
+from gitignore_walk import IgnoreWalker
+from gitignore_walk.git import GitPreferNativePolicyConfig
 
-selection = select_policy("/path/to/checkout", GitPreferNativePolicyConfig())
+selection = GitPreferNativePolicyConfig().select("/path/to/checkout")
 if selection.fallback_reason is not None:
     logging.getLogger(__name__).warning(
         "Using %s after fallback: %s", selection.backend, selection.fallback_reason
@@ -295,9 +308,10 @@ client's version-specific built-in ignore rules, then evaluates those defaults a
 standard user ignore file and the working tree's root `.bzrignore`:
 
 ```python
-from gitignore_walk import BreezyPolicyConfig, IgnoreWalker, select_policy
+from gitignore_walk import IgnoreWalker
+from gitignore_walk.breezy import BreezyPolicyConfig
 
-selection = select_policy("/path/to/breezy/checkout", BreezyPolicyConfig())
+selection = BreezyPolicyConfig().select("/path/to/breezy/checkout")
 walker = IgnoreWalker(selection.policy)
 
 for decision in selection.policy.explain_many(["build/output.tmp", "src/main.py"]):
@@ -345,9 +359,9 @@ checkout root from `_FOSSIL_` or `.fslckout`, asks Fossil for the effective sett
 versioned/local/global precedence), and evaluates patterns locally with SQLite `GLOB` semantics:
 
 ```python
-from gitignore_walk import FossilPolicyConfig, select_policy
+from gitignore_walk.fossil import FossilPolicyConfig
 
-selection = select_policy("/path/to/fossil/checkout", FossilPolicyConfig())
+selection = FossilPolicyConfig().select("/path/to/fossil/checkout")
 for decision in selection.policy.explain_many(["build/output.tmp", "src/main.py"]):
     print(decision.path, decision.ignored, decision.pattern)
 ```
@@ -386,15 +400,13 @@ The policy also asks `svn proplist --show-inherited-props` for `svn:global-ignor
 repository ancestors above the working-copy root; the source URL is retained in each decision.
 
 ```python
-from gitignore_walk import IgnoreWalker, SubversionPolicyConfig, select_policy
+from gitignore_walk import IgnoreWalker
+from gitignore_walk.subversion import SubversionPolicyConfig
 
-selection = select_policy(
-    "/path/to/subversion/working-copy",
-    SubversionPolicyConfig(
-        config_dir="/path/to/svn-config",
-        global_ignores=["*.local-cache"],
-    ),
-)
+selection = SubversionPolicyConfig(
+    config_dir="/path/to/svn-config",
+    global_ignores=["*.local-cache"],
+).select("/path/to/subversion/working-copy")
 walker = IgnoreWalker(selection.policy)
 
 for decision in selection.policy.explain_many(["build/output.tmp", "src/main.py"]):
@@ -408,8 +420,10 @@ Windows. If no discovered config defines `global-ignores`, Subversion's built-in
 is used; an explicit empty value disables that list. The `global_ignores` field adds patterns to the
 effective configured or built-in set.
 
-`select_policy(root, config)` requires an explicit configuration. You can also construct
-a policy directly when you know which backend to use.
+Construct a policy directly for simple use. Call `config.select(root)` when you need to
+inspect the selected backend. Applications that handle every built-in configuration can
+import `PolicyConfig` and `select_policy` from `gitignore_walk.selection`. That optional
+module imports all backends, including Fossil, which uses Python’s `sqlite3` module.
 
 `environment` is a complete environment, not an overlay. Both the selector and `GitPortablePolicy`
 use supplied HOME/USERPROFILE and XDG_CONFIG_HOME for conventional global ignores without consulting
@@ -426,12 +440,10 @@ Choose Mercurial explicitly when evaluating a Mercurial workspace. By default, t
 Python policy without launching `hg`; `read_client_config=True` opts into a read-only config query:
 
 ```python
-from gitignore_walk import IgnoreWalker, MercurialPolicyConfig, select_policy
+from gitignore_walk import IgnoreWalker
+from gitignore_walk.mercurial import MercurialPolicyConfig
 
-selection = select_policy(
-    "/path/to/mercurial/checkout",
-    MercurialPolicyConfig(read_client_config=True),
-)
+selection = MercurialPolicyConfig(read_client_config=True).select("/path/to/mercurial/checkout")
 walker = IgnoreWalker(selection.policy)
 
 for decision in selection.policy.explain_many(["build/output.txt", "docs/guide.md"]):
@@ -545,11 +557,10 @@ captures and reproduction command are in the [compatibility oracle notes](tests/
 Enable Git system/user config discovery when you need the configured `core.excludesFile`:
 
 ```python
-from gitignore_walk import JujutsuPolicyConfig, select_policy
+from gitignore_walk.jujutsu import JujutsuPolicyConfig
 
-selection = select_policy(
-    "/path/to/jujutsu/checkout",
-    JujutsuPolicyConfig(read_git_config=True, git_executable="git"),
+selection = JujutsuPolicyConfig(read_git_config=True, git_executable="git").select(
+    "/path/to/jujutsu/checkout"
 )
 ```
 
@@ -599,7 +610,7 @@ The root rule ignores `.log` files. The nested rule makes `src/keep.log` eligibl
 Run this from the root of the Git checkout shown above.
 
 ```python
-from gitignore_walk import GitNativePolicy
+from gitignore_walk.git import GitNativePolicy
 
 policy = GitNativePolicy(".")
 
@@ -676,7 +687,8 @@ back to portable matching.
 `IgnoreWalker` supports `os.walk`-style traversal:
 
 ```python
-from gitignore_walk import GitPortablePolicy, IgnoreWalker
+from gitignore_walk import IgnoreWalker
+from gitignore_walk.git import GitPortablePolicy
 
 walker = IgnoreWalker(GitPortablePolicy("."))
 

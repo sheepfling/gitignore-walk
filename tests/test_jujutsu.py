@@ -10,7 +10,9 @@ from typing import Literal
 
 import pytest
 
-from gitignore_walk import IgnoreWalker, JujutsuPolicyConfig, select_policy
+from gitignore_walk import IgnoreWalker
+from gitignore_walk.jujutsu import JujutsuPolicyConfig
+from gitignore_walk.selection import select_policy
 
 
 @pytest.mark.parametrize("topdown", [True, False])

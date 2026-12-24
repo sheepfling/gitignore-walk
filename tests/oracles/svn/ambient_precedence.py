@@ -20,7 +20,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from gitignore_walk import SubversionIgnorePolicy
+from gitignore_walk.subversion import SubversionIgnorePolicy
 
 SYSTEM_CONFIG = Path("/etc/subversion/config")
 SYSTEM_MARKER = "global-ignores = *.system-only-hide"

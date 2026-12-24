@@ -15,7 +15,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-from gitignore_walk import SubversionIgnorePolicy
+from gitignore_walk.subversion import SubversionIgnorePolicy
 
 _REGISTRY_ROOT = r"Software\Tigris.org\Subversion\Config\Miscellany"
 _VALUE_NAME = "global-ignores"

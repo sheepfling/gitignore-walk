@@ -13,18 +13,17 @@ from typing import Any, Literal
 
 import pytest
 
-from gitignore_walk import (
-    IgnoreDecision,
-    IgnoreWalker,
+from gitignore_walk import IgnoreDecision, IgnoreWalker
+from gitignore_walk._schemes import mercurial as mercurial_scheme
+from gitignore_walk._schemes.mercurial import _ignore_loader as mercurial_loader_module
+from gitignore_walk._schemes.mercurial import policy as mercurial_policy_module
+from gitignore_walk.mercurial import (
     MercurialIgnoreError,
     MercurialIgnorePolicy,
     MercurialPolicyConfig,
     MercurialPolicySelection,
-    select_policy,
 )
-from gitignore_walk._schemes import mercurial as mercurial_scheme
-from gitignore_walk._schemes.mercurial import _ignore_loader as mercurial_loader_module
-from gitignore_walk._schemes.mercurial import policy as mercurial_policy_module
+from gitignore_walk.selection import select_policy
 from tests.oracles.hg.run import (
     _case_config,
     _has_init_failures,
@@ -35,6 +34,7 @@ from tests.oracles.hg.run import (
 )
 
 ORACLE_ROOT = Path(__file__).parent / "oracles" / "hg"
+EXPECTED = json.loads((ORACLE_ROOT / "expected.json").read_text(encoding="utf-8"))
 CASES = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))["cases"]
 MATCHING_CAPTURE_FILES = (
     "hg-7.2.4-macos-arm64.json",
@@ -47,20 +47,11 @@ MATCHING_CAPTURE_FILES = (
     "hg-7.2.4-windows-x86_64.json",
 )
 MATCHING_OBSERVATIONS = {
-    path: {
-        case["id"]: case
-        for case in json.loads((ORACLE_ROOT / "results" / path).read_text(encoding="utf-8"))[
-            "cases"
-        ]
-    }
-    for path in MATCHING_CAPTURE_FILES
+    path: {case["id"]: case for case in EXPECTED[path]["cases"]} for path in MATCHING_CAPTURE_FILES
 }
 SUPPLEMENTAL_CONFIG_PROFILE = "hg-6.7.2-ubuntu-24.04-container-x86_64.json"
 MATCHING_OBSERVATIONS[SUPPLEMENTAL_CONFIG_PROFILE] = {
-    case["id"]: case
-    for case in json.loads(
-        (ORACLE_ROOT / "results" / SUPPLEMENTAL_CONFIG_PROFILE).read_text(encoding="utf-8")
-    )["cases"]
+    case["id"]: case for case in EXPECTED[SUPPLEMENTAL_CONFIG_PROFILE]["cases"]
 }
 DEFAULT_CONFIG_CAPTURE_PROFILES = tuple(
     profile
@@ -92,13 +83,7 @@ WALK_CAPTURE_FILES = (
     "hg-walk-7.2.4-windows-x86_64.json",
 )
 WALK_OBSERVATIONS = {
-    path: {
-        case["id"]: case
-        for case in json.loads((ORACLE_ROOT / "results" / path).read_text(encoding="utf-8"))[
-            "cases"
-        ]
-    }
-    for path in WALK_CAPTURE_FILES
+    path: {case["id"]: case for case in EXPECTED[path]["cases"]} for path in WALK_CAPTURE_FILES
 }
 
 
@@ -1650,11 +1635,7 @@ def test_sparse_excluded_versioned_paths_keep_unknown_membership(
 
 def test_windows_724_sparse_refresh_failure_capture_matches_membership_contract() -> None:
     """Record the Windows client's known refresh failure and its post-error status."""
-    capture = json.loads(
-        (ORACLE_ROOT / "results" / "hg-sparse-refresh-7.2.4-windows-x86_64.json").read_text(
-            encoding="utf-8"
-        )
-    )
+    capture = EXPECTED["hg-sparse-refresh-7.2.4-windows-x86_64.json"]
 
     assert capture["status"] == "captured"
     assert capture["candidate_matches"] is True

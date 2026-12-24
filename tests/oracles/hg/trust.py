@@ -77,7 +77,7 @@ def _policy_probe(
 ) -> dict[str, Any]:
     code = (
         "import json, os; "
-        "from gitignore_walk import MercurialIgnorePolicy; "
+        "from gitignore_walk.mercurial import MercurialIgnorePolicy; "
         "env = {key: os.environ[key] for key in "
         "('HOME', 'HGRCPATH', 'HGPLAIN', 'LC_ALL', 'PATH')}; "
         "policy = MercurialIgnorePolicy(os.environ['HG_TRUST_REPO'], "

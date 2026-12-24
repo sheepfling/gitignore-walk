@@ -20,6 +20,10 @@ applications that import the old names. Both versions support Python 3.10 and ne
 | `GitIgnoreTrace`      | `IgnoreTrace`       |
 | `GitIgnoreTraceMatch` | `IgnoreTraceMatch`  |
 
+Import shared types such as `IgnoreWalker` from `gitignore_walk`. Import Git policies,
+matchers, parser functions and Git errors from `gitignore_walk.git`. Other schemes follow
+the same convention, for example `from gitignore_walk.mercurial import MercurialIgnorePolicy`.
+
 Construct the policy once and pass it to `IgnoreWalker(policy)`. The walker takes no root,
 matcher or exclusion arguments. Use `IgnoreWalker(GitPortablePolicy("."))` for portable Git.
 Policy errors share the `IgnoreError` base. Traversal raises filesystem errors directly

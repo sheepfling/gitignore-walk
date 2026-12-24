@@ -8,13 +8,11 @@ from typing import Any
 
 import pytest
 
-RESULTS_DIR = Path(__file__).parent / "oracles" / "compat" / "results"
+ORACLE_ROOT = Path(__file__).parent / "oracles" / "compat"
+EXPECTED = json.loads((ORACLE_ROOT / "expected.json").read_text(encoding="utf-8"))
 VERSIONS = ("0.45.1", "0.46.0", "0.47.1")
 CAPTURES: dict[str, dict[str, Any]] = {
-    version: json.loads(
-        (RESULTS_DIR / f"jj-{version}-windows-x64.json").read_text(encoding="utf-8")
-    )
-    for version in VERSIONS
+    version: EXPECTED[f"jj-{version}-windows-x64.json"] for version in VERSIONS
 }
 CAPTURE = CAPTURES["0.47.1"]
 OBSERVATIONS = {case["id"]: case for case in CAPTURE["cases"]}

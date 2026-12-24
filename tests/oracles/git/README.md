@@ -12,7 +12,7 @@ Run the library comparisons with:
 python -m pytest tests/test_git_checkpoint.py tests/test_git_research.py -q
 ```
 
-The imported pinned native capture is `results/git-2.47.3-linux-x86_64-research.json`: Git 2.47.3
+The historical Linux run used Git 2.47.3
 and ripgrep 14.1.1 on Linux x86_64, with 94 assertions passed and one observation-only malformed
 input. This capture is native-client research evidence; it is not a test result for this package.
 

@@ -3,6 +3,19 @@
 Repository-specific coding-agent instructions are in [AGENTS.md](../AGENTS.md); Claude Code
 loads the same instructions through [CLAUDE.md](../CLAUDE.md).
 
+## Native fixtures and generated output
+
+Keep reviewed case inputs and regression expectations in `tests/oracles/<scheme>/`.
+Each `expected.json` maps historical profile names to the observations the tests check.
+The names identify the client, release and platform. They are keys, not paths.
+For a new regression, add its input and the relevant observed fields, including any
+platform-specific skips. Run the affected tests offline and compare against a fresh
+native capture before accepting a change in behavior.
+
+Keep raw transcripts, installation logs and generated reports in ignored local output
+or CI artifacts. Native runs write to `.local/ci/`. Standalone probes can use
+`--output` or their ignored local defaults. Never copy a full run into `expected.json`.
+
 ## Quick start
 
 Run these commands from the repository root. Install Python 3.12 and Git first. The virtual

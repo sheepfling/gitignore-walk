@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from gitignore_walk import SubversionIgnorePolicy
+from gitignore_walk.subversion import SubversionIgnorePolicy
 
 
 def _run(command: Sequence[str], *, cwd: Path, environment: dict[str, str]) -> bytes:

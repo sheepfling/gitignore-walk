@@ -11,15 +11,15 @@ from typing import Any
 
 import pytest
 
-from gitignore_walk import (
+from gitignore_walk import IgnoreWalker
+from gitignore_walk._schemes.darcs import policy as darcs_policy_module
+from gitignore_walk.darcs import (
     DarcsBoringError,
     DarcsBoringPolicy,
     DarcsPolicyConfig,
     DarcsPolicySelection,
-    IgnoreWalker,
-    select_policy,
 )
-from gitignore_walk._schemes.darcs import policy as darcs_policy_module
+from gitignore_walk.selection import select_policy
 
 DARCS_ORACLE_CASES = json.loads(
     (Path(__file__).parent / "oracles" / "darcs" / "cases.json").read_text(encoding="utf-8")

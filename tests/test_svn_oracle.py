@@ -13,6 +13,7 @@ from tests.oracles.svn.run import _apr_build_line
 from tests.oracles.svn.transitions import EXPECTED_STATUS_ITEMS
 
 ORACLE_ROOT = Path(__file__).parent / "oracles" / "svn"
+EXPECTED = json.loads((ORACLE_ROOT / "expected.json").read_text(encoding="utf-8"))
 CASES = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))["cases"]
 CAPTURE_FILES = (
     "svn-1.15.0-macos-arm64.json",
@@ -21,15 +22,8 @@ CAPTURE_FILES = (
     "svn-1.14.5-windows-x86_64.json",
     "svn-1.14.3-ubuntu-24.04-x86_64.json",
 )
-CAPTURES: dict[str, dict[str, Any]] = {
-    name: json.loads((ORACLE_ROOT / "results" / name).read_text(encoding="utf-8"))
-    for name in CAPTURE_FILES
-}
-USER_CONFIG_CAPTURE = json.loads(
-    (ORACLE_ROOT / "results" / "svn-user-config-1.15.0-macos-arm64.json").read_text(
-        encoding="utf-8"
-    )
-)
+CAPTURES: dict[str, dict[str, Any]] = {name: EXPECTED[name] for name in CAPTURE_FILES}
+USER_CONFIG_CAPTURE = EXPECTED["svn-user-config-1.15.0-macos-arm64.json"]
 
 
 @pytest.mark.parametrize(
@@ -165,8 +159,7 @@ def test_subversion_status_transition_capture_matches_expected_states(
     profile: str, expected_version: str
 ) -> None:
     """Keep native status-transition evidence complete across supported CI profiles."""
-    path = ORACLE_ROOT / "results" / profile
-    capture = json.loads(path.read_text(encoding="utf-8"))
+    capture = EXPECTED[profile]
     assert capture["status"] == "captured"
     assert capture["client"]["svn"]["version"] == expected_version
     assert capture["client"]["svnadmin"]["version"] == expected_version
@@ -185,8 +178,7 @@ def test_subversion_status_transition_capture_matches_expected_states(
 
 def test_subversion_system_user_config_precedence_capture() -> None:
     """Keep native precedence evidence separate from the standard status corpus."""
-    path = ORACLE_ROOT / "results" / "svn-config-precedence-debian-13-x86_64.json"
-    capture = json.loads(path.read_text(encoding="utf-8"))
+    capture = EXPECTED["svn-config-precedence-debian-13-x86_64.json"]
     assert capture["status"] == "captured"
     assert capture["client"]["svn_version"] == "1.14.5"
     assert capture["system_pattern"] == "*.system-only-hide"

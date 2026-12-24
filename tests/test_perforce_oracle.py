@@ -10,20 +10,19 @@ from typing import Any
 
 import pytest
 
-from gitignore_walk import IgnoreWalker, PerforceIgnorePolicy
+from gitignore_walk import IgnoreWalker
 from gitignore_walk._schemes.perforce import policy as perforce_policy_module
+from gitignore_walk.perforce import PerforceIgnorePolicy
 
 ORACLE_ROOT = Path(__file__).parent / "oracles" / "perforce"
+EXPECTED = json.loads((ORACLE_ROOT / "expected.json").read_text(encoding="utf-8"))
 CASES = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))["cases"]
 CAPTURE_FILES = (
     "p4-2026.1-macos-arm64.json",
     "p4-2026.1-linux-x86_64.json",
     "p4-2026.1-linux-ubuntu24.04-x86_64.json",
 )
-CAPTURES = {
-    profile: json.loads((ORACLE_ROOT / "results" / profile).read_text(encoding="utf-8"))
-    for profile in CAPTURE_FILES
-}
+CAPTURES = {profile: EXPECTED[profile] for profile in CAPTURE_FILES}
 OBSERVATIONS = {
     profile: {case["id"]: case for case in capture["cases"]}
     for profile, capture in CAPTURES.items()

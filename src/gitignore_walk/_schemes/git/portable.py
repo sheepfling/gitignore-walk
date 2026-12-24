@@ -23,14 +23,14 @@ from ..._policy import (
     validate_batch_size,
 )
 from ..._util import is_windows
-from ...errors import GitIgnoreError
 from ._ignore_file import DEFAULT_MATCHER, match_ignore_entry
 from ._ignore_file import match_gitignore_file as _match_loaded_ignore
 from ._ignore_loader import load_gitignore as _load_gitignore
 from ._ignore_protocols import GitIgnoreMatch, GitIgnoreMatcher
 from ._ignore_types import GitIgnoreFile as _LoadedIgnore
+from .errors import GitIgnoreError
 
-_DEFAULT_INITIAL_EXCLUDES: Final = (".git",)
+DEFAULT_INITIAL_EXCLUDES: Final = (".git",)
 _Membership = TypeVar("_Membership")
 
 
@@ -52,7 +52,7 @@ class _GitIgnorePolicyBase(IgnorePolicy):
         self,
         root: PathInput,
         *,
-        initial_excludes: Iterable[str] = _DEFAULT_INITIAL_EXCLUDES,
+        initial_excludes: Iterable[str] = DEFAULT_INITIAL_EXCLUDES,
         matcher: GitIgnoreMatcher[Any] | None = None,
     ) -> None:
         if isinstance(initial_excludes, str):
@@ -101,7 +101,7 @@ class GitPortablePolicy(_GitIgnorePolicyBase):
         self,
         root: PathInput,
         *,
-        initial_excludes: Iterable[str] = _DEFAULT_INITIAL_EXCLUDES,
+        initial_excludes: Iterable[str] = DEFAULT_INITIAL_EXCLUDES,
         matcher: GitIgnoreMatcher[Any] | None = None,
         environment: Mapping[str, str] | None = None,
     ) -> None:

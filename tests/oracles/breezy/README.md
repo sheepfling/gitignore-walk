@@ -1,5 +1,8 @@
 # Breezy native oracle
 
+The profile names below are keys in [expected.json](expected.json).
+Native CI stores full captures as run artifacts.
+
 `cases.json` carries cases from the implementation research handoff and follow-up probes. The runner
 creates a disposable standalone tree for each case, isolates user configuration, disables plugins,
 and records both `brz ignored` rule results and short status output. POSIX captures use a temporary
@@ -76,11 +79,11 @@ macOS arm64 and 36 on Linux aarch64; the other two Breezy 3.3.24 committed profi
 checked cases. The Debian Breezy 3.3.11 profile checks 50 boolean candidates. Variable directory
 scopes from `*`, `**`, and regex exceptions are captured on Breezy 3.3.24/macOS and 3.3.11/Debian;
 the policy walker matches the native paths in both traversal orders. The versioned
-`results/brz-nested-tree-boundary-3.3.24-macos-arm64.json` capture records that a parent walk stops
+`brz-nested-tree-boundary-3.3.24-macos-arm64.json` capture records that a parent walk stops
 at a nested Breezy tree: `brz status --short` reports the child as one `nested+` directory and does
 not enumerate its files, while the policy returns only the parent's `outer.txt` in both traversal
 orders. A supplemental local capture at
-`results/brz-nested-tree-boundary-3.3.24-ubuntu24.04-linuxkit-x86_64-py312.json` records the same
+`brz-nested-tree-boundary-3.3.24-ubuntu24.04-linuxkit-x86_64-py312.json` records the same
 result with Breezy 3.3.24 and CPython 3.12.3 in an Ubuntu 24.04.5 container under Docker 29.8.0.
 Its `capture_environment` records the pinned Ubuntu image digest and LinuxKit x86_64 platform;
 container results do not stand in for a native Ubuntu host. Native Linux CI is configured to record
@@ -114,7 +117,7 @@ Windows application-data directory through the Windows shell-folder API, so chan
 the `%APPDATA%/Breezy/ignore` path selected by Breezy 3.3.24's native resolver; older published
 documentation describes a `Breezy/3.0/ignore` path. A captured Windows Server 2025 probe confirms
 the native resolver path, shell-folder agreement, and marker match in both `brz ignored` and the
-policy; see `results/brz-3.3.24-windows-default-config.json`. The Windows CI job runs
+policy. See the Windows CI artifact `brz-3.3.24-windows-default-config.json`. The Windows CI job runs
 `windows_default_config.py`, which resolves the real roaming folder through Shell32, temporarily
 writes a marker rule at the path returned by `breezy.bedding.user_ignore_config_path()`, checks native
 `brz ignored` against the policy, and restores the previous file bytes. Its artifact reports whether

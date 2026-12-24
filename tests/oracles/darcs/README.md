@@ -40,7 +40,7 @@ and native pattern/path encodings remain untested.
 
 The two Debian Sid profiles install the exact `darcs=2.18.5-2` package inside architecture-specific,
 digest-pinned Debian Sid images and match all eighteen closed candidates. The ARM64 capture runs
-under QEMU in hosted Linux CI; both architecture captures are retained in `results/`.
+under QEMU in hosted Linux CI; both architecture captures are retained in `expected.json`.
 
 Darcs boring rules control add-candidate discovery, not a membership-free filesystem ignore
 decision: already managed files are exempt. `DarcsBoringPolicy` preserves that distinction by

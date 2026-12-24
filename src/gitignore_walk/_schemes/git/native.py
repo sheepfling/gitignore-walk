@@ -17,9 +17,9 @@ from typing import Final
 from ..._environment import EnvVar
 from ..._paths import PathInput
 from ..._policy import IgnoreDecision, iter_targets, validate_batch_size
-from ...errors import GitIgnoreError
+from .errors import GitIgnoreError
 from .portable import (
-    _DEFAULT_INITIAL_EXCLUDES,
+    DEFAULT_INITIAL_EXCLUDES,
     _decision_from_match,
     _GitIgnorePolicyBase,
     _IgnoreSnapshot,
@@ -87,7 +87,7 @@ class GitNativePolicy(_GitIgnorePolicyBase):
         self,
         root: PathInput,
         *,
-        initial_excludes: Iterable[str] = _DEFAULT_INITIAL_EXCLUDES,
+        initial_excludes: Iterable[str] = DEFAULT_INITIAL_EXCLUDES,
         git_executable: PathInput = "git",
         environment: Mapping[str, str] | None = None,
         timeout: float = 30.0,

@@ -13,6 +13,7 @@ from tests.oracles.compat.run import _sapling_status_paths
 from tests.oracles.compat.sapling_pattern_profile import _capture_probe
 
 ORACLE_ROOT = Path(__file__).parent / "oracles" / "compat"
+EXPECTED = json.loads((ORACLE_ROOT / "expected.json").read_text(encoding="utf-8"))
 COMPAT_FIXTURE = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))
 
 
@@ -105,22 +106,13 @@ SYMLINK_CAPTURE_FILES = (
     SAPLING_FIX_RELEASE_CAPTURE_FILE,
     SAPLING_FIX_RELEASE_X64_CAPTURE_FILE,
 )
-CAPTURES: dict[str, dict[str, Any]] = {
-    profile: json.loads((ORACLE_ROOT / "results" / profile).read_text(encoding="utf-8"))
-    for profile in CAPTURE_FILES
-}
+CAPTURES: dict[str, dict[str, Any]] = {profile: EXPECTED[profile] for profile in CAPTURE_FILES}
 WINDOWS_SAPLING_CAPTURE_FILE = "sapling-0.2.20261103-jj-0.47.1-windows-x64.json"
-WINDOWS_SAPLING_CAPTURE = json.loads(
-    (ORACLE_ROOT / "results" / WINDOWS_SAPLING_CAPTURE_FILE).read_text(encoding="utf-8")
-)
+WINDOWS_SAPLING_CAPTURE = EXPECTED[WINDOWS_SAPLING_CAPTURE_FILE]
 WINDOWS_FIX_SAPLING_CAPTURE_FILE = "sapling-0.2.20261102-jj-0.47.1-windows-x64.json"
-WINDOWS_FIX_SAPLING_CAPTURE = json.loads(
-    (ORACLE_ROOT / "results" / WINDOWS_FIX_SAPLING_CAPTURE_FILE).read_text(encoding="utf-8")
-)
+WINDOWS_FIX_SAPLING_CAPTURE = EXPECTED[WINDOWS_FIX_SAPLING_CAPTURE_FILE]
 OLDER_SAPLING_WINDOWS_CAPTURE_FILE = "sapling-0.2.20261028-jj-0.47.1-windows-x64.json"
-OLDER_SAPLING_WINDOWS_CAPTURE = json.loads(
-    (ORACLE_ROOT / "results" / OLDER_SAPLING_WINDOWS_CAPTURE_FILE).read_text(encoding="utf-8")
-)
+OLDER_SAPLING_WINDOWS_CAPTURE = EXPECTED[OLDER_SAPLING_WINDOWS_CAPTURE_FILE]
 
 
 @pytest.mark.parametrize(
@@ -133,7 +125,7 @@ OLDER_SAPLING_WINDOWS_CAPTURE = json.loads(
 )
 def test_older_sapling_sl_pattern_captures_preserve_client_errors(filename: str) -> None:
     """Keep native panics distinct from pattern conformance across captured platforms."""
-    capture = json.loads((ORACLE_ROOT / "results" / filename).read_text(encoding="utf-8"))
+    capture = EXPECTED[filename]
     assert capture["status"] == "captured"
     assert capture["client"].startswith("Sapling 0.2.20261028")
     assert capture["platform"].startswith(("Windows-2025Server-", "Linux-"))
@@ -269,36 +261,25 @@ def test_older_sapling_windows_capture_records_version_scoped_pattern_limit() ->
         )
 
 
-WINDOWS_JJ_CAPTURE = json.loads(
-    (ORACLE_ROOT / "results" / "jj-0.47.1-windows-x64.json").read_text(encoding="utf-8")
-)
+WINDOWS_JJ_CAPTURE = EXPECTED["jj-0.47.1-windows-x64.json"]
 JJ_045_FULL_CAPTURE_FILES = (
     "jj-0.45.1-macos-arm64.json",
     "jj-0.45.1-debian13-x86_64.json",
     "jj-0.45.1-windows-x64.json",
 )
-JJ_045_FULL_CAPTURES = {
-    filename: json.loads((ORACLE_ROOT / "results" / filename).read_text(encoding="utf-8"))
-    for filename in JJ_045_FULL_CAPTURE_FILES
-}
+JJ_045_FULL_CAPTURES = {filename: EXPECTED[filename] for filename in JJ_045_FULL_CAPTURE_FILES}
 JJ_047_CAPTURE_FILES = (
     "jj-0.47.0-macos-arm64.json",
     "jj-0.47.0-windows-x64.json",
 )
-JJ_047_CAPTURES = {
-    filename: json.loads((ORACLE_ROOT / "results" / filename).read_text(encoding="utf-8"))
-    for filename in JJ_047_CAPTURE_FILES
-}
+JJ_047_CAPTURES = {filename: EXPECTED[filename] for filename in JJ_047_CAPTURE_FILES}
 OLDER_SAPLING_PROFILE_FILES = (
     "sapling-0.2.20261028-jj-0.47.1-debian13-arm64.json",
     "sapling-0.2.20261028-jj-0.47.1-debian13-x86_64.json",
 )
-OLDER_SAPLING_PROFILES = {
-    filename: json.loads((ORACLE_ROOT / "results" / filename).read_text(encoding="utf-8"))
-    for filename in OLDER_SAPLING_PROFILE_FILES
-}
+OLDER_SAPLING_PROFILES = {filename: EXPECTED[filename] for filename in OLDER_SAPLING_PROFILE_FILES}
 JJ_SYMLINK_VERSION_CAPTURES = {
-    filename: json.loads((ORACLE_ROOT / "results" / filename).read_text(encoding="utf-8"))
+    filename: EXPECTED[filename]
     for filename in (
         "jj-0.45.1-macos-arm64-symlink.json",
         "jj-0.45.1-debian13-x86_64-symlink.json",
@@ -307,12 +288,10 @@ JJ_SYMLINK_VERSION_CAPTURES = {
     )
 }
 LINKED_WORKTREE_CAPTURES = {
-    filename: json.loads((ORACLE_ROOT / "results" / filename).read_text(encoding="utf-8"))
-    for filename in LINKED_WORKTREE_CAPTURE_FILES
+    filename: EXPECTED[filename] for filename in LINKED_WORKTREE_CAPTURE_FILES
 }
 LINKED_WORKTREE_JJ_CAPTURES = {
-    filename: json.loads((ORACLE_ROOT / "results" / filename).read_text(encoding="utf-8"))
-    for filename in LINKED_WORKTREE_JJ_CAPTURE_FILES
+    filename: EXPECTED[filename] for filename in LINKED_WORKTREE_JJ_CAPTURE_FILES
 }
 OBSERVATIONS = {
     profile: {case["id"]: case for case in capture["cases"]}

@@ -17,10 +17,9 @@ dist/
 tmp/
 temp/
 .rumdl_cache/
-tests/oracles/hg/capture.local.json
-tests/oracles/hg/capture.walk.local.json
-tests/oracles/svn/capture.local.json
-tests/oracles/svn/capture.local.transitions.json
+# Native captures stay local. Only cases and reviewed expectations belong in Git.
+tests/oracles/*/results/
+tests/oracles/*/*.local*.json
 
 # macOS metadata
 .DS_Store

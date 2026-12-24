@@ -177,14 +177,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     svn_config_oracle_command.add_argument(
         "--output",
         type=Path,
-        default=(
-            project_root()
-            / "tests"
-            / "oracles"
-            / "svn"
-            / "results"
-            / "svn-config-precedence-debian-13-x86_64.json"
-        ),
+        default=project_root() / "tests" / "oracles" / "svn" / "capture.config.local.json",
         help="path for the native precedence capture",
     )
 

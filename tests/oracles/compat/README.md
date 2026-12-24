@@ -146,7 +146,7 @@ certification.
 An extended path probe adds a character-class range, a basename pattern matched below a nested
 directory, and a directory-only pattern paired with a same-named file control. Sapling 0.2.20261103
 and Jujutsu 0.47.1 match all five queried paths in both storage modes on macOS arm64; the native
-capture is recorded in `results/sapling-0.2.20261103-jj-0.47.1-macos-arm64.json`. Jujutsu 0.45.1
+capture is recorded in `sapling-0.2.20261103-jj-0.47.1-macos-arm64.json`. Jujutsu 0.45.1
 also matches in both modes on macOS arm64, preserving evidence across the 0.46 symlink-behavior
 release boundary. Windows captures match on Sapling 0.2.20261103 and Jujutsu 0.45.1, 0.46.0, and
 0.47.1 in their respective storage modes. Debian 13 ARM64 and x86_64 captures match on Sapling
@@ -169,7 +169,7 @@ Jujutsu's behavior depends on its release. Version 0.45.1 follows the symlink in
 version 0.46.0 changed to skip it, and 0.47.1 retains the new behavior. The policy defaults to the
 0.46.0+ behavior. Set `JujutsuPolicyConfig(follow_symlinked_gitignore=True)` to model 0.45.1.
 Focused macOS 26 arm64 and Debian 13 x86_64 captures for 0.45.1 and 0.46.0 are retained in
-`results/`, and native CI recaptures the Linux cases. The full 0.45.1 captures also record the
+`expected.json`, and native CI recaptures the Linux cases. The full 0.45.1 captures also record the
 global configuration and pattern probes on macOS arm64 and Debian 13 x86_64; Windows native CI now
 recaptures and checks the full 0.45.1 and 0.46.0 matrices as artifacts, including the version
 boundary where nested symlinked `.gitignore` files stopped being followed. Reproduce the focused

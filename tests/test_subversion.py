@@ -14,7 +14,8 @@ from typing import Any, Literal
 
 import pytest
 
-from gitignore_walk import IgnoreWalker, SubversionIgnorePolicy
+from gitignore_walk import IgnoreWalker
+from gitignore_walk.subversion import SubversionIgnorePolicy
 
 ORACLE_ROOT = Path(__file__).parent / "oracles" / "svn"
 CASES = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))["cases"]

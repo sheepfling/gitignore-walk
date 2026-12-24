@@ -380,7 +380,8 @@ jobs:
               python3 --version
               python3 -m venv /tmp/hg-venv
               /tmp/hg-venv/bin/pip install --disable-pip-version-check \
-                "mercurial==7.2.4" "pytest>=8.3"
+                "https://www.mercurial-scm.org/release/mercurial-7.2.4.tar.gz#sha256=85839e0f39e6cb893a88932aa36ef661759f3c5c5de4551ad26bd9df53cb71a2" \
+                "pytest>=8.3"
               /tmp/hg-venv/bin/hg --version
               su -s /bin/sh nobody -c \
                 "PYTHONPATH=/workspace/src:/workspace \
@@ -403,18 +404,37 @@ jobs:
       - name: Capture current Darcs 2.18.5 on Debian Sid
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: |
-          docker run --rm --platform linux/amd64 \
-            --volume "$GITHUB_WORKSPACE:/workspace" \
-            --volume "$RUNNER_TEMP/native:/output" \
-            --workdir /workspace \
-            debian@sha256:c0f83151fe951f044562d40a54235ca650a5300edb92e856727bd5619c26d315 \
-            bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq darcs=2.18.5-2 python3 && case "$(dpkg --print-architecture)" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; *) exit 2 ;; esac && python3 tests/oracles/darcs/run.py --output "/output/darcs-2.18.5-debian-sid-${arch}.json" && PYTHONPATH=/workspace/src python3 tests/oracles/darcs/nested_repository_walk.py --output "/output/darcs-nested-repository-walk-2.18.5-debian-sid-${arch}.json" --container-image debian@sha256:c0f83151fe951f044562d40a54235ca650a5300edb92e856727bd5619c26d315'
-          docker run --rm --platform linux/arm64 \
-            --volume "$GITHUB_WORKSPACE:/workspace" \
-            --volume "$RUNNER_TEMP/native:/output" \
-            --workdir /workspace \
-            debian@sha256:9f592561cd54eb4b2ab02115788a6559c52d0de9c8efe04975c5e7ca5467ee6a \
-            bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq darcs=2.18.5-2 python3 && case "$(dpkg --print-architecture)" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; *) exit 2 ;; esac && python3 tests/oracles/darcs/run.py --output "/output/darcs-2.18.5-debian-sid-${arch}.json" && PYTHONPATH=/workspace/src python3 tests/oracles/darcs/nested_repository_walk.py --output "/output/darcs-nested-repository-walk-2.18.5-debian-sid-${arch}.json" --container-image debian@sha256:9f592561cd54eb4b2ab02115788a6559c52d0de9c8efe04975c5e7ca5467ee6a'
+          # Sid rotates packages independently of the pinned container image.
+          capture_darcs() {
+            local arch=$1 image=$2 snapshot=$3 digest=$4
+            local deb="$RUNNER_TEMP/darcs-$arch.deb"
+            curl --fail --location --retry 3 "https://snapshot.debian.org/file/$snapshot" -o "$deb"
+            echo "$digest  $deb" | sha256sum --check
+            docker run --rm --platform "linux/$arch" \
+              --volume "$GITHUB_WORKSPACE:/workspace" \
+              --volume "$RUNNER_TEMP/native:/output" \
+              --volume "$deb:/tmp/darcs.deb:ro" \
+              --env "IMAGE=$image" --workdir /workspace "$image" \
+              bash -ec '
+                apt-get update -qq
+                DEBIAN_FRONTEND=noninteractive apt-get install -y -qq /tmp/darcs.deb python3
+                case "$(dpkg --print-architecture)" in
+                  amd64) arch=x86_64 ;;
+                  arm64) arch=aarch64 ;;
+                  *) exit 2 ;;
+                esac
+                python3 tests/oracles/darcs/run.py --output "/output/darcs-2.18.5-debian-sid-${arch}.json"
+                PYTHONPATH=/workspace/src python3 tests/oracles/darcs/nested_repository_walk.py \
+                  --output "/output/darcs-nested-repository-walk-2.18.5-debian-sid-${arch}.json" \
+                  --container-image "$IMAGE"
+              '
+          }
+          capture_darcs amd64 debian@sha256:c0f83151fe951f044562d40a54235ca650a5300edb92e856727bd5619c26d315 \
+            baf13a9cf4c573a6f363a22653abbaea0397757f \
+            fba0f4c864c49a86a6f3463bc87b19ce390df66b7494d6720dae60017ce60799
+          capture_darcs arm64 debian@sha256:9f592561cd54eb4b2ab02115788a6559c52d0de9c8efe04975c5e7ca5467ee6a \
+            a3e304b542b11acee152603f3ab34ebe17293126 \
+            5bf197d2f94c46bdcaa5a3f55c92846a8e8ff07299b4121589ca48d22909d4ca
           python - <<'PY'
           import json
           import os

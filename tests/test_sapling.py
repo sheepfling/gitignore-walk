@@ -10,7 +10,9 @@ from typing import Literal
 
 import pytest
 
-from gitignore_walk import IgnoreWalker, SaplingPolicyConfig, select_policy
+from gitignore_walk import IgnoreWalker
+from gitignore_walk.sapling import SaplingPolicyConfig
+from gitignore_walk.selection import select_policy
 
 
 @pytest.mark.parametrize("topdown", [True, False])

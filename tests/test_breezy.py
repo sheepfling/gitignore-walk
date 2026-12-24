@@ -13,13 +13,7 @@ from unittest.mock import patch
 
 import pytest
 
-from gitignore_walk import (
-    BreezyIgnoreError,
-    BreezyIgnorePolicy,
-    BreezyPolicyConfig,
-    IgnoreWalker,
-    select_policy,
-)
+from gitignore_walk import IgnoreWalker
 from gitignore_walk._schemes.breezy import policy as breezy_policy_module
 from gitignore_walk._schemes.breezy.policy import (
     _compile_python_regex,
@@ -27,15 +21,16 @@ from gitignore_walk._schemes.breezy.policy import (
     _glob_to_regex,
     _parse_client_python_version,
 )
+from gitignore_walk.breezy import BreezyIgnoreError, BreezyIgnorePolicy, BreezyPolicyConfig
+from gitignore_walk.selection import select_policy
 
 ORACLE_ROOT = Path(__file__).parent / "oracles" / "breezy"
+EXPECTED = json.loads((ORACLE_ROOT / "expected.json").read_text(encoding="utf-8"))
 ORACLE_CASES: list[dict[str, Any]] = json.loads(
     (ORACLE_ROOT / "cases.json").read_text(encoding="utf-8")
 )["cases"]
 DEFAULT_RULES: tuple[str, ...] = tuple(
-    json.loads(
-        (ORACLE_ROOT / "results" / "brz-3.3.24-macos-arm64.json").read_text(encoding="utf-8")
-    )["default_rules"]["patterns"]
+    EXPECTED["brz-3.3.24-macos-arm64.json"]["default_rules"]["patterns"]
 )
 _BREEZY_API_READY = False
 

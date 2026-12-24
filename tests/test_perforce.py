@@ -11,17 +11,18 @@ from typing import Any
 
 import pytest
 
-from gitignore_walk import (
-    IgnoreWalker,
+from gitignore_walk import IgnoreWalker
+from gitignore_walk._schemes.perforce import policy as perforce_policy_module
+from gitignore_walk.perforce import (
     PerforceIgnoreError,
     PerforceIgnorePolicy,
     PerforcePolicyConfig,
     PerforcePolicySelection,
-    select_policy,
 )
-from gitignore_walk._schemes.perforce import policy as perforce_policy_module
+from gitignore_walk.selection import select_policy
 
 ORACLE_ROOT = Path(__file__).parent / "oracles" / "perforce"
+EXPECTED = json.loads((ORACLE_ROOT / "expected.json").read_text(encoding="utf-8"))
 CASES: list[dict[str, Any]] = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))[
     "cases"
 ]
@@ -31,13 +32,7 @@ CAPTURE_FILES = (
     "p4-2026.1-linux-ubuntu24.04-x86_64.json",
 )
 OBSERVATIONS = {
-    profile: {
-        case["id"]: case
-        for case in json.loads((ORACLE_ROOT / "results" / profile).read_text(encoding="utf-8"))[
-            "cases"
-        ]
-    }
-    for profile in CAPTURE_FILES
+    profile: {case["id"]: case for case in EXPECTED[profile]["cases"]} for profile in CAPTURE_FILES
 }
 
 

@@ -11,7 +11,8 @@ import pytest
 
 from tests.oracles.compat import sapling_release_profiles
 
-_ORACLE_RESULTS = Path(__file__).parent / "oracles" / "compat" / "results"
+ORACLE_ROOT = Path(__file__).parent / "oracles" / "compat"
+EXPECTED = json.loads((ORACLE_ROOT / "expected.json").read_text(encoding="utf-8"))
 _PROBES = {
     "empty/target/under-empty-ignore.tmp",
     "missing/target/under-missing-ignore.tmp",
@@ -40,7 +41,7 @@ def test_sapling_release_profiles_capture_storage_mode_behavior() -> None:
         ),
     )
     for filename, client_prefix, expected_by_mode in profiles:
-        capture = json.loads((_ORACLE_RESULTS / filename).read_text(encoding="utf-8"))
+        capture = EXPECTED[filename]
         assert capture["client"].startswith(client_prefix)
         assert {case["mode"] for case in capture["cases"]} == set(expected_by_mode)
         for case in capture["cases"]:
@@ -52,11 +53,7 @@ def test_sapling_release_profiles_capture_storage_mode_behavior() -> None:
 
 def test_sapling_fix_release_windows_capture_matches_both_storage_modes() -> None:
     """Retain native Windows evidence for Sapling's 0.2.20261102 ignore fix."""
-    capture = json.loads(
-        (_ORACLE_RESULTS / "sapling-0.2.20261102-behavior-windows-x64.json").read_text(
-            encoding="utf-8"
-        )
-    )
+    capture = EXPECTED["sapling-0.2.20261102-behavior-windows-x64.json"]
 
     assert capture["status"] == "captured"
     assert capture["profile_version"] == "0.2.20261102"

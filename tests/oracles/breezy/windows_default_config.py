@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-from gitignore_walk import BreezyIgnorePolicy
+from gitignore_walk.breezy import BreezyIgnorePolicy
 
 _CSIDL_APPDATA = 0x001A
 _MARKER_PATTERN = "*.default-appdata-probe"

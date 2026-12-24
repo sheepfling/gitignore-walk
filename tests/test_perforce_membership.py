@@ -12,7 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from gitignore_walk import IgnoreWalker, PerforceIgnorePolicy
+from gitignore_walk import IgnoreWalker
+from gitignore_walk.perforce import PerforceIgnorePolicy
 
 
 def _native_path_matches(output: str, expected: Path) -> bool:

@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from gitignore_walk import GitNativePolicy, GitPortablePolicy
+from gitignore_walk.git import GitNativePolicy, GitPortablePolicy
 
 ORACLE = Path(__file__).parent / "oracles" / "git" / "research_cases.json"
 INVENTORY = json.loads(ORACLE.read_text(encoding="utf-8"))

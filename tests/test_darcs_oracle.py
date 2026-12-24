@@ -11,6 +11,7 @@ import pytest
 from tests.oracles.darcs.run import _global_boring_path, _paths_from_annotated_lines
 
 ORACLE_ROOT = Path(__file__).parent / "oracles" / "darcs"
+EXPECTED = json.loads((ORACLE_ROOT / "expected.json").read_text(encoding="utf-8"))
 CASES = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))["cases"]
 CAPTURE_FILES = (
     "darcs-2.18.5-macos-arm64.json",
@@ -41,22 +42,14 @@ SID_CAPTURE_ARCHITECTURES = {
     "darcs-2.18.5-debian-sid-x86_64.json": "x86_64",
     "darcs-2.18.5-debian-sid-aarch64.json": "aarch64",
 }
-CAPTURES = {
-    profile: json.loads((ORACLE_ROOT / "results" / profile).read_text(encoding="utf-8"))
-    for profile in CAPTURE_FILES
-}
+CAPTURES = {profile: EXPECTED[profile] for profile in CAPTURE_FILES}
 OBSERVATIONS = {
     profile: {case["id"]: case for case in capture["cases"]}
     for profile, capture in CAPTURES.items()
 }
-LEGACY_WINDOWS_CAPTURE = json.loads(
-    (ORACLE_ROOT / "results" / "darcs-2.16.3-windows-x64.json").read_text(encoding="utf-8")
-)
+LEGACY_WINDOWS_CAPTURE = EXPECTED["darcs-2.16.3-windows-x64.json"]
 LEGACY_WINDOWS_OBSERVATIONS = {case["id"]: case for case in LEGACY_WINDOWS_CAPTURE["cases"]}
-NESTED_WALK_CAPTURES = {
-    profile: json.loads((ORACLE_ROOT / "results" / profile).read_text(encoding="utf-8"))
-    for profile in NESTED_WALK_CAPTURE_PROFILES
-}
+NESTED_WALK_CAPTURES = {profile: EXPECTED[profile] for profile in NESTED_WALK_CAPTURE_PROFILES}
 
 
 @pytest.mark.parametrize(

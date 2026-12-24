@@ -93,12 +93,8 @@ output, so native NUL status membership resolves its result; the include-cycle d
 Windows Mercurial warns
 and skips file or directory symlink sources, which the policy reports as incomplete discovery. Its
 walk capture has six matching fixtures, including the repeated-source symlink-scope case. See the
-[Mercurial oracle](../../tests/oracles/hg/README.md), the
-[macOS matching results](../../tests/oracles/hg/results/hg-7.2.4-macos-arm64.json), the
-[Linux matching results](../../tests/oracles/hg/results/hg-7.0.1-linux-aarch64.json), and the
-[Linux x86_64 matching results](../../tests/oracles/hg/results/hg-7.0.1-linux-x86_64.json), the
-[Windows matching results](../../tests/oracles/hg/results/hg-7.1.2-windows-x86_64.json), and the
-[walk results](../../tests/oracles/hg/results/). On each Unix profile, 46 boolean cases and the
+[Mercurial oracle](../../tests/oracles/hg/README.md) and its
+[matching and walk expectations](../../tests/oracles/hg/expected.json). On each Unix profile, 46 boolean cases and the
 structured invalid-syntax expectation agree; the include-cycle query remains a documented safe
 divergence. All six Unix walk cases agree, including case-sensitive matching, exact Unicode
 normalization-form matching, undecodable pattern bytes, unreadable-source warnings with incomplete
@@ -161,7 +157,7 @@ profile-scoped candidates. Debian 13 x86_64 with Breezy 3.3.11 matches 50 boolea
 Windows capture uses an isolated `BRZ_HOME`. A dedicated Windows 3.3.24 probe confirms the default
 AppData shell-folder lookup: `breezy.bedding.user_ignore_config_path()` resolves
 `%APPDATA%/breezy/ignore`, and both native `brz ignored` output and the policy match a marker there.
-The probe report is versioned in the Breezy oracle results. The native status fixture
+Windows CI retains the probe report as an artifact. The native status fixture
 verifying that a child exception opens an ignored parent and exposes sibling files matches policy
 walk results in both traversal orders. Native
 captures also include exact-path versus `/**` strong exclusions. The matcher follows Breezy's
@@ -171,7 +167,7 @@ captured RE subset now covers anchored path matching and named-capture normaliza
 3.3.24 clients reject `RE:(?i)foo` with an invalid-pattern error, despite the published guide example.
 Broader regex flags and restrictions and additional native Windows client profiles remain open.
 Parent Breezy walks stop at nested working trees. The versioned
-`tests/oracles/breezy/results/brz-nested-tree-boundary-3.3.24-macos-arm64.json` capture matches
+`tests/oracles/breezy/expected.json` capture matches
 `brz status --short` in both traversal orders. Native Linux CI is configured to capture the same
 boundary on Breezy 3.3.24/Ubuntu 24.04 x86_64; that hosted result remains pending. A supplemental
 local capture uses Breezy 3.3.24 and CPython 3.12.3 in a digest-pinned Ubuntu 24.04.5 container on

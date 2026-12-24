@@ -13,7 +13,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from gitignore_walk import FossilIgnorePolicy, IgnoreWalker
+from gitignore_walk import IgnoreWalker
+from gitignore_walk.fossil import FossilIgnorePolicy
 
 
 def _run(

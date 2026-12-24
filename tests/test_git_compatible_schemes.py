@@ -11,18 +11,11 @@ from pathlib import Path
 
 import pytest
 
-from gitignore_walk import (
-    GitIgnoreError,
-    GitPortablePolicy,
-    IgnoreWalker,
-    JujutsuIgnorePolicy,
-    JujutsuPolicyConfig,
-    JujutsuPolicySelection,
-    SaplingIgnorePolicy,
-    SaplingPolicyConfig,
-    SaplingPolicySelection,
-    select_policy,
-)
+from gitignore_walk import IgnoreWalker
+from gitignore_walk.git import GitIgnoreError, GitPortablePolicy
+from gitignore_walk.jujutsu import JujutsuIgnorePolicy, JujutsuPolicyConfig, JujutsuPolicySelection
+from gitignore_walk.sapling import SaplingIgnorePolicy, SaplingPolicyConfig, SaplingPolicySelection
+from gitignore_walk.selection import select_policy
 
 _SOURCE_EXPECTATIONS = {
     "sapling-git": ["global.global", "info.priority", "local.local"],
@@ -63,6 +56,7 @@ _PATTERN_IGNORED = {
     "src/nested/temp2.txt",
 }
 _COMPAT_ORACLE_ROOT = Path(__file__).parent / "oracles" / "compat"
+EXPECTED = json.loads((_COMPAT_ORACLE_ROOT / "expected.json").read_text(encoding="utf-8"))
 _COMPAT_FIXTURE = json.loads((_COMPAT_ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))
 _JJ_CONFIG_CAPTURE_PROFILES = (
     "jj-0.46.0-macos-arm64.json",
@@ -266,7 +260,7 @@ def test_jujutsu_walk_stops_at_nested_workspace_and_metadata(
 )
 def test_workspace_boundary_native_profiles_match_the_captured_contract(profile: str) -> None:
     """Keep Sapling's storage-specific and Jujutsu's nested-workspace boundaries evidenced."""
-    capture = json.loads((_COMPAT_ORACLE_ROOT / "results" / profile).read_text(encoding="utf-8"))
+    capture = EXPECTED[profile]
     assert capture["status"] == "captured"
     assert capture["clients"]["sapling"].startswith("Sapling 0.2.20261103")
     assert capture["clients"]["jujutsu"].startswith("jj 0.47.1")
@@ -289,7 +283,7 @@ def test_workspace_boundary_native_profiles_match_the_captured_contract(profile:
 )
 def test_jujutsu_046_workspace_boundaries_match_the_captured_contract(profile: str) -> None:
     """Keep nested Jujutsu workspace behavior checked against the older supported profile."""
-    capture = json.loads((_COMPAT_ORACLE_ROOT / "results" / profile).read_text(encoding="utf-8"))
+    capture = EXPECTED[profile]
     assert capture["status"] == "captured"
     assert capture["clients"]["jujutsu"].startswith("jj 0.46.0-")
     expected = {
@@ -304,11 +298,7 @@ def test_jujutsu_046_workspace_boundaries_match_the_captured_contract(profile: s
 
 def test_jujutsu_0471_windows_workspace_boundaries_match_the_captured_contract() -> None:
     """Keep the current Windows client's nested `.jj` boundary in the versioned oracle."""
-    capture = json.loads(
-        (_COMPAT_ORACLE_ROOT / "results" / _JJ_0471_WINDOWS_WORKSPACE_BOUNDARY_PROFILE).read_text(
-            encoding="utf-8"
-        )
-    )
+    capture = EXPECTED[_JJ_0471_WINDOWS_WORKSPACE_BOUNDARY_PROFILE]
     assert capture["status"] == "captured"
     assert capture["clients"]["jujutsu"].startswith("jj 0.47.1-")
     expected = {
@@ -1127,7 +1117,7 @@ def test_compatible_schemes_match_extended_gitignore_path_patterns(
 )
 def test_current_sapling_jujutsu_captures_match_the_expanded_pattern_matrix(profile: str) -> None:
     """Keep current native profiles aligned with escaped and recursive Git-ignore patterns."""
-    capture = json.loads((_COMPAT_ORACLE_ROOT / "results" / profile).read_text(encoding="utf-8"))
+    capture = EXPECTED[profile]
     assert capture["status"] == "captured"
     assert capture["clients"]["sapling"].startswith("Sapling 0.2.20261103")
     assert capture["clients"]["jujutsu"].startswith("jj 0.47.1")
@@ -1150,7 +1140,7 @@ def test_current_sapling_jujutsu_captures_match_the_expanded_pattern_matrix(prof
 )
 def test_jujutsu_release_captures_cover_the_supported_policy_subset(profile: str) -> None:
     """Keep Jujutsu release configuration and pattern probes replayed across native profiles."""
-    capture = json.loads((_COMPAT_ORACLE_ROOT / "results" / profile).read_text(encoding="utf-8"))
+    capture = EXPECTED[profile]
     assert capture["status"] == "captured"
     version = profile.removeprefix("jj-").split("-", maxsplit=1)[0]
     assert capture["clients"]["jujutsu"].startswith(f"jj {version}-")

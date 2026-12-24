@@ -14,7 +14,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from gitignore_walk import BreezyIgnorePolicy, IgnoreWalker
+from gitignore_walk import IgnoreWalker
+from gitignore_walk.breezy import BreezyIgnorePolicy
 
 
 def _run(

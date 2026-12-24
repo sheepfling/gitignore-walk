@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from collections.abc import Iterable, Iterator
 from dataclasses import replace
 from pathlib import Path, PureWindowsPath
@@ -13,7 +14,10 @@ from unittest.mock import patch
 
 import pytest
 
-from gitignore_walk import (
+from gitignore_walk import IgnoreDecision, IgnoreDiagnostic, IgnoreError, IgnorePolicy, IgnoreWalker
+from gitignore_walk._environment import EnvVar
+from gitignore_walk._schemes.git import portable as _portable
+from gitignore_walk.git import (
     GitIgnoreError,
     GitIgnoreSpec,
     GitNativePolicy,
@@ -21,19 +25,12 @@ from gitignore_walk import (
     GitPortablePolicy,
     GitPortablePolicyConfig,
     GitPreferNativePolicyConfig,
-    IgnoreDecision,
-    IgnoreDiagnostic,
-    IgnoreError,
-    IgnorePolicy,
-    IgnoreWalker,
-    MercurialIgnoreError,
     is_gitignored,
     matches_gitignore,
     parse_gitignore,
-    select_policy,
 )
-from gitignore_walk._environment import EnvVar
-from gitignore_walk._schemes.git import portable as _portable
+from gitignore_walk.mercurial import MercurialIgnoreError
+from gitignore_walk.selection import select_policy
 
 
 class RepositoryCase:
@@ -1416,3 +1413,45 @@ class TestPolicySelection(RepositoryCase):
             assert not select_policy(
                 self.root, GitPortablePolicyConfig(environment={})
             ).policy.is_ignored("a.home")
+
+
+@pytest.mark.parametrize(
+    ("module", "expected"),
+    [
+        ("", set()),
+        ("git", {"git"}),
+        ("mercurial", {"mercurial"}),
+        ("perforce", {"perforce"}),
+        ("fossil", {"fossil"}),
+        ("darcs", {"darcs"}),
+        ("breezy", {"breezy"}),
+        ("subversion", {"subversion"}),
+        ("sapling", {"sapling", "git"}),
+        ("jujutsu", {"jujutsu", "git"}),
+    ],
+)
+def test_scheme_imports_are_isolated(module: str, expected: set[str]) -> None:
+    """Import in a fresh interpreter so earlier tests cannot mask backend coupling."""
+    script = """
+import importlib
+import sys
+
+module = importlib.import_module(sys.argv[1])
+for name in module.__all__:
+    getattr(module, name)
+prefix = "gitignore_walk._schemes."
+loaded = {
+    name.removeprefix(prefix).split(".")[0] for name in sys.modules if name.startswith(prefix)
+}
+assert loaded == set(sys.argv[2:]), loaded
+"""
+    target = f"gitignore_walk.{module}" if module else "gitignore_walk"
+    subprocess.run(
+        [sys.executable, "-c", script, target, *sorted(expected)],
+        env={
+            **os.environ,
+            "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src"),
+            "PATH": "",
+        },
+        check=True,
+    )

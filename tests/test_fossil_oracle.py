@@ -11,11 +11,13 @@ from typing import Any
 
 import pytest
 
-from gitignore_walk import FossilIgnorePolicy, IgnoreWalker
+from gitignore_walk import IgnoreWalker
 from gitignore_walk._schemes.fossil import policy as fossil_policy_module
 from gitignore_walk._schemes.fossil.policy import _matches_glob, _parse_glob_list
+from gitignore_walk.fossil import FossilIgnorePolicy
 
 ORACLE_ROOT = Path(__file__).parent / "oracles" / "fossil"
+EXPECTED = json.loads((ORACLE_ROOT / "expected.json").read_text(encoding="utf-8"))
 CASES = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))["cases"]
 CAPTURE_FILES = (
     "fossil-2.28-macos-arm64.json",
@@ -23,27 +25,15 @@ CAPTURE_FILES = (
     "fossil-2.26-linux-x86_64.json",
     "fossil-2.23-ubuntu-24.04-x86_64.json",
 )
-CAPTURES: dict[str, dict[str, Any]] = {
-    name: json.loads((ORACLE_ROOT / "results" / name).read_text(encoding="utf-8"))
-    for name in CAPTURE_FILES
-}
-MEMBERSHIP_CAPTURE = json.loads(
-    (ORACLE_ROOT / "results" / "fossil-membership-2.28-macos-arm64.json").read_text(
-        encoding="utf-8"
-    )
-)
-LINUX_MEMBERSHIP_CAPTURE = json.loads(
-    (ORACLE_ROOT / "results" / "fossil-membership-2.23-ubuntu-24.04-x86_64.json").read_text(
-        encoding="utf-8"
-    )
-)
+CAPTURES: dict[str, dict[str, Any]] = {name: EXPECTED[name] for name in CAPTURE_FILES}
+MEMBERSHIP_CAPTURE = EXPECTED["fossil-membership-2.28-macos-arm64.json"]
+LINUX_MEMBERSHIP_CAPTURE = EXPECTED["fossil-membership-2.23-ubuntu-24.04-x86_64.json"]
 NESTED_CHECKOUT_CAPTURE_FILES = (
     "fossil-nested-checkout-2.28-macos-arm64.json",
     "fossil-nested-checkout-2.23-ubuntu-24.04-x86_64.json",
 )
 NESTED_CHECKOUT_CAPTURES: dict[str, dict[str, Any]] = {
-    name: json.loads((ORACLE_ROOT / "results" / name).read_text(encoding="utf-8"))
-    for name in NESTED_CHECKOUT_CAPTURE_FILES
+    name: EXPECTED[name] for name in NESTED_CHECKOUT_CAPTURE_FILES
 }
 TOKENIZER_CASES = tuple(case for case in CASES if "probes" in case["setup"])
 TOKENIZER_PROBES = tuple(

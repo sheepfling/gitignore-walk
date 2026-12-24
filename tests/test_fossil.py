@@ -10,8 +10,10 @@ from pathlib import Path
 
 import pytest
 
-from gitignore_walk import FossilIgnorePolicy, FossilPolicyConfig, IgnoreWalker, select_policy
+from gitignore_walk import IgnoreWalker
 from gitignore_walk._schemes.fossil.policy import _matches_glob, _parse_glob_list
+from gitignore_walk.fossil import FossilIgnorePolicy, FossilPolicyConfig
+from gitignore_walk.selection import select_policy
 
 
 def test_fossil_glob_list_uses_quotes_and_separators() -> None:

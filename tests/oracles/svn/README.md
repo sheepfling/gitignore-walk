@@ -69,8 +69,8 @@ original 19 cases and 20th ignored-directory case are captured on Subversion 1.1
 1.14.3/Ubuntu 24.04 x86_64, and 1.14.5/SlikSvn Windows Server 2025 x86_64. The 21st
 versioned-directory case matches all three profiles. The 22nd sparse-files and 23rd
 sparse-immediates cases match on Subversion 1.15.0/macOS arm64 and 1.14.5/Debian 13 Linux x86_64.
-Their captures are retained in `results/svn-1.15.0-macos-arm64.json` and
-`results/svn-1.14.5-linux-x86_64.json`. Fresh CI oracle artifacts will extend profile coverage.
+Their captures are retained in `svn-1.15.0-macos-arm64.json` and
+`svn-1.14.5-linux-x86_64.json`. Fresh CI oracle artifacts will extend profile coverage.
 Platform-constrained cases are recorded as skips. The APR build lines are retained for these
 profiles: 1.7.6, 1.7.2, and 1.7.5, respectively. The 16 earlier cases also match on Subversion
 Subversion 1.14.5/Linux aarch64 and x86_64. The file-external case is captured on macOS, both
@@ -80,8 +80,8 @@ Subversion suite, including the opt-in file-external membership and walker asser
 107 passed and 4 skipped on macOS arm64,
 Linux x86_64, and Linux aarch64. The SlikSvn Windows CI job also passes these live membership
 assertions. The SlikSvn Windows suite passed with 99 passed and 12 skipped in the latest hosted run;
-the Windows file-external result is in `results/svn-1.14.5-windows-x86_64.json`.
-Captures are stored in `results/`.
+the Windows file-external result is in `svn-1.14.5-windows-x86_64.json`.
+The test suite reads profile keys from `expected.json`.
 
 A live membership transition test creates and mutates a disposable working copy, then compares the
 policy with `svn status --xml --verbose --no-ignore --depth infinity`. It covers `normal`, `modified`,
@@ -106,7 +106,7 @@ from each external working copy's own native status, matching the native ignore 
 This live transition test passed locally with Subversion 1.15.0 and runs in the hosted Ubuntu
 Subversion 1.14.3 and Windows SlikSvn 1.14.5 integration jobs. Debian 13 captures add Subversion
 1.14.5 on Linux x86_64 and aarch64. The native status sequence is stored for all five profiles in
-`results/svn-status-transitions-*.json`; the capture test checks the expected states and
+`svn-status-transitions-*.json`; the capture test checks the expected states and
 normalized-output hash for each.
 
 A separate live test checks an interrupted checkout. It polls native status while a disposable
@@ -157,9 +157,9 @@ ephemeral Windows runner, compares registry-only behavior with native status, th
 user INI file overrides the Registry value. Run it only with `--allow-registry-mutation`; it is
 wired into the Windows CI job. That job also runs the full Subversion integration suite and captures
 the disposable status corpus with SlikSvn. The reviewed Subversion 1.14.5 SlikSvn capture on Windows
-Server 2025 x86_64 is committed as `results/svn-1.14.5-windows-x86_64.json`; unsupported filename
-and server cases are explicitly skipped. The separate Registry capture is committed as
-`results/svn-1.14.5-windows-registry.json`: native status and the policy both honor the Registry-only
+Server 2025 x86_64 is committed as `svn-1.14.5-windows-x86_64.json`; unsupported filename
+and server cases are explicitly skipped. The Windows CI job produces a separate Registry artifact named
+`svn-1.14.5-windows-registry.json`: native status and the policy both honor the Registry-only
 pattern, then both honor the user INI pattern over the Registry value.
 Membership-aware decisions use native status item values for listed entries and leave unlisted paths
 unknown; they do not claim add/status command equivalence beyond these fixtures. The default policy
@@ -180,11 +180,11 @@ pattern, confirming that the user value replaces the system value for this captu
 1.14.5 profile. Run `python -m scripts.ci oracle-svn-config` for the standalone capture or
 `python -m scripts.ci native --backends svn-config` to include it in the shared CI summary; both
 require Docker. Its normalized capture is
-`results/svn-config-precedence-debian-13-x86_64.json`. The temporary `/etc` file lives only inside
+`svn-config-precedence-debian-13-x86_64.json`. The temporary `/etc` file lives only inside
 the container, so the host's Subversion files are not modified.
 
 `user_config.py` separately captures ambient `HOME/.subversion/config` discovery without passing
 `--config-dir`. On Subversion 1.15.0/macOS arm64, native status and `SubversionIgnorePolicy` both
 select the isolated user pattern, and the decision identifies that user config as its source. The
-capture is `results/svn-user-config-1.15.0-macos-arm64.json` and is replayed by
+capture is `svn-user-config-1.15.0-macos-arm64.json` and is replayed by
 `tests/test_svn_oracle.py`.

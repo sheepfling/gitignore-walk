@@ -7,12 +7,11 @@ from pathlib import Path
 from typing import Any
 
 INVENTORY_PATH = Path(__file__).parent / "oracles" / "ripgrep" / "research_cases.json"
-CAPTURE_PATH = (
-    Path(__file__).parent / "oracles" / "ripgrep" / "results" / "rg-14.1.1-linux-x86_64.json"
-)
 INVENTORY: dict[str, Any] = json.loads(INVENTORY_PATH.read_text(encoding="utf-8"))
 CASES: list[dict[str, Any]] = INVENTORY["cases"]
-CAPTURE: dict[str, Any] = json.loads(CAPTURE_PATH.read_text(encoding="utf-8"))
+CAPTURE: dict[str, Any] = json.loads(
+    INVENTORY_PATH.with_name("expected.json").read_text(encoding="utf-8")
+)["rg-14.1.1-linux-x86_64.json"]
 
 
 def test_ripgrep_research_inventory_matches_native_capture() -> None:

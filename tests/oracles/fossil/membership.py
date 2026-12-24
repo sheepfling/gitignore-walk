@@ -289,7 +289,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path(__file__).parent / "results" / "fossil-membership-local.json",
+        default=Path(__file__).with_name("capture.membership.local.json"),
     )
     arguments = parser.parse_args(argv)
     return capture(arguments.output, arguments.fossil)

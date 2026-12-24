@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from gitignore_walk import MercurialIgnorePolicy
+from gitignore_walk.mercurial import MercurialIgnorePolicy
 
 
 def _run(

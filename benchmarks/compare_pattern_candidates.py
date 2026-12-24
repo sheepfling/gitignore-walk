@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from statistics import median
 from timeit import repeat
 
-from gitignore_walk import parse_gitignore
+from gitignore_walk.git import parse_gitignore
 
 DEFAULT_RULE_COUNT = 2_000
 DEFAULT_TARGET_COUNT = 1_000

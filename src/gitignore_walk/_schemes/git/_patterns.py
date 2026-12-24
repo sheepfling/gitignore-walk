@@ -11,7 +11,7 @@ from typing import Final
 
 from ..._paths import PathInput, as_path
 from ..._validation import validate_line
-from ...errors import GitIgnoreParseError
+from .errors import GitIgnoreParseError
 
 
 class _PatternSyntax:

@@ -14,7 +14,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from gitignore_walk import DarcsBoringPolicy, IgnoreWalker
+from gitignore_walk import IgnoreWalker
+from gitignore_walk.darcs import DarcsBoringPolicy
 
 
 def _run(

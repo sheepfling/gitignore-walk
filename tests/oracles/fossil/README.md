@@ -1,5 +1,8 @@
 # Fossil native oracle
 
+The profile names below are keys in [expected.json](expected.json).
+Native CI stores full captures as run artifacts.
+
 `cases.json` contains a native Fossil corpus based on the supplied implementation research and
 follow-up probes. It probes
 `ignore-glob` tokenization, filename/path matching, versioned setting precedence, and whether an
@@ -52,8 +55,8 @@ untracked, and directory targets while asserting that membership does not change
 The test also checks native status entries for scheduled additions (`new`), missing files, edits
 (`edited`), and renames (`["missing", "renamed"]`), and confirms those paths remain versioned while
 an absent, unreported path stays unknown. Directory membership remains unknown. The versioned
-`results/fossil-membership-2.28-macos-arm64.json` and
-`results/fossil-membership-2.23-ubuntu-24.04-x86_64.json` captures preserve root and nested
+`fossil-membership-2.28-macos-arm64.json` and
+`fossil-membership-2.23-ubuntu-24.04-x86_64.json` captures preserve root and nested
 check-in inventories plus clean, scheduled-add, missing, edited, and rename status evidence. Both
 profiles match the same seven transition cases. They store each membership query's exit code and
 raw stdout/stderr as base64 so the parsed fields can be audited. The native CI runner also emits

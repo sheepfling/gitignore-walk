@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from gitignore_walk import GitNativePolicy, GitPortablePolicy
+from gitignore_walk.git import GitNativePolicy, GitPortablePolicy
 
 CASE_FILE = Path(__file__).parent / "oracles" / "git" / "checkpoint_cases.json"
 CASES: list[dict[str, Any]] = json.loads(CASE_FILE.read_text(encoding="utf-8"))["cases"]

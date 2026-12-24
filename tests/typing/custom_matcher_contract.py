@@ -8,7 +8,7 @@ from pathlib import Path
 
 from typing_extensions import assert_type
 
-from gitignore_walk import GitIgnoreMatch, GitIgnoreMatcher, GitPortablePolicy
+from gitignore_walk.git import GitIgnoreMatch, GitIgnoreMatcher, GitPortablePolicy
 
 
 @dataclass(frozen=True, slots=True)

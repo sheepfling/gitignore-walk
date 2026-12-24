@@ -7,16 +7,11 @@ from typing import Literal
 
 from typing_extensions import assert_type
 
-from gitignore_walk import (
-    BreezyIgnorePolicy,
-    BreezyPolicyConfig,
-    BreezyPolicySelection,
-    DarcsBoringPolicy,
-    DarcsPolicyConfig,
-    DarcsPolicySelection,
-    FossilIgnorePolicy,
-    FossilPolicyConfig,
-    FossilPolicySelection,
+from gitignore_walk import IgnoreDecision, IgnoreWalker
+from gitignore_walk.breezy import BreezyIgnorePolicy, BreezyPolicyConfig, BreezyPolicySelection
+from gitignore_walk.darcs import DarcsBoringPolicy, DarcsPolicyConfig, DarcsPolicySelection
+from gitignore_walk.fossil import FossilIgnorePolicy, FossilPolicyConfig, FossilPolicySelection
+from gitignore_walk.git import (
     GitNativePolicy,
     GitNativePolicyConfig,
     GitNativePolicySelection,
@@ -24,25 +19,24 @@ from gitignore_walk import (
     GitPortablePolicyConfig,
     GitPortablePolicySelection,
     GitPreferNativePolicyConfig,
-    IgnoreDecision,
-    IgnoreWalker,
-    JujutsuIgnorePolicy,
-    JujutsuPolicyConfig,
-    JujutsuPolicySelection,
+)
+from gitignore_walk.jujutsu import JujutsuIgnorePolicy, JujutsuPolicyConfig, JujutsuPolicySelection
+from gitignore_walk.mercurial import (
     MercurialIgnorePolicy,
     MercurialPolicyConfig,
     MercurialPolicySelection,
+)
+from gitignore_walk.perforce import (
     PerforceIgnorePolicy,
     PerforcePolicyConfig,
     PerforcePolicySelection,
-    PolicyConfig,
-    SaplingIgnorePolicy,
-    SaplingPolicyConfig,
-    SaplingPolicySelection,
+)
+from gitignore_walk.sapling import SaplingIgnorePolicy, SaplingPolicyConfig, SaplingPolicySelection
+from gitignore_walk.selection import PolicyConfig, select_policy
+from gitignore_walk.subversion import (
     SubversionIgnorePolicy,
     SubversionPolicyConfig,
     SubversionPolicySelection,
-    select_policy,
 )
 
 

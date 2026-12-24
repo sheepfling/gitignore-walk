@@ -8,7 +8,7 @@ import subprocess
 from collections.abc import Mapping
 from pathlib import Path
 
-from ...errors import GitIgnoreError
+from .errors import GitIgnoreError
 
 
 def resolve_core_excludes_file(
