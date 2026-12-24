@@ -136,7 +136,7 @@ class TextPath:
 def test_public_path_inputs(value: PathInput) -> None:
     expected = Path("src/file.log")
     assert GitIgnoreDecision(value, True).path == expected
-    assert GitIgnoreError("read", path=value).path == str(expected)
+    assert GitIgnoreError("read", path=value).path == os.fspath(value)
     names = ["child"]
     entry = GitIgnoreWalkEntry(directory=value, dir_names=names, file_names=[])
     assert entry.directory == expected
