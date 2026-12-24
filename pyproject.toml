@@ -48,12 +48,22 @@ line-length = 100
 target-version = "py310"
 
 [tool.ruff.lint]
-select = ["B", "E", "F", "I", "RUF", "SIM", "UP"]
+select = ["ANN", "B", "D", "E", "F", "I", "PLC0415", "RUF", "SIM", "UP"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+# Only the installed package provides a supported Python API.
+"tests/**" = ["D"]
+"scripts/**" = ["D"]
+"benchmarks/**" = ["D"]
 
 [tool.pyright]
 include = ["src", "tests/typing"]
 pythonVersion = "3.10"
 typeCheckingMode = "strict"
+reportImportCycles = "error"
 
 [tool.rumdl]
 flavor = "gfm"

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import sys
+from sys import argv
 
 from scripts.ci import main
 
 if __name__ == "__main__":
-    raise SystemExit(main(["local", "--skip-linux", *sys.argv[1:]]))
+    raise SystemExit(main(["local", "--skip-linux", *argv[1:]]))

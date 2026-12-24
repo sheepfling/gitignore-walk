@@ -2,12 +2,31 @@
 
 from pathlib import Path
 
-from gitignore_walk import GitIgnorePolicy
-from gitignore_walk._ignore_file import (
-    DEFAULT_MATCHER,
-    _last_matching_pattern,
+from gitignore_walk import (
+    GitIgnorePattern,
+    GitIgnorePolicy,
+    GitIgnoreSpec,
+    RegexMatcher,
     parse_gitignore,
 )
+
+
+def _full_scan(spec: GitIgnoreSpec, target: str, *, is_directory: bool) -> GitIgnorePattern | None:
+    """Scan all rules in source order for each ancestor and then the target."""
+    parts = target.split("/")
+    for end in range(1, len(parts) + 1):
+        path = "/".join(parts[:end])
+        last = end == len(parts)
+        winner = None
+        for rule in spec.patterns:
+            if last and rule.directory_only and not is_directory:
+                continue
+            candidate = parts[end - 1] if rule.basename_only else path
+            if rule.expression.fullmatch(candidate):
+                winner = rule
+        if last or (winner is not None and winner.include):
+            return winner
+    return None
 
 
 def test_candidate_groups_preserve_last_matching_rule_order(tmp_path: Path) -> None:
@@ -30,6 +49,11 @@ def test_candidate_groups_match_full_scan_for_quirky_rules() -> None:
         "/root-only.txt",
         "nested/path.txt",
         "folder/",
+        "!folder/rescue.txt",
+        "src/",
+        "!src/",
+        "src/*",
+        "!src/deep/",
         "a/**/b.txt",
         "**/generated/*.md",
         "?.txt",
@@ -53,6 +77,9 @@ def test_candidate_groups_match_full_scan_for_quirky_rules() -> None:
         "nested/path.txt",
         "folder",
         "folder/file.txt",
+        "folder/rescue.txt",
+        "src/main.py",
+        "src/deep/main.py",
         "a/b.txt",
         "a/x/y/b.txt",
         "generated/file.md",
@@ -65,17 +92,20 @@ def test_candidate_groups_match_full_scan_for_quirky_rules() -> None:
     ]
     spec = parse_gitignore(rules, source="quirky benchmark corpus")
 
+    matcher = RegexMatcher()
     for target in targets:
         for is_directory in (False, True):
-            expected = _last_matching_pattern(spec, target, is_directory=is_directory)
-            actual = DEFAULT_MATCHER.match(
+            expected = _full_scan(spec, target, is_directory=is_directory)
+            actual = matcher.match(
                 spec,
                 target,
                 source="quirky benchmark corpus",
                 is_directory=is_directory,
             )
-            expected_result = (
-                (expected.pattern, expected.source_line, expected.include) if expected else None
-            )
-            actual_result = (actual.pattern, actual.line, actual.ignored) if actual else None
-            assert actual_result == expected_result, target
+            if expected is None:
+                assert actual is None, target
+            else:
+                assert actual is not None, target
+                assert actual.pattern == expected.pattern, target
+                assert actual.line == expected.source_line, target
+                assert actual.ignored == expected.include, target

@@ -3,22 +3,41 @@
 from __future__ import annotations
 
 import os
-import shutil
+import pickle
+import re
 import subprocess
-from collections.abc import Iterator
+import sys
+from collections.abc import Iterable, Iterator
+from dataclasses import replace
+from importlib import import_module
+from inspect import getdoc, getmembers, isclass, isfunction
+from os import DirEntry
 from pathlib import Path, PureWindowsPath
+from pkgutil import iter_modules
+from shutil import which
+from subprocess import CompletedProcess, TimeoutExpired
+from sys import maxsize
 from unittest.mock import patch
 
 import pytest
 
+import gitignore_walk
 from gitignore_walk import (
     GitIgnoreDecision,
     GitIgnoreError,
+    GitIgnoreMatch,
+    GitIgnoreParseError,
+    GitIgnorePattern,
     GitIgnorePolicy,
     GitIgnoreSpec,
+    GitIgnoreTrace,
+    GitIgnoreTraceMatch,
+    GitIgnoreWalkEntry,
     GitIgnoreWalker,
     GitStandardPolicy,
     IgnorePolicy,
+    PathInput,
+    RegexMatcher,
     is_gitignored,
     matches_gitignore,
     parse_gitignore,
@@ -66,7 +85,7 @@ class RepositoryCase:
         path.write_text(text, encoding="utf-8")
         return path
 
-    def git(self, *arguments: str) -> subprocess.CompletedProcess[bytes]:
+    def git(self, *arguments: str) -> CompletedProcess[bytes]:
         return subprocess.run(
             ["git", "-C", str(self.root), *arguments],
             env=self.environment,
@@ -75,12 +94,24 @@ class RepositoryCase:
         )
 
     def init(self) -> None:
-        if not shutil.which("git"):
+        if not which("git"):
             pytest.skip("Git is required for oracle comparisons")
         self.git("init", "--quiet")
 
-    def native(self, **kwargs: object) -> GitStandardPolicy:
-        return GitStandardPolicy(self.root, environment=self.environment, **kwargs)
+    def native(
+        self,
+        *,
+        git_executable: PathInput = "git",
+        timeout: float = 30.0,
+        initial_excludes: Iterable[str] = (".git",),
+    ) -> GitStandardPolicy:
+        return GitStandardPolicy(
+            self.root,
+            environment=self.environment,
+            git_executable=git_executable,
+            timeout=timeout,
+            initial_excludes=initial_excludes,
+        )
 
     def symlink(self, target: Path, name: str) -> Path:
         path = self.root / name
@@ -91,7 +122,472 @@ class RepositoryCase:
         return path
 
 
+class TextPath:
+    """An os.PathLike that has no pathlib methods or meaningful str conversion."""
+
+    def __init__(self, value: str) -> None:
+        self.value = value
+
+    def __fspath__(self) -> str:
+        return self.value
+
+
+@pytest.mark.parametrize("value", ["src/file.log", Path("src/file.log"), TextPath("src/file.log")])
+def test_public_path_inputs(value: PathInput) -> None:
+    expected = Path("src/file.log")
+    assert GitIgnoreDecision(value, True).path == expected
+    assert GitIgnoreError("read", path=value).path == expected
+    names = ["child"]
+    entry = GitIgnoreWalkEntry(directory=value, dir_names=names, file_names=[])
+    assert entry.directory == expected
+    assert entry == (expected, names, [])
+    assert entry.dir_names is names
+
+    matcher = RegexMatcher()
+    spec = matcher.parse(["src/*.log"], source="fixture")
+    assert matches_gitignore(spec, value, is_directory=False)
+    assert spec.patterns[0].matches(value, is_directory=False)
+    assert spec.patterns[0].matches_entry(value, is_directory=False)
+    match = matcher.match(spec, value, source="fixture", is_directory=False)
+    assert match is not None and match.ignored
+
+
+def test_public_modules_declare_supported_exports() -> None:
+    modules = [gitignore_walk]
+    for info in iter_modules(gitignore_walk.__path__):
+        if not info.name.startswith("_"):
+            modules.append(import_module(f"gitignore_walk.{info.name}"))
+    for module in modules:
+        assert len(module.__all__) == len(set(module.__all__))
+        assert getdoc(module)
+        for name in module.__all__:
+            symbol = getattr(module, name)
+            if isfunction(symbol) or isclass(symbol):
+                assert getdoc(symbol), name
+            if isclass(symbol):
+                for member, value in getmembers(symbol):
+                    if not member.startswith("_") and (
+                        isfunction(value) or isinstance(value, property)
+                    ):
+                        assert getdoc(value), (name, member)
+    assert "EnvVar" in gitignore_walk.environment.__all__
+    for error in ("GitIgnoreError", "GitIgnoreParseError"):
+        assert error in gitignore_walk.errors.__all__
+        assert getattr(gitignore_walk.errors, error) is getattr(gitignore_walk, error)
+    assert "GitIgnorePattern" in gitignore_walk.__all__
+    assert isinstance(parse_gitignore(["*.log"], source="test").patterns[0], GitIgnorePattern)
+
+
+def test_walker_accepts_policy_implemented_with_public_api(tmp_path: Path) -> None:
+    class LogPolicy(IgnorePolicy):
+        def resolve_target(self, target: PathInput) -> Path:
+            return self.root / target
+
+        def explain(self, target: PathInput) -> GitIgnoreDecision:
+            path = self.resolve_target(target)
+            return GitIgnoreDecision(path, ignored=path.suffix == ".log")
+
+        def iter_explain(
+            self, targets: Iterable[PathInput], *, batch_size: int = 256
+        ) -> Iterator[GitIgnoreDecision]:
+            return map(self.explain, targets)
+
+    policy = LogPolicy(tmp_path)
+    walker = GitIgnoreWalker(tmp_path, policy=policy)
+    (policy.root / "debug.log").touch()
+    (policy.root / "main.py").touch()
+    assert list(walker.iter_files()) == [policy.root / "main.py"]
+    assert list(walker.iter_files(selection="ignored")) == [policy.root / "debug.log"]
+    partial = GitIgnoreDecision("debug.log", True, source="external policy")
+    with patch.object(policy, "explain", return_value=partial):
+        trace = policy.trace("debug.log")
+        assert trace.decision == partial
+        assert not trace.complete and not trace.matches
+
+
+def test_parser_raises_public_error_from_regex_failure() -> None:
+    with pytest.raises(GitIgnoreParseError) as caught:
+        parse_gitignore(["# header", "[z-a]"], source="rules")
+    error = caught.value
+    assert type(error) is gitignore_walk.errors.GitIgnoreParseError
+    assert error.source == "rules"
+    assert error.line == 2
+    assert error.pattern == "[z-a]"
+    assert isinstance(error.__cause__, re.error)
+    assert error.reason == str(error.__cause__)
+    assert str(error) == f"invalid Git-ignore pattern in rules: line 2: {error.reason}"
+
+
+def test_exception_diagnostics_preserve_exception_behavior() -> None:
+    error = GitIgnoreParseError("bad rule", source="rules", line=3, pattern="[", reason="unclosed")
+    assert (error.operation, error.source, error.line) == ("parse", "rules", 3)
+    assert (error.pattern, error.reason) == ("[", "unclosed")
+    if sys.version_info >= (3, 11):
+        error.add_note("generated fixture")
+        assert error.__notes__ == ["generated fixture"]
+    with pytest.raises(GitIgnoreError) as caught:
+        raise error
+    assert caught.value.__traceback__ is not None
+
+
+def test_error_restores_legacy_source_state() -> None:
+    error = GitIgnoreError("read failed")
+    error.__setstate__({"source": "rules", "operation": "read"})
+    restored = pickle.loads(pickle.dumps(error))
+    assert (restored.source, restored.operation) == ("rules", "read")
+
+
+@pytest.mark.parametrize("protocol", [0, pickle.HIGHEST_PROTOCOL])
+def test_exception_round_trip(protocol: int) -> None:
+    error = GitIgnoreParseError("bad rule", source="rules", line=3, pattern="[", reason="bad")
+    if sys.version_info >= (3, 11):
+        error.add_note("context")
+    restored = pickle.loads(pickle.dumps(error, protocol=protocol))
+    assert type(restored) is GitIgnoreParseError
+    assert restored.args == error.args
+    assert restored.operation == "parse"
+    assert (restored.source, restored.line, restored.pattern, restored.reason) == (
+        "rules",
+        3,
+        "[",
+        "bad",
+    )
+    if sys.version_info >= (3, 11):
+        assert restored.__notes__ == ["context"]
+    with pytest.raises(AttributeError):
+        restored.source = "new"
+
+
+def test_records_reuse_paths_and_keep_pruning_lists_live(tmp_path: Path) -> None:
+    directories = ["src"]
+    files = ["README.md"]
+    row = GitIgnoreWalkEntry(tmp_path, directories, files)
+    assert row.directory is tmp_path
+    assert row.dir_names is directories
+    assert row.file_names is files
+    assert GitIgnoreDecision(tmp_path, False).path is tmp_path
+    assert GitIgnoreError("read failed", path=tmp_path).path is tmp_path
+
+
+def test_snapshots_reuse_immutable_rules_and_matches() -> None:
+    rules = parse_gitignore(["*.tmp"], source="rules").patterns
+    assert GitIgnoreSpec(iter(rules)).patterns[0] is rules[0]
+    decision = GitIgnoreDecision("x.tmp", True, "rules", "*.tmp", 1)
+    match = GitIgnoreTraceMatch("rules", "*.tmp", 1, True, True)
+    trace = GitIgnoreTrace(decision, (match,))
+    assert trace.matches[0] is match
+    assert trace.decision is decision
+    assert replace(trace, complete=False).matches is trace.matches
+
+
+def test_spec_owns_its_rules_and_requires_source_order() -> None:
+    rules = list(parse_gitignore(["*.log", "!keep.log"], source="test").patterns)
+    spec = GitIgnoreSpec(rules)
+    rules.clear()
+    assert len(spec.patterns) == 2
+    assert matches_gitignore(spec, "debug.log", is_directory=False)
+    assert not matches_gitignore(spec, "keep.log", is_directory=False)
+    with pytest.raises(ValueError, match="increasing"):
+        GitIgnoreSpec(reversed(spec.patterns))
+    with pytest.raises(ValueError, match="increasing"):
+        GitIgnoreSpec([spec.patterns[0], spec.patterns[0]])
+
+
+def test_pattern_metadata_cannot_contradict_rule_text() -> None:
+    rule = parse_gitignore(["/src/*.log"], source="test").patterns[0]
+    assert replace(rule, first_literal=None).first_literal == "s"
+    with pytest.raises(ValueError, match="metadata"):
+        replace(rule, first_literal="z")
+    with pytest.raises(ValueError, match="metadata"):
+        replace(rule, expression=re.compile(".*"))
+    with pytest.raises(ValueError, match="metadata"):
+        replace(rule, basename_only=True)
+    with pytest.raises(ValueError, match="metadata"):
+        replace(rule, directory_only=True)
+    with pytest.raises(ValueError, match="metadata"):
+        replace(rule, include=False)
+
+
+@pytest.mark.parametrize("line", [0, -1, True, 1.5])
+def test_provenance_lines_are_positive_integers(line: int) -> None:
+    with pytest.raises(ValueError, match="positive integer"):
+        GitIgnoreDecision("x", True, "rules", "x", line)
+    with pytest.raises(ValueError, match="positive integer"):
+        GitIgnoreTraceMatch("rules", "x", line, True, True)
+    with pytest.raises(ValueError, match="positive integer"):
+        GitIgnoreMatch(True, "rules", "x", line)
+    with pytest.raises(ValueError, match="positive integer"):
+        GitIgnoreParseError("bad", source="rules", line=line, pattern="x", reason="bad")
+    with pytest.raises(ValueError, match="positive integer"):
+        replace(parse_gitignore(["x"], source="test").patterns[0], source_line=line)
+
+
+def test_trace_requires_one_consistent_winner() -> None:
+    with pytest.raises(ValueError, match="source"):
+        GitIgnoreDecision("x", True, line=1)
+    decision = GitIgnoreDecision("x", True, "rules", "x", 1)
+    match = GitIgnoreTraceMatch("rules", "x", 1, True, True)
+    assert GitIgnoreTrace(decision, (match,)).decision == decision
+    with pytest.raises(ValueError, match="complete trace"):
+        GitIgnoreTrace(decision, ())
+    for matches in ((match, match), (replace(match, effective=False),)):
+        with pytest.raises(ValueError, match="exactly one"):
+            GitIgnoreTrace(decision, matches)
+    for other in (
+        replace(match, ignored=False),
+        replace(match, line=2),
+        replace(match, pattern="*"),
+        replace(match, source="other"),
+    ):
+        with pytest.raises(ValueError, match="agree"):
+            GitIgnoreTrace(decision, (other,), complete=False)
+
+
+class TestReadme(RepositoryCase):
+    def test_python_examples(self) -> None:
+        """Run each snippet independently against the documented project tree."""
+        self.init()
+        self.write(".gitignore", "*.log\n")
+        self.write("src/.gitignore", "!keep.log\n")
+        for name in ("build/output.log", "src/debug.log", "src/keep.log"):
+            self.write(name)
+
+        readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+        examples = re.findall(r"```python\n(.*?)```(?:\s*```text\n(.*?)```)?", readme, re.DOTALL)
+        assert examples
+        self.environment[EnvVar.PYTHONPATH] = str(
+            Path(gitignore_walk.__file__).resolve().parents[1]
+        )
+        for code, expected in examples:
+            result = subprocess.run(
+                [sys.executable, "-c", code],
+                cwd=self.root,
+                env=self.environment,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            assert result.returncode == 0, f"{code}\n{result.stderr}"
+            assert result.stdout.strip(), code
+            if expected:
+                assert result.stdout == expected, code
+
+
 class TestPolicyContract(RepositoryCase):
+    @pytest.mark.parametrize("native", [False, True])
+    def test_backend_returns_exported_domain_types(self, native: bool) -> None:
+        if native:
+            self.init()
+        self.write(".gitignore", "*.tmp\n")
+        self.write("src/output.tmp")
+        policy = self.native() if native else GitIgnorePolicy(self.root)
+        assert isinstance(policy, IgnorePolicy)
+        decision = policy.explain("src/output.tmp")
+        trace = policy.trace("src/output.tmp")
+        assert type(decision) is GitIgnoreDecision
+        assert type(trace) is GitIgnoreTrace
+        assert type(trace.decision) is GitIgnoreDecision
+        assert trace.decision == decision
+        assert len(trace.matches) == 1
+        assert type(trace.matches[0]) is GitIgnoreTraceMatch
+        walker = GitIgnoreWalker(self.root, policy=policy)
+        for topdown in (True, False):
+            assert type(next(walker.walk(topdown=topdown))) is GitIgnoreWalkEntry
+
+    def test_walk_entry_error_identifies_operation_and_path(self) -> None:
+        target = self.write("file.txt")
+        walker = GitIgnoreWalker(self.root)
+        with patch.object(Path, "lstat", side_effect=PermissionError("denied")):
+            with pytest.raises(GitIgnoreError) as caught:
+                list(walker.iter_files(selection="all"))
+            errors: list[OSError] = []
+            assert list(walker.iter_files(selection="all", onerror=errors.append)) == []
+        assert caught.value.operation == "inspect"
+        assert caught.value.path == target
+        assert isinstance(caught.value.__cause__, PermissionError)
+        assert len(errors) == 1 and isinstance(errors[0], PermissionError)
+
+    @pytest.mark.parametrize("native", [False, True])
+    def test_exclusions_accept_one_shot_iterables(self, native: bool) -> None:
+        if native:
+            self.init()
+        factory = GitStandardPolicy if native else GitIgnorePolicy
+        policy = factory(self.root, initial_excludes=iter([".git", "*.log", "!keep.log"]))
+        assert policy.is_ignored_many(["a.log", "keep.log"]) == [True, False]
+        assert policy.explain("a.log").line == 2
+        self.write("a.log")
+        self.write("keep.log")
+        walker = GitIgnoreWalker(self.root, initial_excludes=iter([".git", "*.log", "!keep.log"]))
+        assert list(walker.iter_files()) == [self.root / "keep.log"]
+
+    @pytest.mark.parametrize("native", [False, True])
+    def test_pathlike_inputs_and_path_outputs(self, native: bool) -> None:
+        root = TextPath(str(self.root))
+        if native:
+            self.init()
+            executable = which("git")
+            assert executable is not None
+            policy = GitStandardPolicy(root, git_executable=TextPath(executable))
+            assert policy.git_executable == executable
+        else:
+            policy = GitIgnorePolicy(root)
+        self.write(".gitignore", "*.log\n")
+        log = self.write("src/a.log")
+        keep = self.write("src/b.py")
+        target = TextPath("src/a.log")
+        assert is_gitignored(root, target)
+        assert policy.trace(target).decision.path == log
+        assert policy.explain(target).path == log
+        assert policy.is_ignored_many([target, "src/b.py", log]) == [True, False, True]
+        assert [d.path for d in policy.iter_explain([target, keep])] == [log, keep]
+        walker = GitIgnoreWalker(root, policy=policy)
+        assert list(walker.iter_files(TextPath("src"))) == [keep]
+        assert next(walker.walk(TextPath("src"))).directory == keep.parent
+
+    @pytest.mark.parametrize("native", [False, True])
+    def test_directory_negation_only_reopens_parent(self, native: bool) -> None:
+        if native:
+            self.init()
+        self.write(".gitignore", "*.log\n!src/\n")
+        log = self.write("src/debug.log")
+        plain = self.write("src/main.py")
+        policy = self.native() if native else GitIgnorePolicy(self.root)
+        assert policy.explain(log).pattern == "*.log"
+        assert policy.explain(plain).pattern is None
+        assert policy.trace(log).decision == policy.explain(log)
+        assert policy.is_ignored_many([log, plain]) == [True, False]
+        walker = GitIgnoreWalker(self.root, policy=policy)
+        assert list(walker.iter_files("src")) == [plain]
+        assert list(walker.iter_files("src", selection="ignored")) == [log]
+
+    def test_single_spec_resolves_each_parent_before_child(self) -> None:
+        for rules in (["*.log", "!src/"], ["src/", "!src/debug.log"]):
+            spec = parse_gitignore(rules, source="test")
+            assert matches_gitignore(spec, "src/debug.log", is_directory=False)
+
+    def test_reopened_parent_does_not_block_lower_priority_file_rule(self) -> None:
+        self.write(".git/info/exclude", "src/\n*.log\n")
+        self.write(".gitignore", "!src/\n")
+        plain = self.write("src/main.py")
+        policy = GitIgnorePolicy(self.root)
+        assert policy.explain(plain).pattern is None
+        assert policy.explain("src/debug.log").pattern == "*.log"
+
+    @pytest.mark.parametrize("native", [False, True])
+    def test_baseline_parent_blocks_child_negation(self, native: bool) -> None:
+        if native:
+            self.init()
+        target = self.write("src/debug.log")
+        rules = [".git", "src/", "!src/debug.log"]
+        factory = GitStandardPolicy if native else GitIgnorePolicy
+        policy = factory(self.root, initial_excludes=rules)
+        decision = policy.explain(target)
+        assert decision.ignored and decision.pattern == "src/"
+        assert policy.trace(target).decision == decision
+        walker = GitIgnoreWalker(self.root, policy=policy)
+        for topdown in (True, False):
+            included = set(walker.iter_files(topdown=topdown))
+            ignored = set(walker.iter_files(selection="ignored", topdown=topdown))
+            assert target in ignored and not included.intersection(ignored)
+            assert included | ignored == set(walker.iter_files(selection="all", topdown=topdown))
+        reopened = factory(self.root, initial_excludes=[*rules, "!src/"])
+        assert not reopened.is_ignored(target)
+        assert target in GitIgnoreWalker(self.root, policy=reopened).iter_files()
+
+    @pytest.mark.skipif(os.name == "nt", reason="Windows disallows colons in ordinary filenames")
+    def test_native_colon_names_are_literal(self) -> None:
+        self.init()
+        self.write(".gitignore", "*.log\nplain.txt\n")
+        log = self.write(":(literal)debug.log")
+        plain = self.write(":plain.txt")
+        policy = self.native()
+        assert policy.explain(log).pattern == "*.log"
+        assert policy.is_ignored_many([plain, log]) == [False, True]
+        assert set(GitIgnoreWalker(self.root, policy=policy).iter_files()) == {
+            plain,
+            self.root / ".gitignore",
+        }
+
+    @pytest.mark.parametrize("native", [False, True])
+    def test_batch_size_requires_positive_integer(self, native: bool) -> None:
+        if native:
+            self.init()
+        policy = self.native() if native else GitIgnorePolicy(self.root)
+        for query in (policy.iter_explain, policy.iter_ignored):
+            for invalid in (1.5, True, "2", None):
+                with pytest.raises(TypeError, match="batch_size"):
+                    list(query([], batch_size=invalid))
+            for invalid_size in (0, -1, maxsize + 1):
+                with pytest.raises(ValueError, match="batch_size"):
+                    list(query([], batch_size=invalid_size))
+
+    @pytest.mark.parametrize("native", [False, True])
+    def test_collections_reject_single_paths(self, native: bool) -> None:
+        if native:
+            self.init()
+        factory = GitStandardPolicy if native else GitIgnorePolicy
+        with pytest.raises(TypeError, match="initial_excludes"):
+            factory(self.root, initial_excludes="*.log")
+        policy = factory(self.root)
+        for query in (
+            policy.explain_many,
+            policy.is_ignored_many,
+            policy.iter_explain,
+            policy.iter_ignored,
+        ):
+            for single in ("debug.log", Path("debug.log"), TextPath("debug.log")):
+                with pytest.raises(TypeError, match=r"targets.*\[path\].*is_ignored"):
+                    list(query(single))
+            with pytest.raises(TypeError, match="targets as text paths"):
+                list(query(b"debug.log"))
+
+    def test_parser_rejects_unsplit_text(self) -> None:
+        with pytest.raises(TypeError, match="splitlines"):
+            parse_gitignore("*.log", source="test")
+
+    @pytest.mark.parametrize("native", [False, True])
+    def test_negation_provenance(self, native: bool) -> None:
+        if native:
+            self.init()
+        self.write(".gitignore", "*.log\n")
+        self.write("src/.gitignore", "!keep.log\n")
+        policy = self.native() if native else GitIgnorePolicy(self.root)
+        target = "src/keep.log"
+        decision = policy.explain(target)
+        assert (decision.ignored, decision.pattern, decision.line) == (False, "!keep.log", 1)
+        assert decision.source and Path(decision.source).as_posix().endswith("src/.gitignore")
+        assert policy.explain_many([target]) == [decision]
+        trace = policy.trace(target)
+        assert trace.decision == decision
+        assert [m.pattern for m in trace.matches if m.effective] == ["!keep.log"]
+
+    def test_trace_omits_parent_negation_after_reinclusion(self) -> None:
+        self.write(".gitignore", "src/\n!src/\n")
+        self.write("src/.gitignore", "*.log\n")
+        policy = GitIgnorePolicy(self.root)
+        trace = policy.trace("src/debug.log")
+        assert [match.pattern for match in trace.matches] == ["*.log"]
+        assert trace.decision == policy.explain("src/debug.log")
+        assert trace.decision.ignored
+
+    @pytest.mark.parametrize("native", [False, True])
+    @pytest.mark.parametrize("topdown", [False, True])
+    def test_invalid_walk_start(self, native: bool, topdown: bool) -> None:
+        if native:
+            self.init()
+        policy = self.native() if native else GitIgnorePolicy(self.root)
+        walker = GitIgnoreWalker(self.root, policy=policy)
+        self.write("file.txt")
+        (self.root / "empty").mkdir()
+        assert list(walker.iter_files("empty")) == []
+        for top, expected in {"missing": FileNotFoundError, "file.txt": NotADirectoryError}.items():
+            with pytest.raises(expected):
+                list(walker.iter_files(top, topdown=topdown))
+            errors: list[OSError] = []
+            assert list(walker.walk(top, topdown=topdown, onerror=errors.append)) == []
+            assert len(errors) == 1 and isinstance(errors[0], expected)
+            assert Path(errors[0].filename) == self.root / top
+
     @pytest.mark.parametrize("native", [False, True])
     def test_batch_and_lazy_contract(self, native: bool) -> None:
         if native:
@@ -189,6 +685,18 @@ class TestPortable(RepositoryCase):
     def test_recursive_trailing_double_star_matches_newlines(self) -> None:
         spec = parse_gitignore(["a/**"], source="test")
         assert matches_gitignore(spec, "a/line\nbreak", is_directory=False)
+
+    def test_global_path_is_bound_at_construction(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        config = self.home / "xdg" / "git"
+        config.mkdir(parents=True)
+        monkeypatch.chdir(self.home)
+        monkeypatch.setenv(EnvVar.XDG_CONFIG_HOME, "xdg")
+        policy = GitIgnorePolicy(self.root)
+        monkeypatch.chdir(self.root)
+        monkeypatch.setenv(EnvVar.XDG_CONFIG_HOME, str(self.home / "another"))
+        (config / "ignore").write_text("*.tmp\n", encoding="utf-8")
+        assert policy.is_ignored("output.tmp")
+        assert not GitIgnorePolicy(self.root).is_ignored("output.tmp")
 
     def test_global_excludes_fall_back_to_home_config(self) -> None:
         os.environ.pop(EnvVar.XDG_CONFIG_HOME)
@@ -291,7 +799,9 @@ class TestPortable(RepositoryCase):
         assert (decision.path, decision.pattern, decision.line) == (drop, "*.tmp", 2)
         assert decision.source is not None
         assert str(self.root / ".gitignore") in decision.source
-        assert policy.explain(keep) == GitIgnoreDecision(path=keep, ignored=False)
+        assert policy.explain(keep) == GitIgnoreDecision(
+            keep, False, decision.source, "!keep.tmp", 3
+        )
         spec = parse_gitignore(["cache/"], source="test")
         assert matches_gitignore(spec, "cache", is_directory=True)
         assert not (matches_gitignore(spec, "cache", is_directory=False))
@@ -346,6 +856,16 @@ class TestPortable(RepositoryCase):
         with pytest.raises(ValueError):
             GitIgnorePolicy(self.root).is_ignored("escape/file")
 
+    def test_walk_reuses_rules_until_the_next_walk(self) -> None:
+        self.write(".gitignore", "*.tmp\n")
+        target = self.write("src/sub/output.tmp")
+        walker = GitIgnoreWalker(self.root)
+        rows = walker.walk()
+        assert next(rows).directory == self.root
+        self.write(".gitignore", "")
+        assert all(target.name not in row.file_names for row in rows)
+        assert target in walker.iter_files()
+
     def test_walk_default_filter_and_ignored_descendants(self) -> None:
         self.write(".gitignore", "*.tmp\nbuild/\n")
         self.write("docs/keep.md")
@@ -362,7 +882,7 @@ class TestPortable(RepositoryCase):
         assert selected == {".gitignore", "docs/keep.md"}
         assert ignored == {"docs/drop.tmp", "build/output"}
         assert all_files == selected | ignored
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"invalid.*included, ignored, all"):
             list(walker.walk(selection="invalid"))  # type: ignore[arg-type]
 
     def test_topdown_directory_pruning(self) -> None:
@@ -407,9 +927,9 @@ class TestPortable(RepositoryCase):
         scanned: list[Path] = []
         scandir = os.scandir
 
-        def record_scandir(path: object) -> object:
-            scanned.append(Path(os.fsdecode(path)))  # type: ignore[arg-type]
-            return scandir(path)  # type: ignore[call-overload]
+        def record_scandir(path: PathInput) -> Iterator[DirEntry[str]]:
+            scanned.append(Path(path))
+            return scandir(path)
 
         policy = self.native() if native else GitIgnorePolicy(self.root)
         walker = GitIgnoreWalker(self.root, policy=policy)
@@ -469,9 +989,12 @@ class TestPortable(RepositoryCase):
         self.write(".gitignore", "*.tmp\n")
         with (
             patch.object(Path, "read_text", side_effect=PermissionError("denied")),
-            pytest.raises(GitIgnoreError),
+            pytest.raises(GitIgnoreError) as caught,
         ):
             GitIgnorePolicy(self.root).is_ignored("drop.tmp")
+        assert caught.value.operation == "read"
+        assert caught.value.path == self.root / ".gitignore"
+        assert isinstance(caught.value.__cause__, PermissionError)
 
 
 class TestNative(RepositoryCase):
@@ -633,6 +1156,13 @@ class TestNative(RepositoryCase):
             assert [item.ignored for item in decisions] == [True, True]
             assert run.call_count == 2
 
+    def test_git_batch_preserves_interleaved_query_order(self) -> None:
+        self.write(".gitignore", "*.tmp\n")
+        names = ["keep", ".git/config", "drop.tmp", "keep", ".git/HEAD"]
+        decisions = self.native().explain_many(iter(names))
+        assert [item.path for item in decisions] == [self.root / name for name in names]
+        assert [item.ignored for item in decisions] == [False, True, True, False, True]
+
     def test_baseline_paths_are_not_sent_to_git(self) -> None:
         self.write(".gitignore", "*.tmp\n")
         policy = self.native()
@@ -699,29 +1229,71 @@ class TestNative(RepositoryCase):
             policy.is_ignored("../outside")
         child = self.root / "nested"
         child.mkdir()
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="iter_files"):
             GitStandardPolicy(child, environment=self.environment)
+
+    @pytest.mark.parametrize("explicit", [False, True])
+    def test_git_environment_is_an_isolated_snapshot(self, explicit: bool) -> None:
+        supplied = self.environment if explicit else os.environ
+        supplied[EnvVar.GIT_DIR] = "wrong-repository"
+        supplied[EnvVar.GIT_WORK_TREE] = "wrong-tree"
+        supplied[EnvVar.GIT_AUTHOR_NAME] = "original"
+        policy = GitStandardPolicy(self.root, environment=supplied if explicit else None)
+        supplied[EnvVar.GIT_AUTHOR_NAME] = "changed"
+        with patch("subprocess.run", wraps=subprocess.run) as run:
+            assert not policy.is_ignored("plain")
+        child = run.call_args.kwargs["env"]
+        assert child[EnvVar.GIT_AUTHOR_NAME] == "original"
+        assert EnvVar.GIT_DIR not in child
+        assert EnvVar.GIT_WORK_TREE not in child
+        assert supplied[EnvVar.GIT_DIR] == "wrong-repository"
+        with pytest.raises(TypeError):
+            child[EnvVar.GIT_AUTHOR_NAME] = "changed"
+
+    def test_git_diagnostics_withhold_configuration_values(self) -> None:
+        token = "synthetic-test-credential"
+        self.environment[EnvVar.GIT_CONFIG_VALUE_0] = token
+        policy = self.native()
+        assert token not in repr(policy)
+        failure = CompletedProcess([], 128, b"", f"fatal: {token}".encode())
+        with patch("subprocess.run", return_value=failure), pytest.raises(GitIgnoreError) as caught:
+            policy.is_ignored("plain")
+        assert token not in str(caught.value)
+        assert "exit status 128" in str(caught.value)
+        assert caught.value.operation == "check-ignore"
+        timeout = TimeoutExpired("git", 1, output=token.encode(), stderr=token.encode())
+        with patch("subprocess.run", side_effect=timeout), pytest.raises(GitIgnoreError) as caught:
+            policy.is_ignored("plain")
+        assert caught.value.__cause__ is timeout
+        assert timeout.output is None and timeout.stderr is None
+        assert token not in str(caught.value)
 
     def test_git_failure_and_timeout_raise(self) -> None:
         policy = self.native()
         with (
-            patch("subprocess.run", side_effect=subprocess.TimeoutExpired("git", 1)),
-            pytest.raises(GitIgnoreError),
+            patch("subprocess.run", side_effect=TimeoutExpired("git", 1)),
+            pytest.raises(GitIgnoreError) as caught,
         ):
             policy.is_ignored("x")
-        with pytest.raises(GitIgnoreError):
+        assert caught.value.operation == "check-ignore"
+        assert caught.value.path == self.root
+        assert isinstance(caught.value.__cause__, TimeoutExpired)
+        with pytest.raises(GitIgnoreError) as missing:
             self.native(git_executable=str(self.base / "missing-git"))
+        assert missing.value.operation == "rev-parse"
+        assert missing.value.path == self.root
+        assert isinstance(missing.value.__cause__, OSError)
         with pytest.raises(ValueError):
             self.native(timeout=0)
 
     def test_nonzero_or_warning_never_returns_partial_result(self) -> None:
         policy = self.native()
         for result in [
-            subprocess.CompletedProcess([], 128, b"", b"fatal: failure"),
-            subprocess.CompletedProcess([], 0, b"", b"warning: could not read rules"),
-            subprocess.CompletedProcess([], 0, b"partial", b""),
-            subprocess.CompletedProcess([], 0, b".gitignore\x00x\x00*.tmp\x00x.tmp\x00", b""),
-            subprocess.CompletedProcess([], 0, b".gitignore\x001\x00*.tmp\x00wrong\x00", b""),
+            CompletedProcess([], 128, b"", b"fatal: failure"),
+            CompletedProcess([], 0, b"", b"warning: could not read rules"),
+            CompletedProcess([], 0, b"partial", b""),
+            CompletedProcess([], 0, b".gitignore\x00x\x00*.tmp\x00x.tmp\x00", b""),
+            CompletedProcess([], 0, b".gitignore\x001\x00*.tmp\x00wrong\x00", b""),
         ]:
             with (
                 patch("subprocess.run", return_value=result),
@@ -825,7 +1397,7 @@ class TestNative(RepositoryCase):
 
     def test_undecodable_git_provenance_is_preserved(self) -> None:
         policy = self.native()
-        result = subprocess.CompletedProcess([], 0, b".gitignore\x001\x00\xff\x00file\x00", b"")
+        result = CompletedProcess([], 0, b".gitignore\x001\x00\xff\x00file\x00", b"")
         with patch("subprocess.run", return_value=result):
             decision = policy.explain("file")
         assert decision.pattern == "\udcff"

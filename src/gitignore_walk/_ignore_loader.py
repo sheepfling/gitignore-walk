@@ -2,48 +2,24 @@
 
 from __future__ import annotations
 
-import os
-from pathlib import Path
-from typing import Any, TypeVar, overload
+from typing import TypeVar
 
-from ._ignore_file import DEFAULT_MATCHER
 from ._ignore_protocols import GitIgnoreMatcher
-from ._ignore_types import GitIgnoreFile, GitIgnoreSpec
+from ._ignore_types import GitIgnoreFile
+from ._paths import PathInput, as_path
 from .errors import GitIgnoreError
 
 SpecT = TypeVar("SpecT")
 
-__all__ = ["load_gitignore"]
 
-
-@overload
 def load_gitignore(
-    path: Path,
-    *,
-    matcher: None = None,
-    allow_symlink: bool = False,
-) -> GitIgnoreFile[GitIgnoreSpec] | None: ...
-
-
-@overload
-def load_gitignore(
-    path: Path,
+    path: PathInput,
     *,
     matcher: GitIgnoreMatcher[SpecT],
     allow_symlink: bool = False,
-) -> GitIgnoreFile[SpecT] | None: ...
-
-
-def load_gitignore(
-    path: Path,
-    *,
-    matcher: GitIgnoreMatcher[Any] | None = None,
-    allow_symlink: bool = False,
-) -> GitIgnoreFile[Any] | None:
+) -> GitIgnoreFile[SpecT] | None:
     """Read and compile one ignore file, following symlinks only when requested."""
-
-    if matcher is None:
-        matcher = DEFAULT_MATCHER
+    path = as_path(path)
 
     try:
         if not path.is_file() or (path.is_symlink() and not allow_symlink):
@@ -53,7 +29,7 @@ def load_gitignore(
         raise GitIgnoreError(
             f"unable to read Git-ignore source: {path}: {error}",
             operation="read",
-            path=os.fspath(path),
+            path=path,
         ) from error
 
     if path.name == ".gitignore":
