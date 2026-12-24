@@ -1,5 +1,6 @@
 """Explain and traverse Git-ignore policies with explicit policy scope."""
 
+from ._paths import PathInput
 from ._policy import (
     IgnoreDecision,
     IgnoreDiagnostic,
@@ -11,6 +12,7 @@ from ._policy import (
 from ._schemes.git import (
     GitIgnoreMatch,
     GitIgnoreMatcher,
+    GitIgnorePattern,
     GitIgnorePolicy,
     GitIgnoreSpec,
     GitStandardPolicy,
@@ -37,6 +39,7 @@ __all__ = [
     "GitIgnoreMatch",
     "GitIgnoreMatcher",
     "GitIgnoreParseError",
+    "GitIgnorePattern",
     "GitIgnorePolicy",
     "GitIgnoreSpec",
     "GitPolicyConfig",
@@ -49,6 +52,7 @@ __all__ = [
     "IgnoreTraceMatch",
     "IgnoreWalkEntry",
     "IgnoreWalker",
+    "PathInput",
     "PolicyConfig",
     "PolicySelection",
     "PortablePolicyConfig",

@@ -30,19 +30,57 @@ Designed for repository analyzers, code indexers, documentation generators, lint
 
 ## Quick start
 
-### Portable matching
+These examples use the scheme-neutral development API. From this checkout, run
+`python -m pip install .` with Python 3.10 or newer. The published 0.0.x series uses
+`GitIgnoreWalker` for traversal.
 
-Use the Python-only policy when you want to avoid a Git executable dependency or need to inspect
-ordinary directory trees.
+### List files in a project
+
+Run this from the directory you want to scan.
 
 ```python
 from gitignore_walk import IgnoreWalker
 
-walker = IgnoreWalker("/path/to/project")
-
+walker = IgnoreWalker(".")
 for path in walker.iter_files():
-    print(path)
+    print(path.relative_to(walker.root))
 ```
+
+`iter_files()` yields absolute `Path` objects. The example prints relative names for easier
+reading. Ignored files and `.git` are skipped. A `.gitignore` file itself can appear in the
+results. To scan just an existing `src` directory, use `walker.iter_files(top="src")`.
+
+### Check one path
+
+```python
+from gitignore_walk import is_gitignored
+
+print(is_gitignored(".", "build/output.log"))
+```
+
+`True` means the path is ignored. The file doesn't have to exist. For repeated checks,
+reuse a `GitIgnorePolicy` or the walker's `policy` attribute.
+
+### Try rules without creating files
+
+This example has the same result in any directory. It checks only the rules you supply.
+
+```python
+from gitignore_walk import matches_gitignore, parse_gitignore
+
+rules = parse_gitignore(["*.log", "!keep.log"], source="example")
+for name in ["debug.log", "keep.log", "main.py"]:
+    print(name, matches_gitignore(rules, name, is_directory=False))
+```
+
+```text
+debug.log True
+keep.log False
+main.py False
+```
+
+Use `is_directory=True` when the candidate is a directory. For rules stored in a single
+string, pass `text.splitlines()` to `parse_gitignore`.
 
 The walker creates its portable policy automatically. Pass an existing policy when you need to
 share one or use Git-native matching; the automatically created policy is also available as

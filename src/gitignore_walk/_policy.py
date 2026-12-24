@@ -7,7 +7,10 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal, NamedTuple, Protocol, TypeAlias
+from sys import maxsize
+from typing import Literal, NamedTuple, Protocol
+
+from ._paths import PathInput
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,17 +118,36 @@ class IgnoreWalkEntry(NamedTuple):
     file_names: list[str]
 
 
-_Target: TypeAlias = str | os.PathLike[str]
+def iter_targets(targets: Iterable[PathInput]) -> Iterator[PathInput]:
+    """Reject a single path without consuming or materializing a batch."""
+    message = "pass targets as an iterable such as [path], or use explain() or is_ignored()"
+    if isinstance(targets, bytes):
+        raise TypeError('pass targets as text paths, for example ["debug.log"]')
+    if isinstance(targets, str):
+        raise TypeError(message)
+    try:
+        return iter(targets)
+    except TypeError as error:
+        if not isinstance(targets, os.PathLike):
+            raise
+        raise TypeError(message) from error
+
+
+def validate_batch_size(batch_size: object) -> None:
+    if isinstance(batch_size, bool) or not isinstance(batch_size, int):
+        raise TypeError("batch_size must be an integer")
+    if not 1 <= batch_size <= maxsize:
+        raise ValueError(f"batch_size must be between 1 and {maxsize}")
 
 
 class _IgnoreWalkSession(Protocol):
     """One walk's policy evaluation and safe-pruning operations."""
 
-    def resolve_target(self, target: _Target) -> Path: ...
+    def resolve_target(self, target: PathInput) -> Path: ...
 
-    def walk_top(self, target: _Target) -> Path: ...
+    def walk_top(self, target: PathInput) -> Path: ...
 
-    def explain_many(self, targets: Iterable[_Target]) -> list[IgnoreDecision]: ...
+    def explain_many(self, targets: Iterable[PathInput]) -> list[IgnoreDecision]: ...
 
     def can_prune_ignored_directory(self, target: Path, decision: IgnoreDecision) -> bool: ...
 
@@ -136,13 +158,13 @@ class _DefaultIgnoreWalkSession:
     def __init__(self, policy: IgnorePolicy) -> None:
         self._policy = policy
 
-    def resolve_target(self, target: _Target) -> Path:
+    def resolve_target(self, target: PathInput) -> Path:
         return self._policy.resolve_target(target)
 
-    def walk_top(self, target: _Target) -> Path:
+    def walk_top(self, target: PathInput) -> Path:
         return self.resolve_target(target)
 
-    def explain_many(self, targets: Iterable[_Target]) -> list[IgnoreDecision]:
+    def explain_many(self, targets: Iterable[PathInput]) -> list[IgnoreDecision]:
         return self._policy.explain_many(targets)
 
     def can_prune_ignored_directory(self, target: Path, decision: IgnoreDecision) -> bool:
@@ -169,24 +191,24 @@ class IgnorePolicy(ABC):
         """Return the stable identifier for this policy's ignore dialect."""
 
     @abstractmethod
-    def explain(self, target: _Target) -> IgnoreDecision:
+    def explain(self, target: PathInput) -> IgnoreDecision:
         """Explain one target."""
 
     @abstractmethod
     def iter_explain(
-        self, targets: Iterable[_Target], *, batch_size: int = 256
+        self, targets: Iterable[PathInput], *, batch_size: int = 256
     ) -> Iterator[IgnoreDecision]:
         """Lazily explain targets in input order."""
 
     @abstractmethod
-    def resolve_target(self, target: _Target) -> Path:
+    def resolve_target(self, target: PathInput) -> Path:
         """Resolve a target according to this policy's path rules."""
 
-    def explain_many(self, targets: Iterable[_Target]) -> list[IgnoreDecision]:
+    def explain_many(self, targets: Iterable[PathInput]) -> list[IgnoreDecision]:
         """Explain targets in input order."""
         return list(self.iter_explain(targets))
 
-    def trace(self, target: _Target) -> IgnoreTrace:
+    def trace(self, target: PathInput) -> IgnoreTrace:
         """Return the decision and matching-rule trace for one target.
 
         Policies that cannot enumerate every matching rule return their winning rule with
@@ -212,15 +234,17 @@ class IgnorePolicy(ABC):
         )
         return IgnoreTrace(decision=decision, matches=matches, complete=False)
 
-    def is_ignored(self, target: _Target) -> bool:
+    def is_ignored(self, target: PathInput) -> bool:
         """Return whether one target is ignored by this policy."""
         return self.explain(target).ignored
 
-    def is_ignored_many(self, targets: Iterable[_Target]) -> list[bool]:
+    def is_ignored_many(self, targets: Iterable[PathInput]) -> list[bool]:
         """Return ignore decisions in the same order as ``targets``."""
         return [decision.ignored for decision in self.explain_many(targets)]
 
-    def iter_ignored(self, targets: Iterable[_Target], *, batch_size: int = 256) -> Iterator[bool]:
+    def iter_ignored(
+        self, targets: Iterable[PathInput], *, batch_size: int = 256
+    ) -> Iterator[bool]:
         """Yield ignore decisions lazily in input order, querying bounded batches."""
         return (decision.ignored for decision in self.iter_explain(targets, batch_size=batch_size))
 

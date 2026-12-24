@@ -9,12 +9,14 @@ import os
 import subprocess
 import sys
 from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from itertools import islice
 from pathlib import Path
 from typing import Final
 
 from ..._environment import EnvVar
-from ..._policy import IgnoreDecision
+from ..._paths import PathInput
+from ..._policy import IgnoreDecision, iter_targets, validate_batch_size
 from ...errors import GitIgnoreError
 from .portable import (
     _DEFAULT_INITIAL_EXCLUDES,
@@ -54,6 +56,13 @@ def _scope_from_git_source(source: str, root: Path) -> str:
     return scope or "."
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _PendingQuery:
+    index: int
+    path: Path
+    encoded_name: bytes
+
+
 class GitStandardPolicy(_GitIgnorePolicyBase):
     """Use Git's configured excludes and matching implementation explicitly.
 
@@ -76,10 +85,10 @@ class GitStandardPolicy(_GitIgnorePolicyBase):
 
     def __init__(
         self,
-        root: str | os.PathLike[str],
+        root: PathInput,
         *,
-        initial_excludes: Sequence[str] = _DEFAULT_INITIAL_EXCLUDES,
-        git_executable: str = "git",
+        initial_excludes: Iterable[str] = _DEFAULT_INITIAL_EXCLUDES,
+        git_executable: PathInput = "git",
         environment: Mapping[str, str] | None = None,
         timeout: float = 30.0,
     ) -> None:
@@ -87,17 +96,20 @@ class GitStandardPolicy(_GitIgnorePolicyBase):
         super().__init__(root, initial_excludes=initial_excludes)
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be finite and positive")
-        self.git_executable = git_executable
+        self.git_executable = os.fspath(git_executable)
         self.timeout = timeout
-        self._environment = dict(os.environ if environment is None else environment)
-        for name in _REPOSITORY_ENVIRONMENT:
-            self._environment.pop(name, None)
+        values = os.environ if environment is None else environment
+        self._environment = {
+            name: value
+            for name, value in values.items()
+            if (name.upper() if os.name == "nt" else name) not in _REPOSITORY_ENVIRONMENT
+        }
         result = self._run(("rev-parse", "--show-toplevel"), accepted=(0,))
         worktree = Path(_decode_git_output(result.stdout.removesuffix(b"\n"))).resolve()
         if worktree != self.root:
             raise ValueError("GitStandardPolicy root must be the Git worktree root")
 
-    def resolve_target(self, target: str | os.PathLike[str]) -> Path:
+    def resolve_target(self, target: PathInput) -> Path:
         """Keep Git's pathname identity; never traverse an intermediate symlink."""
 
         target_path = Path(target).expanduser()
@@ -113,20 +125,20 @@ class GitStandardPolicy(_GitIgnorePolicyBase):
             parent = parent.parent
         return target_path
 
-    def _walk_top(self, target: str | os.PathLike[str]) -> Path:
+    def _walk_top(self, target: PathInput) -> Path:
         path = self.resolve_target(target)
         if path.is_symlink():
             raise ValueError("GitStandardPolicy walks cannot start at a symlink")
         return path
 
-    def explain(self, target: str | os.PathLike[str]) -> IgnoreDecision:
+    def explain(self, target: PathInput) -> IgnoreDecision:
         """Explain one path using a fresh Git process."""
 
         return self.explain_many((target,))[0]
 
     def explain_many(
         self,
-        targets: Iterable[str | os.PathLike[str]],
+        targets: Iterable[PathInput],
     ) -> list[IgnoreDecision]:
         """Explain an ordered batch in one Git process using NUL-safe input/output.
 
@@ -134,43 +146,61 @@ class GitStandardPolicy(_GitIgnorePolicyBase):
         Caller baseline exclusions remain authoritative.
         """
 
-        resolved = tuple(self.resolve_target(target) for target in targets)
-        if not resolved:
-            return []
         decisions: dict[int, IgnoreDecision] = {}
-        pending: list[tuple[int, Path]] = []
-        for index, path in enumerate(resolved):
+        pending: list[_PendingQuery] = []
+        for index, target in enumerate(iter_targets(targets)):
+            path = self.resolve_target(target)
+            name = path.relative_to(self.root).as_posix()
             baseline = _match_loaded_ignore(
                 self._initial_excludes,
-                path.relative_to(self.root).as_posix(),
-                is_directory=not path.is_symlink() and path.is_dir(),
+                name,
                 scope=".",
+                is_directory=not path.is_symlink() and path.is_dir(),
             )
             if baseline is not None and baseline.ignored:
                 decisions[index] = _decision_from_match(path=path, match=baseline)
-            else:
-                pending.append((index, path))
+                continue
+            # Git parses leading colons as pathspec magic even with --literal-pathspecs.
+            encoded = os.fsencode("./" + name if name.startswith(":") else name)
+            if b"\0" in encoded:
+                raise ValueError("Git-ignore paths cannot contain NUL")
+            pending.append(_PendingQuery(index=index, path=path, encoded_name=encoded))
         if not pending:
-            return [decisions[index] for index in range(len(resolved))]
+            return list(decisions.values())
         arguments = ["check-ignore", "--verbose", "--non-matching", "-z", "--stdin", "--no-index"]
-        relative = tuple(os.fsencode(path.relative_to(self.root).as_posix()) for _, path in pending)
-        if any(b"\0" in path for path in relative):
-            raise ValueError("Git-ignore paths cannot contain NUL")
-        result = self._run(arguments, data=b"\0".join(relative) + b"\0", accepted=(0, 1))
+        data = b"\0".join(query.encoded_name for query in pending) + b"\0"
+        result = self._run(arguments, data=data, accepted=(0, 1))
         fields = result.stdout.split(b"\0")
         if fields[-1] != b"" or len(fields) != 4 * len(pending) + 1:
-            raise GitIgnoreError("Git returned an incomplete check-ignore response")
-        for batch_index, (original_index, path) in enumerate(pending):
+            raise GitIgnoreError(
+                "Git returned an incomplete check-ignore response",
+                operation=arguments[0],
+                path=str(self.root),
+            )
+        for batch_index, query in enumerate(pending):
+            path = query.path
             source, line, pattern, echoed = fields[batch_index * 4 : batch_index * 4 + 4]
-            if echoed != relative[batch_index]:
-                raise GitIgnoreError("Git returned an unexpected check-ignore path")
+            if echoed != query.encoded_name:
+                raise GitIgnoreError(
+                    "Git returned an unexpected check-ignore path",
+                    operation=arguments[0],
+                    path=str(path),
+                )
             if source:
                 try:
                     line_number = int(line)
                 except ValueError as error:
-                    raise GitIgnoreError("Git returned an invalid ignore line number") from error
+                    raise GitIgnoreError(
+                        "Git returned an invalid ignore line number",
+                        operation=arguments[0],
+                        path=str(path),
+                    ) from error
                 if line_number < 1 or not pattern:
-                    raise GitIgnoreError("Git returned invalid ignore provenance")
+                    raise GitIgnoreError(
+                        "Git returned invalid ignore provenance",
+                        operation=arguments[0],
+                        path=str(path),
+                    )
                 decision = IgnoreDecision(
                     path=path,
                     ignored=not pattern.startswith(b"!"),
@@ -192,22 +222,21 @@ class GitStandardPolicy(_GitIgnorePolicyBase):
                     reason="no-matching-rule",
                     discovery_complete=True,
                 )
-            decisions[original_index] = decision
-        return [decisions[index] for index in range(len(resolved))]
+            decisions[query.index] = decision
+        return [decisions[index] for index in range(len(decisions))]
 
     def iter_explain(
-        self, targets: Iterable[str | os.PathLike[str]], *, batch_size: int = 256
+        self, targets: Iterable[PathInput], *, batch_size: int = 256
     ) -> Iterator[IgnoreDecision]:
         """Query bounded batches lazily; each batch observes Git's current rules."""
-        if batch_size < 1:
-            raise ValueError("batch_size must be positive")
-        iterator = iter(targets)
+        validate_batch_size(batch_size)
+        iterator = iter_targets(targets)
         while batch := list(islice(iterator, batch_size)):
             yield from self.explain_many(batch)
 
     def is_ignored_many(
         self,
-        targets: Iterable[str | os.PathLike[str]],
+        targets: Iterable[PathInput],
     ) -> list[bool]:
         """Return rule decisions in input order using one Git process."""
         return [decision.ignored for decision in self.explain_many(targets)]
@@ -240,8 +269,22 @@ class GitStandardPolicy(_GitIgnorePolicyBase):
                 check=False,
             )
         except (OSError, subprocess.TimeoutExpired) as error:
-            raise GitIgnoreError(f"unable to execute Git ignore policy: {error}") from error
+            if isinstance(error, subprocess.TimeoutExpired):
+                # Keep the original cause without propagating captured configuration data.
+                error.output = error.stderr = None
+            raise GitIgnoreError(
+                f"unable to execute Git ignore policy: {error}",
+                operation=arguments[0],
+                path=str(self.root),
+            ) from error
         if result.returncode not in accepted or result.stderr:
-            detail = _decode_git_output(result.stderr).strip() or f"exit status {result.returncode}"
-            raise GitIgnoreError(f"Git ignore policy failed: {detail}")
+            # Git can echo configuration values, including credentials, in diagnostics.
+            detail = f"exit status {result.returncode}"
+            if result.stderr:
+                detail += ", Git wrote to stderr (output withheld)"
+            raise GitIgnoreError(
+                f"Git ignore policy failed during {arguments[0]}: {detail}",
+                operation=arguments[0],
+                path=str(self.root),
+            )
         return result
