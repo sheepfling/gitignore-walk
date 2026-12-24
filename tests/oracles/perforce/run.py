@@ -109,6 +109,11 @@ def _capture_case(case: Mapping[str, Any], p4: str, p4d: str) -> dict[str, Any]:
             "LC_ALL": "C",
             "TZ": "UTC",
         }
+        # Keep Windows system DLL and socket discovery available to the isolated client.
+        if os.name == "nt":
+            for name in ("SystemRoot", "WINDIR", "TEMP", "TMP"):
+                if name in os.environ:
+                    environment[name] = os.environ[name]
         if "P4IGNORE" in setup:
             environment["P4IGNORE"] = setup["P4IGNORE"]
         _write_files(temp, setup.get("parent_files", {}))
@@ -140,15 +145,23 @@ def _capture_case(case: Mapping[str, Any], p4: str, p4d: str) -> dict[str, Any]:
             stderr=subprocess.DEVNULL,
         )
         try:
-            for _ in range(100):
-                info = _run(p4, ["info"], cwd=workspace, environment=environment)
-                if info.returncode == 0:
-                    break
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline:
                 if server.poll() is not None:
                     raise RuntimeError(f"p4d exited during startup: {server.returncode}")
-                time.sleep(0.05)
+                try:
+                    with socket.create_connection(("127.0.0.1", port), timeout=0.2):
+                        break
+                except OSError:
+                    time.sleep(0.1)
             else:
-                raise TimeoutError("local p4d did not accept connections")
+                raise TimeoutError(f"local p4d did not accept connections for {case['id']}")
+
+            info = _run(p4, ["info"], cwd=workspace, environment=environment)
+            if info.returncode != 0:
+                raise RuntimeError(
+                    f"p4 info failed for {case['id']} after p4d started: {info.stderr.strip()}"
+                )
 
             password_result = _run(
                 p4,
