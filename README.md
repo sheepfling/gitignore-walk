@@ -1,19 +1,54 @@
 # gitignore-walk
 
-Walk a project tree, filter ignored files, and explain which rule matched a path.
-The portable Git policy works without Git or a repository. Use native Git when you need
-the user's Git configuration.
+`gitignore-walk` is a Python library for walking directory trees, checking whether
+a path is ignored and explaining which rules matched. The same walker works with
+Git, Mercurial, Subversion, Perforce, Fossil, Breezy, Darcs, Sapling and Jujutsu.
 
-Python 3.10+ · Pydantic 2.10+ (v2) · [Migration from 0.0.2](CHANGELOG.md#moving-from-002-to-003)
+## Installation
+
+The package requires Python 3.10 or newer. Installing it with pip also installs
+Pydantic (`>=2.10,<3`), the only direct Python dependency.
+
+All backends ship in one wheel. There are no backend-specific pip extras.
+Install any required command-line clients separately.
+
+To try this checkout, run `python -m pip install .` from the repository root.
+After 0.0.3 is published, install it from PyPI with
+`python -m pip install gitignore-walk==0.0.3`.
+
+Version 0.0.3 changes the public API. See [Migrating from 0.0.2](CHANGELOG.md#moving-from-002-to-003).
+
+## Choose a matching policy
+
+Git is the primary supported backend. The other eight are experimental.
+For `.gitignore` files in any directory, use `GitPortablePolicy`. To apply the
+user's Git configuration in a checkout, use `GitNativePolicy`.
+
+The table lists the default requirements. A workspace is a checkout or working tree.
+Membership checks tell you whether a file is under version control. Each policy
+links to its import and an example.
+
+| Policy                                                    | Required client | Workspace required | Optional features                                |
+| --------------------------------------------------------- | --------------- | ------------------ | ------------------------------------------------ |
+| [`GitPortablePolicy`](docs/policies.md#git)               | None            | No                 | —                                                |
+| [`GitNativePolicy`](docs/policies.md#git-native-matching) | `git`           | Yes                | —                                                |
+| [`MercurialIgnorePolicy`](docs/policies.md#mercurial)     | None            | No                 | `hg` for configuration and membership            |
+| [`SubversionIgnorePolicy`](docs/policies.md#subversion)   | `svn`           | Yes                | Membership                                       |
+| [`PerforceIgnorePolicy`](docs/policies.md#perforce)       | None            | No                 | `p4` for configuration and workspace queries     |
+| [`FossilIgnorePolicy`](docs/policies.md#fossil)           | `fossil`        | Yes                | Membership requires Fossil JSON support          |
+| [`BreezyIgnorePolicy`](docs/policies.md#breezy)           | `brz`           | Yes                | Membership                                       |
+| [`DarcsBoringPolicy`](docs/policies.md#darcs)             | `darcs`         | Yes                | —                                                |
+| [`SaplingIgnorePolicy`](docs/policies.md#sapling-example) | None            | Yes                | `sl` for membership, `git` for Git configuration |
+| [`JujutsuIgnorePolicy`](docs/policies.md#jujutsu-example) | None            | Yes                | `jj` for membership, `git` for Git configuration |
+
+- Fossil also requires Python's `sqlite3` module.
+- Perforce reads local P4IGNORE rules without a client. Connected workspace,
+  client-view and membership queries require server access. When selecting from
+  configuration, pass [`PolicyRuntime(allow_network=True)`](docs/configuration.md#trusted-runtime-settings).
+- Sapling and Jujutsu support Git ignore syntax. Sapling reads Git configuration
+  only in Git storage mode.
 
 ## Quick start
-
-Use Python 3.10 or newer. To try this checkout, run `python -m pip install .` from its root.
-Once 0.0.3 is published, install the release from PyPI.
-
-```sh
-python -m pip install gitignore-walk==0.0.3
-```
 
 ### List files in a project
 
@@ -57,6 +92,23 @@ An ignore rule can match a tracked file. When a policy reports known versioned m
 the walker includes that file even if the rule matches. See the [worked example](docs/usage.md#understand-why-a-path-is-ignored)
 for nested rules and negation.
 
+### Switch backends
+
+Choose a policy explicitly. For example, to read `.hgignore` without running
+`hg`, change the policy passed to the walker.
+
+```python
+from gitignore_walk import IgnoreWalker
+from gitignore_walk.mercurial import MercurialIgnorePolicy
+
+policy = MercurialIgnorePolicy(".")
+for path in IgnoreWalker(policy).iter_files():
+    print(path.relative_to(policy.root))
+```
+
+Only [`GitPreferNativePolicyConfig`](docs/policies.md#prefer-git-with-an-explicit-fallback)
+falls back to portable Git, and only when the Git executable is missing.
+
 ### Try rules without creating files
 
 This example has the same result in any directory. It checks only the rules you supply.
@@ -78,54 +130,52 @@ main.py False
 Use `is_directory=True` when the candidate is a directory. For rules stored in a single
 string, pass `text.splitlines()` to `parse_gitignore`.
 
-### Choose a different ignore format
+## Configuration
 
-To scan a Mercurial tree, run this from its root.
-The portable policy reads `.hgignore` without invoking `hg`.
+Applications can read a policy from TOML or YAML. For example, save this as
+`project.toml` to use case-insensitive portable Git matching.
 
-```python
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.mercurial import MercurialIgnorePolicy
-
-policy = MercurialIgnorePolicy(".")
-for path in IgnoreWalker(policy).iter_files():
-    print(path.relative_to(policy.root))
+```toml
+[ignore]
+mode = "git-portable"
+case-sensitive = false
 ```
 
-## Choose a matching policy
+Pass the decoded table to `load_policy_config`. This example uses Python 3.11's
+`tomllib`. On Python 3.10, use your application's TOML reader.
 
-Git is the primary supported format. The other eight backends are **experimental**.
-Import a policy from its module and pass it to `IgnoreWalker`. The wheel includes every
-adapter. Install system clients only for the features you use.
+```python
+import tomllib
+from pathlib import Path
 
-For TOML or YAML settings, [validate a policy table](docs/configuration.md) once
-and call `config.select(root)`. The walker uses frozen, slotted records for file decisions.
+from gitignore_walk.selection import load_policy_config
 
-Use the [workspace doctor](docs/doctor.md) to check installed clients and find
-enclosing workspaces without running any VCS commands. Each client's report tells
-you which features need it and how to configure its executable path.
+project = tomllib.loads(Path("project.toml").read_text(encoding="utf-8"))
+config = load_policy_config(project["ignore"])
+policy = config.select(".").policy
+print(policy.is_ignored("build/output.log"))
+```
 
-Choose the row for your workspace. Each module link leads to a runnable example.
-For instance, in a Perforce workspace, replace the Git import in the first example with
-`from gitignore_walk.perforce import PerforceIgnorePolicy` and set
-`policy = PerforceIgnorePolicy(".")`. The same walker and query methods work across all rows.
+See [configuration](docs/configuration.md) for YAML, Pydantic integration and
+executable overrides.
 
-| Module under `gitignore_walk`               | Policy                   | Client requirements                                                        |
-| ------------------------------------------- | ------------------------ | -------------------------------------------------------------------------- |
-| [git](docs/policies.md#git)                 | `GitPortablePolicy`      | None. Reads ignore files without interpreting Git config.                  |
-| [git](docs/policies.md#git-native-matching) | `GitNativePolicy`        | Requires Git and a checkout.                                               |
-| [mercurial](docs/policies.md#mercurial)     | `MercurialIgnorePolicy`  | Local rules work without `hg`. Config discovery and membership require it. |
-| [subversion](docs/policies.md#subversion)   | `SubversionIgnorePolicy` | Requires `svn` for properties.                                             |
-| [perforce](docs/policies.md#perforce)       | `PerforceIgnorePolicy`   | Local P4IGNORE rules work without `p4`. Client queries require it.         |
-| [fossil](docs/policies.md#fossil)           | `FossilIgnorePolicy`     | Requires `fossil` and Python’s SQLite module.                              |
-| [breezy](docs/policies.md#breezy)           | `BreezyIgnorePolicy`     | Requires `brz` for built-in rules.                                         |
-| [darcs](docs/policies.md#darcs)             | `DarcsBoringPolicy`      | Requires `darcs` for add candidates.                                       |
-| [sapling](docs/policies.md#sapling-example) | `SaplingIgnorePolicy`    | Git-ignore compatibility only. Membership requires `sl`.                   |
-| [jujutsu](docs/policies.md#jujutsu-example) | `JujutsuIgnorePolicy`    | Git-ignore compatibility only. Membership requires `jj`.                   |
+## Check local dependencies
 
-Selection is explicit. Only `GitPreferNativePolicyConfig` falls back to portable Git,
-and only when the executable is missing. [Configure a policy](docs/policies.md) to
-select a backend, inspect fallback or enable membership checks.
+`inspect_workspace` looks for workspace markers and clients on `PATH` without
+running VCS commands.
+
+```python
+from gitignore_walk.diagnostics import inspect_workspace
+
+for backend in inspect_workspace(".").backends:
+    print(backend.config.mode, backend.available)
+    for issue in backend.diagnostics:
+        print(issue.message)
+```
+
+`available` reports whether the default policy's local dependencies are present.
+To check a specific workspace and its settings, use
+[`check_policy`](docs/doctor.md).
 
 ## More examples and verification
 
