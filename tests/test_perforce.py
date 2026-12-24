@@ -144,6 +144,10 @@ def test_perforce_windows_path_policy_matches_native_capture(tmp_path: Path) -> 
     capture = json.loads(capture_path.read_text(encoding="utf-8"))
     assert capture["status"] == "captured"
     observations = {case["id"]: case for case in capture["cases"]}
+    assert set(observations) == {case["id"] for case in CASES}
+    assert {
+        key for key, item in observations.items() if item.get("native_status") == "skipped"
+    } == {"p4.newline-filename-rejected-before-ignore-evaluation"}
     for case_id in (
         "p4.windows-backslash-root-anchor-matches",
         "p4.windows-backslash-root-anchor-rejects-nested-match",

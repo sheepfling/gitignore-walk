@@ -81,6 +81,12 @@ def _normalize_client_info(output: str, workspace: Path) -> str:
 
 
 def _capture_case(case: Mapping[str, Any], p4: str, p4d: str) -> dict[str, Any]:
+    if _platform_key() == "windows" and "\n" in case["query"]:
+        return {
+            "id": case["id"],
+            "native_status": "skipped",
+            "reason": "Windows cannot create a filename containing a newline.",
+        }
     setup = case["setup"]
     with tempfile.TemporaryDirectory(prefix="gitignore-walk-p4-oracle-") as temporary:
         temp = Path(temporary).resolve()
@@ -464,7 +470,13 @@ def capture(cases_path: Path, output_path: Path, p4_name: str, p4d_name: str) ->
             "cases": [],
         }
     else:
-        captured = [_capture_case(case, p4, p4d) for case in cases]
+        observations = [_capture_case(case, p4, p4d) for case in cases]
+        captured: list[dict[str, Any]] = []
+        for observation in observations:
+            if observation.get("native_status") == "skipped":
+                print(f"Skipped {observation['id']}: {observation['reason']}")
+            else:
+                captured.append(observation)
         walk_failed = any(
             case["walk_preview"] is not None and case["walk_preview"]["exit_code"] != 0
             for case in captured
@@ -472,7 +484,8 @@ def capture(cases_path: Path, output_path: Path, p4_name: str, p4d_name: str) ->
         result = {
             "schema_version": 1,
             "status": "captured"
-            if not walk_failed
+            if captured
+            and not walk_failed
             and all(case["candidate_matches"] is not False for case in captured)
             and all(case.get("platform_matches") is not False for case in captured)
             and all(case.get("ignore_check_matches") is not False for case in captured)
@@ -488,13 +501,13 @@ def capture(cases_path: Path, output_path: Path, p4_name: str, p4d_name: str) ->
                 "platform": platform.platform(),
                 "runner_python": sys.version.split()[0],
             },
-            "cases": captured,
+            "cases": observations,
         }
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-    print(f"Captured {len(result['cases'])} Perforce cases: {result['status']}")
+    print(f"Perforce cases: {len(result['cases'])}, status: {result['status']}")
     if result["status"] == "captured":
-        compared = [case for case in result["cases"] if case["candidate_matches"] is not None]
+        compared = [case for case in result["cases"] if case.get("candidate_matches") is not None]
         matched = sum(case["candidate_matches"] is True for case in compared)
         print(f"Boolean candidates matching: {matched}/{len(compared)}")
     print(f"Capture: {output_path}")
