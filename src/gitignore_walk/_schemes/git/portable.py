@@ -112,7 +112,8 @@ class GitIgnorePolicy(_GitIgnorePolicyBase):
         self._repository_excludes = (
             None if metadata is None else metadata.common_dir / "info" / "exclude"
         )
-        self._global_excludes = _default_global_excludes_path(environment)
+        global_excludes = _default_global_excludes_path(environment)
+        self._global_excludes = global_excludes.absolute() if global_excludes is not None else None
         self._allow_symlinked_gitignore = False
 
     def explain(self, target: PathInput) -> IgnoreDecision:
