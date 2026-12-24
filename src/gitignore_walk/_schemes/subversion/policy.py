@@ -26,6 +26,7 @@ from ..._policy import (
     validate_batch_size,
 )
 from ..._validation import normalize_excludes, reject_single_value
+from ...discovery import _enclosing
 from ._config import load_runtime_global_ignores
 from ._glob import matches_svn_glob, split_svn_property_patterns
 from .errors import SubversionIgnoreError
@@ -780,11 +781,10 @@ class SubversionIgnorePolicy(IgnorePolicy):
 
 
 def _find_working_copy_marker(root: Path) -> Path:
-    for candidate in (root, *root.parents):
-        marker = candidate / ".svn"
-        if marker.is_dir():
-            return candidate
-    raise ValueError(f"no Subversion working-copy root found above: {root}")
+    workspace = next(_enclosing(root, "subversion"), None)
+    if workspace is None:
+        raise ValueError(f"no Subversion working-copy root found above: {root}")
+    return workspace.root
 
 
 def _matches_prefix(relative: str, pattern: str) -> bool:

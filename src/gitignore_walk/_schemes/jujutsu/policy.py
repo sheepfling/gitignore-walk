@@ -23,6 +23,7 @@ from ..._policy import (
     validate_batch_size,
 )
 from ..._util import lexical_target_path
+from ...discovery import _enclosing
 from ..git._configuration import resolve_core_excludes_file
 from ..git.portable import (
     GitPortablePolicy,
@@ -246,7 +247,7 @@ class JujutsuIgnorePolicy(GitPortablePolicy):
 
 def _find_workspace(root: Path) -> Path:
     """Find the nearest enclosing Jujutsu `.jj` marker."""
-    for candidate in (root, *root.parents):
-        if (candidate / ".jj").is_dir():
-            return candidate
-    raise ValueError(f"no Jujutsu .jj workspace found above {root}")
+    workspace = next(_enclosing(root, "jujutsu"), None)
+    if workspace is None:
+        raise ValueError(f"no Jujutsu .jj workspace found above {root}")
+    return workspace.root

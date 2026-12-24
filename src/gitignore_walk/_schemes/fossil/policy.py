@@ -7,11 +7,10 @@ from __future__ import annotations
 import json
 import math
 import os
-import sqlite3
 import subprocess
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
-from typing import TypeGuard, cast
+from typing import Final, TypeGuard, cast
 
 from ..._paths import PathInput, executable_path
 from ..._policy import (
@@ -26,9 +25,21 @@ from ..._policy import (
 )
 from ..._util import is_nested_workspace_directory
 from ..._validation import normalize_excludes
+from ...discovery import _MARKERS, _enclosing
 from .errors import FossilIgnoreError
 
-_WORKSPACE_MARKERS = (".fslckout", "_FOSSIL_")
+# SQLite is optional in CPython builds. Only Fossil needs its GLOB operator.
+try:
+    import sqlite3
+except ModuleNotFoundError as error:
+    if error.name not in ("sqlite3", "_sqlite3"):
+        raise
+    sqlite3 = None
+
+SQLITE_AVAILABLE: Final[bool] = sqlite3 is not None
+SQLITE_REMEDY: Final[str] = "Use a Python build with sqlite3 for Fossil."
+
+_WORKSPACE_MARKERS = _MARKERS["fossil"]
 _DEFAULT_INITIAL_EXCLUDES = _WORKSPACE_MARKERS
 _EMPTY_PATHS: frozenset[Path] = frozenset()
 
@@ -124,6 +135,8 @@ class FossilIgnorePolicy(IgnorePolicy):
             raise ValueError(f"Fossil policy root must be a directory: {self.root}")
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be finite and positive")
+        if not SQLITE_AVAILABLE:
+            raise FossilIgnoreError(SQLITE_REMEDY, operation="sqlite3")
         self.fossil_executable: str = executable_path(fossil_executable, "fossil_executable")
         self.timeout = timeout
         self._environment = dict(os.environ if environment is None else environment)
@@ -444,10 +457,10 @@ def _is_json_object(value: object) -> TypeGuard[dict[str, object]]:
 
 def _find_workspace_root(root: Path) -> Path:
     """Find the nearest ancestor containing Fossil's checkout marker."""
-    for candidate in (root, *root.parents):
-        if any((candidate / marker).exists() for marker in _WORKSPACE_MARKERS):
-            return candidate
-    raise ValueError(f"no Fossil checkout found at or above policy root: {root}")
+    workspace = next(_enclosing(root, "fossil"), None)
+    if workspace is None:
+        raise ValueError(f"no Fossil checkout found at or above policy root: {root}")
+    return workspace.root
 
 
 def _parse_glob_list(value: str) -> tuple[str, ...]:
@@ -483,15 +496,15 @@ def _parse_glob_list(value: str) -> tuple[str, ...]:
 
 def _matches_glob(path: str, pattern: str) -> bool:
     """Apply SQLite's case-sensitive GLOB operator to one path and one pattern."""
-    with sqlite3.connect(":memory:") as connection:
-        result = connection.execute("SELECT ? GLOB ?", (path, pattern)).fetchone()
-    return bool(result and result[0])
+    return bool(_matching_patterns((path,), (pattern,)))
 
 
 def _matching_patterns(paths: tuple[str, ...], patterns: tuple[str, ...]) -> tuple[str, ...]:
     """Return patterns matching any candidate path, preserving setting order."""
     if not paths or not patterns:
         return ()
+    if sqlite3 is None:
+        raise FossilIgnoreError(SQLITE_REMEDY, operation="sqlite3")
     with sqlite3.connect(":memory:") as connection:
         return tuple(
             pattern

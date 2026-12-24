@@ -1434,6 +1434,7 @@ class TestPolicySelection(RepositoryCase):
     ("module", "expected"),
     [
         ("", set()),
+        ("discovery", set()),
         ("git", {"git"}),
         ("mercurial", {"mercurial"}),
         ("perforce", {"perforce"}),

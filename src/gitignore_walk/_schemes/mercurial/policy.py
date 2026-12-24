@@ -24,6 +24,7 @@ from ..._policy import (
 )
 from ..._util import lexical_target_path
 from ..._validation import normalize_excludes, reject_single_value
+from ...discovery import _enclosing
 from ._ignore_loader import HgIgnoreSources, load_ignore_sources
 from ._patterns import HgRule
 from .errors import MercurialIgnoreError
@@ -371,10 +372,8 @@ class MercurialIgnorePolicy(IgnorePolicy):
 
 
 def _find_workspace_root(root: Path) -> Path:
-    for candidate in (root, *root.parents):
-        if (candidate / ".hg").exists():
-            return candidate
-    return root
+    workspace = next(_enclosing(root, "mercurial"), None)
+    return workspace.root if workspace is not None else root
 
 
 def _path_prefixes(relative: str) -> Iterator[str]:

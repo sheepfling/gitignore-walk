@@ -30,6 +30,7 @@ from ..._policy import (
 )
 from ..._util import is_nested_workspace_directory
 from ..._validation import normalize_excludes
+from ...discovery import _enclosing
 from .errors import BreezyIgnoreError
 
 _WORKSPACE_MARKER = ".bzr"
@@ -572,10 +573,10 @@ class BreezyIgnorePolicy(IgnorePolicy):
 
 def _find_workspace_root(root: Path) -> Path:
     """Find the nearest Breezy tree marker at or above ``root``."""
-    for candidate in (root, *root.parents):
-        if (candidate / _WORKSPACE_MARKER).exists():
-            return candidate
-    raise ValueError(f"no Breezy working tree found at or above policy root: {root}")
+    workspace = next(_enclosing(root, "breezy"), None)
+    if workspace is None:
+        raise ValueError(f"no Breezy working tree found at or above policy root: {root}")
+    return workspace.root
 
 
 def _read_rule_file_patterns(path: Path) -> list[tuple[int, str]]:

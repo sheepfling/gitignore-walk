@@ -23,6 +23,7 @@ from ..._policy import (
     validate_batch_size,
 )
 from ..._util import is_case_sensitive, lexical_target_path
+from ...discovery import _enclosing
 from ..git._configuration import resolve_core_excludes_file
 from ..git.portable import (
     GitPortablePolicy,
@@ -87,20 +88,19 @@ class SaplingIgnorePolicy(GitPortablePolicy):
         caller_root = Path(root).expanduser().resolve()
         if not caller_root.is_dir():
             raise ValueError(f"Sapling policy root must be a directory: {caller_root}")
-        workspace_root, storage = _find_workspace(caller_root)
-        excludes = (
-            ((".sl",) if storage == "sl" else (".git",))
-            if initial_excludes is None
-            else initial_excludes
-        )
+        workspace = next(_enclosing(caller_root, "sapling", "git"), None)
+        if workspace is None:
+            raise ValueError(f"no Sapling .sl or .git workspace found above {caller_root}")
+        workspace_root = workspace.root
+        excludes = (workspace.marker.name,) if initial_excludes is None else initial_excludes
         super().__init__(
             caller_root,
             environment=environment,
             initial_excludes=excludes,
             case_sensitive=is_case_sensitive(workspace_root),
         )
-        self._allow_symlinked_gitignore = storage == "sl"
-        self._workspace_marker = ".sl" if storage == "sl" else ".git"
+        self._allow_symlinked_gitignore = workspace.scheme == "sapling"
+        self._workspace_marker = workspace.marker.name
         self.workspace_root: Path = workspace_root
         self._repository_root = workspace_root
         if not isfinite(timeout) or timeout <= 0:
@@ -112,10 +112,12 @@ class SaplingIgnorePolicy(GitPortablePolicy):
         metadata = _find_repository_metadata(workspace_root)
         self._repository_excludes = (
             metadata.common_dir / "info" / "exclude"
-            if storage == "git" and metadata is not None and metadata.root == workspace_root
+            if workspace.scheme == "git"
+            and metadata is not None
+            and metadata.root == workspace_root
             else None
         )
-        if storage == "git":
+        if workspace.scheme == "git":
             default_path = _default_global_excludes_path(environment)
             if global_excludes_file is not None:
                 self._global_excludes = Path(global_excludes_file).expanduser()
@@ -247,13 +249,3 @@ class SaplingIgnorePolicy(GitPortablePolicy):
         if target.name == ".git" or (self._workspace_marker == ".sl" and target.name == ".sl"):
             return False
         return not (target / self._workspace_marker).exists()
-
-
-def _find_workspace(root: Path) -> tuple[Path, str]:
-    """Find the nearest Sapling workspace marker and return its storage mode."""
-    for candidate in (root, *root.parents):
-        if (candidate / ".sl").exists():
-            return candidate, "sl"
-        if (candidate / ".git").exists():
-            return candidate, "git"
-    raise ValueError(f"no Sapling .sl or .git workspace found above {root}")

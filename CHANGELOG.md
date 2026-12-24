@@ -35,6 +35,8 @@ for runnable Git and Mercurial examples.
 
 ### Added
 
+- [Workspace discovery and diagnostics](docs/doctor.md) for offline client inventories,
+  explicit policy checks and reusable selections.
 - Portable Git supports explicit ASCII case-insensitive matching with `case_sensitive=False`.
   Perforce and Sapling follow workspace case behavior.
 - Ignored walks include files beneath safely pruned directories. Subversion uses native status

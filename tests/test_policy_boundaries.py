@@ -10,6 +10,7 @@ import pytest
 from gitignore_walk import IgnoreError, IgnoreWalker
 from gitignore_walk.breezy import BreezyIgnoreError, BreezyPolicyConfig
 from gitignore_walk.darcs import DarcsBoringError, DarcsPolicyConfig
+from gitignore_walk.diagnostics import check_policy
 from gitignore_walk.fossil import FossilIgnoreError, FossilPolicyConfig
 from gitignore_walk.git import GitIgnoreError, GitNativePolicyConfig, GitPortablePolicyConfig
 from gitignore_walk.jujutsu import JujutsuIgnoreError, JujutsuPolicyConfig
@@ -163,14 +164,24 @@ def test_native_command_failure(
         "timeout": TimeoutExpired("client", 1),
         "exit": None,
     }[failure]
-    with patch("subprocess.run", side_effect=cause) as run, pytest.raises(error) as caught:
+    with patch("subprocess.run", side_effect=cause) as run:
         if isinstance(config, (DarcsPolicyConfig, PerforcePolicyConfig)) or (
             isinstance(config, MercurialPolicyConfig) and config.read_client_config
         ):
             run.return_value = CompletedProcess([], 2, "", "client failed")
         else:
             run.return_value = CompletedProcess([], 2, b"", b"client failed")
-        config.select(tmp_path).policy.explain("file")
+        result = check_policy(tmp_path, config, target="file")
+        assert not result.available
+        expected_code = {
+            "unavailable": "client-missing",
+            "timeout": "client-timeout",
+            "exit": "policy-error",
+        }[failure]
+        assert result.diagnostics[0].code == expected_code
+        assert "client failed" not in result.diagnostics[0].message
+        with pytest.raises(error) as caught:
+            config.select(tmp_path).policy.explain("file")
     assert caught.value.operation == ("ignore" if marker == ".bzr" and cause else operation)
     assert caught.value.__cause__ is cause
     if cause is None:
