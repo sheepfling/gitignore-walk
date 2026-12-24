@@ -4,6 +4,25 @@ Notable user-facing changes are recorded here.
 
 ## Unreleased
 
+### Moving from 0.0.x to 0.1.0
+
+The shared names change in 0.1.0. Keep `gitignore-walk>=0.0.2,<0.1` if your application
+still imports the 0.0.x walker. Both lines support Python 3.10 and newer.
+
+| Import in 0.0.x       | Import in 0.1.0    |
+| --------------------- | ------------------ |
+| `GitIgnoreWalker`     | `IgnoreWalker`     |
+| `GitIgnoreWalkEntry`  | `IgnoreWalkEntry`  |
+| `GitIgnoreDecision`   | `IgnoreDecision`   |
+| `GitIgnoreTrace`      | `IgnoreTrace`      |
+| `GitIgnoreTraceMatch` | `IgnoreTraceMatch` |
+
+Keep importing the Git-specific policies as `GitIgnorePolicy` and `GitStandardPolicy`.
+Prefer `policy.explain(path)` when you need a decision. If you construct decisions directly,
+supply the keyword arguments `scheme` and `discovery_complete`. A policy can report an
+ignored file regardless of whether the VCS tracks it. See the [quick start](README.md#quick-start)
+for runnable Git and Mercurial examples.
+
 ### Added
 
 - Scheme-neutral policy and traversal contracts with typed, explicit selection for Git, Mercurial,
