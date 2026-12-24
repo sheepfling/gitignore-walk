@@ -4,12 +4,13 @@ Notable user-facing changes are recorded here.
 
 ## Unreleased
 
-### Moving from 0.0.x to 0.1.0
+### Moving from 0.0.2 to 0.0.3
 
-The shared names change in 0.1.0. Keep `gitignore-walk>=0.0.2,<0.1` if your application
-still imports the 0.0.x walker. Both lines support Python 3.10 and newer.
+**Breaking API change.** Version 0.0.3 replaces the Git-specific walker with a shared
+walker that takes an explicit policy. Pin `gitignore-walk==0.0.2` until you migrate
+applications that import the old names. Both versions support Python 3.10 and newer.
 
-| Import in 0.0.x       | Import in 0.1.0     |
+| Import in 0.0.2       | Import in 0.0.3     |
 | --------------------- | ------------------- |
 | `GitIgnorePolicy`     | `GitPortablePolicy` |
 | `GitStandardPolicy`   | `GitNativePolicy`   |

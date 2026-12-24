@@ -13,9 +13,9 @@ the root and the ignore rules. Changing schemes only changes how you construct t
 
 ## Quick start
 
-These examples use the scheme-neutral development API. From this checkout, run
-`python -m pip install .` with Python 3.10 or newer. The published 0.0.x series uses
-`GitIgnoreWalker` for traversal.
+These examples use the 0.0.3 API. From this checkout, run
+`python -m pip install .` with Python 3.10 or newer. If you use `GitIgnoreWalker` from
+0.0.2, see the [migration guide](CHANGELOG.md#moving-from-002-to-003).
 
 ### List files in a project
 
