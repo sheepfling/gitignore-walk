@@ -29,20 +29,32 @@ settings, call `config.select(root)` and pass the result's `policy` to `IgnoreWa
 
 ## Who evaluates the rules?
 
-Only Git offers a choice of two independent matchers. Other clients supply different pieces of
-the decision. Enabling membership checks does not switch matchers.
+**Can I walk without a VCS executable?** Yes for Git portable, Mercurial, Perforce,
+Sapling and Jujutsu. Sapling and Jujutsu still need a workspace. See the
+[installation table](../README.md#choose-a-matching-policy) for prerequisites.
 
-| Policy              | Rule evaluation                     | Native client role                                            |
-| ------------------- | ----------------------------------- | ------------------------------------------------------------- |
-| Git portable        | Local Git patterns                  | None                                                          |
-| Git native          | Git                                 | Runs `git check-ignore` after baseline exclusions             |
-| Mercurial           | Local glob and regex rules          | Optional configuration and membership                         |
-| Subversion          | Local property and runtime globs    | Reads properties, working-copy status and externals           |
-| Perforce            | Local P4IGNORE patterns             | Optional configuration, workspace, client view and membership |
-| Fossil              | SQLite GLOB                         | Reads effective settings and optional membership              |
-| Breezy              | Local globs, exceptions and regexes | Supplies defaults, regex version and optional membership      |
-| Darcs               | Darcs                               | Reports managed files and add candidates                      |
-| Sapling and Jujutsu | Local Git-compatible patterns       | Optional membership and Git configuration discovery           |
+**Can I delegate matching to the client?** Git lets you choose between two matchers.
+Darcs always asks the client for candidates. The other policies match locally, even
+when the client supplies rules, configuration or file status. The table shows what
+each client does and which features you can turn on.
+
+| Backend                     | Default behavior                                                                                      | Optional client behavior                                                                         |
+| --------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| [Git](#git)                 | Choose local `GitPortablePolicy` or [`GitNativePolicy`](#git-native-matching) with `git check-ignore` | [Prefer native with explicit fallback](#prefer-git-with-an-explicit-fallback)                    |
+| [Mercurial](#mercurial)     | Match `.hgignore` locally                                                                             | `hg` reads configuration with `read_client_config=True` or reports membership                    |
+| [Subversion](#subversion)   | `svn` reads properties and checks working-copy status and externals. Match globs locally              | `svn` reports membership                                                                         |
+| [Perforce](#perforce)       | Match P4IGNORE rules locally                                                                          | `p4` reads configuration, discovers the workspace, filters the client view or reports membership |
+| [Fossil](#fossil)           | `fossil` reads settings. SQLite matches globs                                                         | `fossil` reports membership with JSON support                                                    |
+| [Breezy](#breezy)           | `brz` supplies defaults and version information. Match globs and regexes locally                      | `brz` reports membership                                                                         |
+| [Darcs](#darcs)             | `darcs` lists managed files and add candidates                                                        | None                                                                                             |
+| [Sapling](#sapling-example) | Match Git-compatible rules locally                                                                    | `sl` reports membership. `git` reads configuration in Git storage mode                           |
+| [Jujutsu](#jujutsu-example) | Match Git-compatible rules locally                                                                    | `jj` reads saved-tree membership. `git` reads configuration                                      |
+
+Set `membership_aware=True` on a policy configuration that supports membership.
+For example, `MercurialPolicyConfig()` needs no executable, while
+`MercurialPolicyConfig(membership_aware=True)` also runs `hg status`. Both use the
+same matcher. A tracked file can match a rule and still appear in an included walk.
+Use `decision.ignored` for the rule match and `decision.membership` for tracking status.
 
 ## Git
 
@@ -173,7 +185,7 @@ rules take precedence. Configuration lookup failures are reported to the caller.
 from gitignore_walk import IgnoreWalker
 from gitignore_walk.mercurial import MercurialPolicyConfig
 
-selection = MercurialPolicyConfig(read_client_config=True).select(".")
+selection = MercurialPolicyConfig().select(".")
 walker = IgnoreWalker(selection.policy)
 
 for decision in selection.policy.explain_many(["build/output.txt", "docs/guide.md"]):
@@ -599,8 +611,26 @@ See the [compatibility checks](../tests/oracles/compat/README.md) for the captur
 
 ## References
 
-Matching behavior is informed by Git's official documentation:
+Use the upstream documentation for rule syntax and client commands. The linked
+checks show which behavior this library compares against installed clients.
 
-- [gitignore](https://git-scm.com/docs/gitignore)
-- [git check-ignore](https://git-scm.com/docs/git-check-ignore)
-- [git config](https://git-scm.com/docs/git-config)
+- **Git** — [Ignore rules](https://git-scm.com/docs/gitignore),
+  [check-ignore](https://git-scm.com/docs/git-check-ignore),
+  [configuration](https://git-scm.com/docs/git-config) and [Git checks](../tests/oracles/git/README.md).
+- **Mercurial** — [Ignore files](https://www.mercurial-scm.org/help/topics/hgignore),
+  [patterns](https://www.mercurial-scm.org/help/topics/patterns) and [Mercurial checks](../tests/oracles/hg/README.md).
+- **Subversion** — [Ignore properties](https://subversion.apache.org/blog/2013-06-26-repository-dictated-configuration-part-3-global-ignores.html)
+  and [Subversion checks](../tests/oracles/svn/README.md).
+- **Perforce** — [P4IGNORE](https://help.perforce.com/helix-core/server-apps/cmdref/current/content/CmdRef/P4IGNORE.html),
+  [p4 ignores](https://help.perforce.com/helix-core/server-apps/cmdref/current/Content/CmdRef/p4_ignores.html)
+  and [Perforce checks](../tests/oracles/perforce/README.md).
+- **Fossil** — [File name globs](https://fossil-scm.org/home/doc/trunk/www/globs.md)
+  and [Fossil checks](../tests/oracles/fossil/README.md).
+- **Breezy** — [Patterns](https://www.breezy-vcs.org/doc/en/user-reference/patterns-help.html)
+  and [Breezy checks](../tests/oracles/breezy/README.md).
+- **Darcs** — [Repository and user preferences](https://darcs.net/Using/Configuration)
+  and [Darcs boring-file checks](../tests/oracles/darcs/README.md).
+- **Sapling** — [Adding files](https://sapling-scm.com/docs/commands/add/),
+  [status](https://sapling-scm.com/docs/commands/status/) and [Sapling checks](../tests/oracles/compat/README.md).
+- **Jujutsu** — [Working copy](https://docs.jj-vcs.dev/latest/working-copy/),
+  [CLI reference](https://docs.jj-vcs.dev/latest/cli-reference/) and [Jujutsu checks](../tests/oracles/compat/README.md).

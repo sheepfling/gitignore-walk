@@ -1,6 +1,6 @@
 # Building a workspace doctor
 
-Use these Python calls inside an application such as mdrepo. The library supplies data.
+Use these Python calls inside an application such as `mdrepo`. The library supplies data.
 Your application owns the configuration, policy choice, and text or JSON presentation.
 
 ## Check local prerequisites
