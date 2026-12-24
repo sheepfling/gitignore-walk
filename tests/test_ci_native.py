@@ -44,8 +44,10 @@ def test_compat_backend_requires_git_sapling_and_jujutsu(
 ) -> None:
     missing = {"sl", "jj"}
     monkeypatch.setattr(ci_native.shutil, "which", lambda tool: None if tool in missing else tool)
-    with pytest.raises(RuntimeError, match="jj, sl"):
+    with pytest.raises(RuntimeError) as caught:
         ci_native.require_tools(["compat"])
+    for tool in missing:
+        assert tool in str(caught.value)
 
 
 def test_compat_backend_accepts_explicit_client_paths(monkeypatch: pytest.MonkeyPatch) -> None:

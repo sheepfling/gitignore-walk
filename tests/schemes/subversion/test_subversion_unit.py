@@ -262,7 +262,7 @@ def test_malformed_runtime_config_reports_config_file_context(
 
     monkeypatch.setattr("gitignore_walk._schemes.subversion.policy.subprocess.run", run)
 
-    with pytest.raises(SubversionIgnoreError, match="runtime configuration") as raised:
+    with pytest.raises(SubversionIgnoreError) as raised:
         SubversionIgnorePolicy(tmp_path, config_dir=config_dir, environment={})
 
     assert raised.value.operation == "config"
@@ -481,7 +481,7 @@ def test_native_property_discovery_errors_keep_operation_context(
 
     monkeypatch.setattr("gitignore_walk._schemes.subversion.policy.subprocess.run", run)
 
-    with pytest.raises(SubversionIgnoreError, match="property read failed") as raised:
+    with pytest.raises(SubversionIgnoreError) as raised:
         SubversionIgnorePolicy(tmp_path, environment={})
 
     assert raised.value.operation == "proplist"

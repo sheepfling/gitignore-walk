@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from typing import Any
+from xml.etree import ElementTree
 
 import pytest
 
@@ -169,7 +170,8 @@ def test_subversion_status_transition_capture_matches_expected_states(
     assert case["candidate_matches"]
     assert case["expected_status_items"] == EXPECTED_STATUS_ITEMS
     assert case["observed_status_items"] == EXPECTED_STATUS_ITEMS
-    assert case["normalized_stdout"].count('path="obstructed.tmp/child.txt"') == 0
+    status = ElementTree.fromstring(case["normalized_stdout"])
+    assert "obstructed.tmp/child.txt" not in {entry.get("path") for entry in status.iter("entry")}
     assert (
         hashlib.sha256(case["normalized_stdout"].encode()).hexdigest()
         == case["normalized_stdout_sha256"]

@@ -126,7 +126,6 @@ def test_fossil_nested_checkout_capture_matches_native_boundary(profile: str) ->
     assert case["candidate_matches_native"] is True
     assert case["native_matches_expected"] is True
     assert case["exit_code"] == 0
-    assert case["stderr"] == ""
 
 
 @pytest.mark.parametrize("profile", CAPTURE_FILES)

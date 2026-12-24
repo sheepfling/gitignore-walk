@@ -14,6 +14,7 @@ from gitignore_walk import IgnoreWalker
 from gitignore_walk._schemes.perforce import policy as perforce_policy_module
 from gitignore_walk.perforce import PerforceIgnorePolicy
 from tests.oracles.expectations import ORACLES, load_profiles
+from tests.oracles.perforce.run import _add_ignored
 
 ORACLE_ROOT = ORACLES / "perforce"
 EXPECTED = load_profiles(ORACLE_ROOT)
@@ -30,6 +31,50 @@ OBSERVATIONS = {
 }
 
 
+@pytest.mark.parametrize(
+    ("status", "output", "error", "unmapped", "ignored"),
+    [
+        (0, "... action add", None, False, False),
+        (1, "... action add\n... type ignored", None, False, True),
+        (0, "... code0 554768751", None, True, None),
+        (1, "... code0 805378130", "wildcards", False, None),
+        (1, "... code0 822155270", "Non-printable characters not allowed", False, None),
+    ],
+)
+def test_preview_uses_tags_independently_of_diagnostic_wording(
+    status: int, output: str, error: str | None, unmapped: bool, ignored: bool | None
+) -> None:
+    preview = subprocess.CompletedProcess(["p4"], status, output, "avis du client")
+    assert _add_ignored(preview, expected_error=error, expect_unmapped=unmapped) is ignored
+
+
+@pytest.mark.parametrize(
+    ("status", "output", "error", "unmapped"),
+    [
+        (1, "... action add", None, False),
+        (0, "... action add\n... type ignored", None, False),
+        (0, "opened for add", None, False),
+        (1, "... code0 822155270", "wildcards", False),
+        (0, "... code0 123", None, True),
+    ],
+)
+def test_preview_rejects_unrecognized_or_inconsistent_results(
+    status: int, output: str, error: str | None, unmapped: bool
+) -> None:
+    preview = subprocess.CompletedProcess(["p4"], status, output, "")
+    with pytest.raises(RuntimeError):
+        _add_ignored(preview, expected_error=error, expect_unmapped=unmapped)
+
+
+def _mapping_fields(output: str) -> dict[str, str]:
+    fields = {}
+    for line in output.splitlines():
+        key, _, value = line.removeprefix("... ").partition(" ")
+        if key in {"depotFile", "clientFile", "path", "unmap"}:
+            fields[key] = value.strip()
+    return fields
+
+
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case["id"])
 @pytest.mark.parametrize("profile", CAPTURE_FILES, ids=lambda name: name.removesuffix(".json"))
 def test_perforce_capture_matches_versioned_candidates(case: dict[str, Any], profile: str) -> None:
@@ -43,7 +88,7 @@ def test_perforce_capture_matches_versioned_candidates(case: dict[str, Any], pro
     if expected_native_error is not None:
         assert expected is None
         assert observation["native_error"] == expected_native_error
-        assert expected_native_error in observation["stderr"]
+        assert observation["stderr"].strip()
         assert observation["observed_ignored"] is None
         assert observation["candidate_matches"] is None
         assert observation["exit_code"] != 0
@@ -58,20 +103,22 @@ def test_perforce_capture_matches_versioned_candidates(case: dict[str, Any], pro
         assert observation["observed_ignored"] is None
         assert observation["candidate_matches"] is None
         assert observation["exit_code"] == 0
-        assert "file(s) not in client view." in observation["stderr"]
+        assert observation["stderr"].strip()
         assert observation["ignore_check"]["observed_ignored"] is False
-        assert {
-            path: {key: result[key] for key in ("stdout", "stderr")}
-            for path, result in observation["where_results"].items()
-        } == case["expected_where"]
-        assert all(result["exit_code"] == 0 for result in observation["where_results"].values())
-        assert {
-            path: {key: result["tagged"][key] for key in ("stdout", "stderr")}
-            for path, result in observation["where_results"].items()
-        } == case["expected_tagged_where"]
-        assert all(
-            result["tagged"]["exit_code"] == 0 for result in observation["where_results"].values()
+        results = observation["where_results"]
+        assert (
+            results.keys() == case["expected_where"].keys() == case["expected_tagged_where"].keys()
         )
+        for path, result in results.items():
+            tagged = result["tagged"]
+            assert result["exit_code"] == tagged["exit_code"] == 0
+            expected_mapping = case["expected_where"][path]["stdout"].split()
+            assert result["stdout"].split() == expected_mapping
+            assert _mapping_fields(tagged["stdout"]) == _mapping_fields(
+                case["expected_tagged_where"][path]["stdout"]
+            )
+            if not expected_mapping:
+                assert result["stderr"].strip() and tagged["stderr"].strip()
         assert observation["ignore_check_matches"] is True
     elif isinstance(expected, bool):
         assert observation["candidate_matches"] is True
@@ -133,7 +180,7 @@ def test_perforce_walker_matches_recursive_native_add_preview(
     native_candidates = {
         line.removeprefix("//depot/").partition("#")[0]
         for line in preview["stdout"].splitlines()
-        if line.startswith("//depot/") and line.endswith(" - opened for add")
+        if line.startswith("//depot/") and "#" in line
     }
     all_files = set(case["setup"]["files"])
     included = {

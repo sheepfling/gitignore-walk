@@ -998,10 +998,12 @@ def test_compatible_scheme_config_discovery_errors_if_git_is_missing(tmp_path: P
     root.mkdir()
     (root / ".jj").mkdir()
 
-    with pytest.raises(GitIgnoreError, match=r"unable to read Git core.excludesFile"):
+    with pytest.raises(GitIgnoreError) as caught:
         JujutsuPolicyConfig(read_git_config=True).select(
             root, runtime=PolicyRuntime(git_executable="missing-git-config-client")
         )
+    assert caught.value.operation == "configuration"
+    assert isinstance(caught.value.__cause__, FileNotFoundError)
 
 
 @pytest.mark.parametrize("mode", sorted(_SOURCE_EXPECTATIONS))

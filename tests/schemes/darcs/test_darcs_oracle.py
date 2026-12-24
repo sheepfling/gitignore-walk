@@ -200,7 +200,7 @@ def test_darcs_local_global_and_configured_sources_are_additive(profile: str) ->
 def test_darcs_invalid_regex_is_skipped_with_a_warning(profile: str) -> None:
     observation = OBSERVATIONS[profile]["darcs.invalid-regex-is-ignored"]
     assert observation["observed_boring"] is False
-    assert "Warning: Ignored invalid boring regex: invalid[" in observation["whatsnew_stderr"]
+    assert "invalid[" in observation["whatsnew_stderr"]
 
 
 @pytest.mark.parametrize("profile", CAPTURE_FILES, ids=lambda name: name.removesuffix(".json"))

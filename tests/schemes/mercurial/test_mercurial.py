@@ -305,7 +305,7 @@ def test_policy_matches_captured_native_observation(
         )
         assert [item.code for item in decision.diagnostics] == expected_diagnostics
     if case["id"] == "hg.include-unreadable-source":
-        assert "skipping unreadable pattern file" in observation["stderr"]
+        assert observation["stderr"].strip()
     if case["id"] == "hg.include-cycle":
         assert not decision.discovery_complete
         assert {item.code for item in decision.diagnostics} == {"include-cycle"}
@@ -461,23 +461,31 @@ def test_unicode_regex_flag_is_rejected_by_native_and_policy(tmp_path: Path) -> 
     )
     assert initialized.returncode == 0, initialized.stderr.decode(errors="replace")
     source = root / ".hgignore"
-    source.write_text(r"(?u)^\w+$" + "\n", encoding="utf-8")
-    native = subprocess.run(
-        [hg, "debugignore", "-v", "--", "é"],
-        cwd=root,
-        env=environment,
-        capture_output=True,
-        check=False,
-        timeout=30,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
 
+    def debugignore(pattern: str) -> subprocess.CompletedProcess[str]:
+        source.write_text(pattern + "\n", encoding="utf-8")
+        return subprocess.run(
+            [hg, "debugignore", "-v", "--", "é"],
+            cwd=root,
+            env=environment,
+            capture_output=True,
+            check=False,
+            timeout=30,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+
+    control = debugignore(r"^\w+$")
+    assert control.returncode == 0, control.stderr
+    native = debugignore(r"(?u)^\w+$")
     assert native.returncode != 0
-    assert "invalid pattern" in native.stderr
-    with pytest.raises(MercurialIgnoreError, match="cannot use 'u' flag with a bytes pattern"):
+    assert native.stderr.strip()
+    with pytest.raises(MercurialIgnoreError) as caught:
         MercurialIgnorePolicy(root)
+    assert caught.value.operation == "parse"
+    assert caught.value.source == str(source)
+    assert caught.value.line == 1
 
 
 def test_glob_matching_preserves_unicode_normalization_form(tmp_path: Path) -> None:
@@ -750,7 +758,7 @@ def test_selection_can_enable_native_config_discovery(
 def test_client_config_discovery_reports_missing_mercurial_executable(tmp_path: Path) -> None:
     (tmp_path / ".hg").mkdir()
 
-    with pytest.raises(MercurialIgnoreError, match="Unable to discover") as error:
+    with pytest.raises(MercurialIgnoreError) as error:
         MercurialIgnorePolicy(
             tmp_path,
             read_client_config=True,
@@ -758,13 +766,14 @@ def test_client_config_discovery_reports_missing_mercurial_executable(tmp_path: 
         )
 
     assert error.value.operation == "config"
+    assert isinstance(error.value.__cause__, FileNotFoundError)
 
 
 @pytest.mark.parametrize("timeout", [0.0, -1.0, float("nan"), float("inf"), float("-inf")])
 def test_mercurial_client_timeout_must_be_finite_and_positive(
     tmp_path: Path, timeout: float
 ) -> None:
-    with pytest.raises(ValueError, match="timeout must be finite and positive"):
+    with pytest.raises(ValueError, match="timeout"):
         MercurialIgnorePolicy(tmp_path, timeout=timeout)
 
 
@@ -2643,16 +2652,18 @@ def test_included_non_regular_source_does_not_block(tmp_path: Path) -> None:
 def test_pattern_size_limit_raises_with_source_context(tmp_path: Path) -> None:
     root = tmp_path / "repo"
     (root / ".hg").mkdir(parents=True)
-    (root / ".hgignore").write_text(
-        "syntax: glob\n" + ("x" * 20_001),
-        encoding="utf-8",
-    )
+    source = root / ".hgignore"
+    # An anchored regexp needs no implicit prefix. Count UTF-8 bytes, including the anchor.
+    limit = "syntax: regexp\n^x" + ("é" * 9_999)
+    source.write_text(limit, encoding="utf-8")
+    MercurialIgnorePolicy(root)
+    source.write_text(limit + "x", encoding="utf-8")
 
-    with pytest.raises(MercurialIgnoreError, match="exceeds the 20000-byte limit") as error:
+    with pytest.raises(MercurialIgnoreError) as error:
         MercurialIgnorePolicy(root)
 
     assert error.value.operation == "parse"
-    assert error.value.source is not None
+    assert error.value.source == str(source)
     assert error.value.line == 2
 
 
@@ -2671,5 +2682,8 @@ def test_nested_braces_respect_classes_and_escaped_commas(tmp_path: Path) -> Non
         assert policy.is_ignored(name)
     assert not policy.is_ignored("b.tmp")
     (tmp_path / ".hgignore").write_text("glob:unfinished{a", encoding="utf-8")
-    with pytest.raises(MercurialIgnoreError, match="unclosed brace"):
+    with pytest.raises(MercurialIgnoreError) as caught:
         policy.explain("file")
+    assert caught.value.operation == "parse"
+    assert caught.value.source == str(tmp_path / ".hgignore")
+    assert caught.value.line == 1

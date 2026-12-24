@@ -166,7 +166,9 @@ def test_subversion_setup_advice_is_available_offline_and_on_failure(tmp_path: P
     )
     assert not failure.available
     assert failure.client is svn.capabilities.client
-    assert failure.diagnostics[0].message == svn.diagnostics[0].message
+    for diagnostic in (failure.diagnostics[0], svn.diagnostics[0]):
+        assert diagnostic.code == "client-missing"
+        assert "svn_executable" in diagnostic.message
     assert "svn_executable" in failure.client.remedy
     assert "Subversion" in failure.client.product
     assert "properties" in failure.client.purpose

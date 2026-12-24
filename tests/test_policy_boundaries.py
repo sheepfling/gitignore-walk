@@ -6,6 +6,7 @@ from subprocess import CompletedProcess, TimeoutExpired
 from unittest.mock import patch
 
 import pytest
+from pydantic import ValidationError
 
 from gitignore_walk import IgnoreError, IgnoreWalker
 from gitignore_walk.breezy import BreezyIgnoreError, BreezyPolicyConfig
@@ -36,12 +37,16 @@ from gitignore_walk.subversion import SubversionIgnoreError, SubversionPolicyCon
 def test_invalid_policy_inputs(tmp_path: Path, config: type[PolicyConfig]) -> None:
     file = tmp_path / "file"
     file.touch()
-    with pytest.raises(ValueError, match="root must be a directory"):
+    with pytest.raises(ValueError, match="directory"):
         config().select(file)
-    with pytest.raises(ValueError, match="greater than 0"):
-        config(timeout=0).select(tmp_path)
+    with pytest.raises(ValidationError) as invalid:
+        config(timeout=0)
+    (issue,) = invalid.value.errors(include_input=False)
+    assert issue["loc"] == ("timeout",)
+    assert issue["type"] == "greater_than"
+    assert issue["ctx"]["gt"] == 0
     with (
-        pytest.raises(ValueError, match=r"resolve .* policy root") as failure,
+        pytest.raises(ValueError) as failure,
         patch.object(Path, "resolve", side_effect=OSError("unavailable")),
     ):
         config().select(tmp_path)
@@ -92,7 +97,6 @@ def test_selection_and_streaming(tmp_path: Path, config: PolicyConfig, marker: s
                     config, (GitPortablePolicyConfig, JujutsuPolicyConfig, SaplingPolicyConfig)
                 )
                 else ValueError,
-                match=r"resolve .* target",
             ) as failure,
             patch.object(Path, "resolve", side_effect=OSError("unavailable")),
         ):
@@ -242,8 +246,9 @@ def test_invalid_membership(
     ],
 )
 def test_missing_workspace(tmp_path: Path, config: PolicyConfig) -> None:
-    with pytest.raises(ValueError, match=r"no .* found"):
+    with pytest.raises(ValueError) as missing:
         config.select(tmp_path, runtime=PolicyRuntime(environment={}))
+    assert str(tmp_path.resolve()) in str(missing.value)
 
 
 @pytest.mark.parametrize(
@@ -355,8 +360,11 @@ def test_empty_batches_and_argument_errors_do_not_run_clients(
         (tmp_path / marker).mkdir()
     (tmp_path / ".fslckout").touch()
     with patch("subprocess.run") as run:
-        with pytest.raises(ValueError, match="initial_excludes"):
-            type(config)(initial_excludes="build").select(tmp_path)
+        with pytest.raises(ValidationError) as invalid:
+            type(config)(initial_excludes="build")
+        (issue,) = invalid.value.errors(include_input=False)
+        assert issue["loc"] == ("initial_excludes",)
+        assert issue["type"] == "sequence_str"
         run.assert_not_called()
         if isinstance(config, GitNativePolicyConfig):
             output = str(tmp_path).encode() + b"\n"
@@ -392,10 +400,16 @@ def test_empty_batches_and_argument_errors_do_not_run_clients(
 
 
 def test_misplaced_single_values_name_the_option(tmp_path: Path) -> None:
-    with pytest.raises(ValueError, match="ignore_files"):
-        MercurialPolicyConfig(ignore_files="extra.ignore").select(tmp_path)
-    with pytest.raises(ValueError, match="global_ignores"):
-        SubversionPolicyConfig(global_ignores="*.tmp").select(tmp_path)
+    with pytest.raises(ValidationError) as invalid:
+        MercurialPolicyConfig(ignore_files="extra.ignore")
+    (issue,) = invalid.value.errors(include_input=False)
+    assert issue["loc"] == ("ignore_files",)
+    assert issue["type"] == "sequence_str"
+    with pytest.raises(ValidationError) as invalid:
+        SubversionPolicyConfig(global_ignores="*.tmp")
+    (issue,) = invalid.value.errors(include_input=False)
+    assert issue["loc"] == ("global_ignores",)
+    assert issue["type"] == "sequence_str"
     with pytest.raises(ValueError, match="p4_executable"):
         PerforcePolicyConfig().select(tmp_path, runtime=PolicyRuntime(p4_executable=""))
 

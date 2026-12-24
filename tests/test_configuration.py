@@ -103,8 +103,10 @@ def test_path_inputs_dump_as_text() -> None:
         def __fspath__(self) -> bytes:
             return b"rules"
 
-    with pytest.raises(ValidationError, match="must resolve to text"):
+    with pytest.raises(ValidationError) as invalid:
         load_policy_config({"mode": "mercurial", "ignore-files": [BytePath()]})
+    (issue,) = invalid.value.errors(include_input=False)
+    assert issue["loc"] == ("mercurial", "ignore-files", 0)
     config = load_policy_config(
         {"mode": "mercurial", "ignore-files": [Path("rules"), CustomPath()]}
     )

@@ -1476,11 +1476,19 @@ assert loaded == set(sys.argv[2:]), loaded
     )
 
 
-def test_walk_rejects_missing_decisions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    (tmp_path / "file").touch()
-    monkeypatch.setattr(NonPruningPolicy, "explain_many", lambda self, targets: [])
-    with pytest.raises(ValueError, match="exactly one decision per target"):
-        list(IgnoreWalker(NonPruningPolicy(tmp_path)).walk())
+@pytest.mark.parametrize("count", [0, 2], ids=["missing", "extra"])
+def test_walk_rejects_incorrect_decision_count(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, count: int
+) -> None:
+    target = tmp_path / "file"
+    target.touch()
+    policy = NonPruningPolicy(tmp_path)
+    walker = IgnoreWalker(policy)
+    assert list(walker.iter_files()) == [target]
+    decision = policy.explain(target)
+    monkeypatch.setattr(NonPruningPolicy, "explain_many", lambda self, targets: [decision] * count)
+    with pytest.raises(ValueError, match="decision"):
+        list(walker.walk())
 
 
 def test_portable_case_matching_preserves_rule_order_and_spelling(tmp_path: Path) -> None:
@@ -1505,5 +1513,7 @@ def test_walker_usage_errors_offer_valid_arguments(tmp_path: Path) -> None:
     with pytest.raises(TypeError, match="policy instance"):
         IgnoreWalker(tmp_path)
     walker = IgnoreWalker(GitPortablePolicy(tmp_path))
-    with pytest.raises(ValueError, match="included, ignored, all"):
+    with pytest.raises(ValueError) as caught:
         list(walker.walk(selection="include"))
+    for choice in ("included", "ignored", "all"):
+        assert choice in str(caught.value)

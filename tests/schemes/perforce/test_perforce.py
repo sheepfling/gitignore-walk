@@ -266,7 +266,7 @@ def test_perforce_can_discover_workspace_without_widening_caller_bound(
     decision = selection.policy.trace("a.tmp")
     assert decision.decision.ignored is True
     assert decision.matches[0].scope == "."
-    with pytest.raises(ValueError, match="inside policy root"):
+    with pytest.raises(ValueError, match="root"):
         selection.policy.explain("../outside.tmp")
 
 
@@ -329,8 +329,10 @@ def test_perforce_client_view_filters_files_without_pruning_unmapped_directories
 
 
 def test_perforce_client_view_filter_requires_client_workspace_discovery(tmp_path: Path) -> None:
-    with pytest.raises(ValueError, match="client_view_aware requires discover_client_workspace"):
+    with pytest.raises(ValueError) as caught:
         PerforceIgnorePolicy(tmp_path, client_view_aware=True)
+    assert "client_view_aware" in str(caught.value)
+    assert "discover_client_workspace" in str(caught.value)
 
 
 def test_perforce_workspace_discovery_requires_a_tagged_client_root(
@@ -341,7 +343,7 @@ def test_perforce_workspace_discovery_requires_a_tagged_client_root(
 
     monkeypatch.setattr(perforce_policy_module.subprocess, "run", missing_client_root)
 
-    with pytest.raises(PerforceIgnoreError, match="no tagged clientRoot") as error:
+    with pytest.raises(PerforceIgnoreError, match="clientRoot") as error:
         PerforceIgnorePolicy(tmp_path, environment={}, discover_client_workspace=True)
 
     assert error.value.operation == "workspace"
@@ -418,8 +420,11 @@ def test_perforce_policy_reports_source_read_failures(tmp_path: Path) -> None:
         environment={"P4IGNORE": "bad.ignore"},
     )
 
-    with pytest.raises(PerforceIgnoreError, match="Unable to read Perforce ignore source"):
+    with pytest.raises(PerforceIgnoreError) as caught:
         policy.explain("target")
+    assert caught.value.operation == "read"
+    assert caught.value.source == str(bad_file)
+    assert isinstance(caught.value.__cause__, UnicodeDecodeError)
 
 
 @pytest.mark.parametrize("outside", [True, False])
@@ -439,7 +444,9 @@ def test_invalid_client_root(
     with pytest.raises(PerforceIgnoreError) as caught:
         PerforceIgnorePolicy(root, discover_client_workspace=True)
     assert caught.value.operation == "workspace"
-    assert ("outside" if outside else "not a directory") in str(caught.value)
+    assert str(client.resolve()) in str(caught.value)
+    if outside:
+        assert str(root.resolve()) in str(caught.value)
 
 
 def test_custom_baseline_and_empty_rules(tmp_path: Path) -> None:

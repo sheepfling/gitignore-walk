@@ -314,7 +314,7 @@ def test_breezy_regex_uses_the_client_python_escape_version() -> None:
     assert native_newer.fullmatch("foo")
     assert escaped_literal.fullmatch("foo\\z")
 
-    with pytest.raises(re.error, match=r"bad escape \\z"):
+    with pytest.raises(re.error):
         _compile_python_regex(
             r"^foo\z$", native_python_version=(3, 13), local_python_version=(3, 15)
         )
@@ -335,8 +335,16 @@ def test_breezy_policy_matches_native_python_regex_runtime(tmp_path: Path) -> No
         assert policy._client_python_version == native_python
         assert policy.explain("foo").ignored
     else:
-        with pytest.raises(BreezyIgnoreError, match="Invalid Breezy pattern"):
+        with pytest.raises(BreezyIgnoreError) as caught:
             BreezyIgnorePolicy(tmp_path)
+        _assert_pattern_error(caught.value)
+
+
+def _assert_pattern_error(error: BreezyIgnoreError) -> None:
+    assert error.operation == "parse"
+    assert error.source is not None and Path(error.source).name == ".bzrignore"
+    assert error.line == 1
+    assert isinstance(error.__cause__, re.error)
 
 
 def test_breezy_rejects_global_inline_regex_flags(
@@ -346,8 +354,9 @@ def test_breezy_rejects_global_inline_regex_flags(
     (tmp_path / ".bzr").mkdir()
     (tmp_path / ".bzrignore").write_text("RE:(?i)foo\n", encoding="utf-8")
 
-    with pytest.raises(BreezyIgnoreError, match="Invalid Breezy pattern"):
+    with pytest.raises(BreezyIgnoreError) as caught:
         BreezyIgnorePolicy(tmp_path)
+    _assert_pattern_error(caught.value)
 
 
 def test_breezy_allows_escaped_inline_flag_text() -> None:
@@ -358,8 +367,9 @@ def test_breezy_allows_escaped_inline_flag_text() -> None:
 
 
 def test_breezy_backreference_to_wrapper_group_is_rejected() -> None:
-    with pytest.raises(BreezyIgnoreError, match="Invalid Breezy pattern"):
+    with pytest.raises(BreezyIgnoreError) as caught:
         _compile_rule(r"RE:^cache/(src)-\1\.tmp$", source=".bzrignore", line=1)
+    _assert_pattern_error(caught.value)
 
 
 def test_breezy_selector_uses_discriminated_selection(breezy_root: Path) -> None:

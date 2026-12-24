@@ -161,7 +161,7 @@ def test_darcs_policy_reports_native_command_errors(
     monkeypatch.setattr(darcs_policy_module.subprocess, "run", run)
     policy = DarcsBoringPolicy(tmp_path, environment={})
 
-    with pytest.raises(DarcsBoringError, match="candidate discovery failed") as error:
+    with pytest.raises(DarcsBoringError) as error:
         policy.explain("a.tmp")
 
     assert error.value.operation == "whatsnew"

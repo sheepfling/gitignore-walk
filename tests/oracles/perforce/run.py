@@ -15,7 +15,8 @@ import tempfile
 import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from types import MappingProxyType
+from typing import Any, Final
 
 
 def _run(
@@ -54,14 +55,41 @@ def _write_files(root: Path, files: Mapping[str, str]) -> None:
             stream.write(contents)
 
 
-def _ignored_by_rules(stdout: str, stderr: str) -> bool | None:
-    """Parse the explicit ``p4 ignores -i -v`` rule-match result."""
-    output = stdout + stderr
-    if re.search(r"\bnot ignored\b", output, flags=re.IGNORECASE):
-        return False
-    if re.search(r"\bignored by\b", output, flags=re.IGNORECASE):
+# P4 2026.1 exposes these diagnostic codes via -e. Keep the historical fixture
+# labels separate from the client's localized rendering of each diagnostic.
+_FILENAME_ERRORS: Final = MappingProxyType(
+    {
+        822155270: "Non-printable characters not allowed",
+        805378130: "wildcards",
+    }
+)
+_OUTSIDE_VIEW: Final = 554768751
+
+
+def _add_ignored(
+    command: subprocess.CompletedProcess[str],
+    *,
+    expected_error: str | None,
+    expect_unmapped: bool,
+) -> bool | None:
+    """Classify one add preview. A rejected path has no ignore decision."""
+    output = command.stdout + "\n" + command.stderr
+    tags = {line.strip() for line in output.splitlines()}
+    codes = {int(code) for code in re.findall(r"^\.\.\. code0 (\d+)$", output, re.MULTILINE)}
+    if expected_error is not None:
+        if command.returncode == 1 and any(
+            _FILENAME_ERRORS.get(c) == expected_error for c in codes
+        ):
+            return None
+    elif expect_unmapped:
+        if command.returncode == 0 and _OUTSIDE_VIEW in codes:
+            return None
+    elif command.returncode == 1 and "... type ignored" in tags:
+        # An ignored preview can also contain an earlier provisional add action.
         return True
-    return None
+    elif command.returncode == 0 and "... action add" in tags and "... type ignored" not in tags:
+        return False
+    raise RuntimeError(f"Unexpected p4 add preview ({command.returncode}): {output}")
 
 
 def _platform_key() -> str:
@@ -233,13 +261,13 @@ def _capture_case(case: Mapping[str, Any], p4: str, p4d: str) -> dict[str, Any]:
                 query_argument = Path(case["query"]).name
             command = _run(
                 p4,
-                ["add", "-n", query_argument],
+                ["-e", "add", "-n", query_argument],
                 cwd=query_cwd,
                 environment=environment,
             )
             ignore_check = _run(
                 p4,
-                ["ignores", "-i", "-v", query_argument],
+                ["ignores", "-i", query_argument],
                 cwd=query_cwd,
                 environment=environment,
             )
@@ -275,34 +303,18 @@ def _capture_case(case: Mapping[str, Any], p4: str, p4d: str) -> dict[str, Any]:
                 )
                 for path in case.get("capture_where", [])
             }
-            command_output = command.stdout + command.stderr
-            ignored = "ignored file can't be added" in command_output
             expected_native_error = case.get("expected_native_error")
-            outside_client_view = (
-                case.get("expected_candidate") is None
-                and "file(s) not in client view." in command_output
+            ignored_result = _add_ignored(
+                command,
+                expected_error=expected_native_error,
+                expect_unmapped=case.get("expected_candidate") is None and bool(where_results),
             )
-            if expected_native_error is not None:
-                if expected_native_error not in command_output:
-                    raise RuntimeError(
-                        f"native Perforce error changed for {case['id']}: "
-                        f"expected {expected_native_error!r}, got "
-                        f"{command.returncode}, {command_output!r}"
-                    )
-                ignored_result: bool | None = None
-            elif (
-                not ignored
-                and not outside_client_view
-                and (command.returncode != 0 or "opened for add" not in command_output)
-            ):
-                raise RuntimeError(
-                    f"p4 add preview did not produce a recognized result for {case['id']}: "
-                    f"{command.returncode}, {command.stdout!r}, {command.stderr!r}"
-                )
-            else:
-                ignored_result = None if outside_client_view else ignored
             expected = case["expected_candidate"]
-            observed_rule_match = _ignored_by_rules(ignore_check.stdout, ignore_check.stderr)
+            # Without -v, ignores lists matching paths only. Never treat a failed
+            # invocation as evidence that the queried path was visible.
+            if ignore_check.returncode != 0:
+                raise RuntimeError(f"p4 ignores failed for {case['id']}: {ignore_check.stderr}")
+            observed_rule_match = bool(ignore_check.stdout.strip())
             expected_rule_match = case.get("expected_ignore_match")
             rule_match_matches = (
                 observed_rule_match is expected_rule_match
@@ -370,7 +382,7 @@ def _capture_case(case: Mapping[str, Any], p4: str, p4d: str) -> dict[str, Any]:
                 "client_version": next(
                     (line[5:] for line in client_version if line.startswith("Rev. ")), "unknown"
                 ),
-                "command": ["p4", "add", "-n", case["query"]],
+                "command": ["p4", "-e", "add", "-n", query_argument],
                 "command_cwd": query_cwd.relative_to(workspace).as_posix() or ".",
                 "exit_code": command.returncode,
                 "stdout": command.stdout.replace(str(workspace), "<workspace>").replace(
@@ -380,9 +392,9 @@ def _capture_case(case: Mapping[str, Any], p4: str, p4d: str) -> dict[str, Any]:
                     str(temp), "<temp>"
                 ),
                 "ignore_check": {
-                    "command": ["p4", "ignores", "-i", "-v", query_argument],
+                    "command": ["p4", "ignores", "-i", query_argument],
                     "exit_code": ignore_check.returncode,
-                    "observed_ignored": _ignored_by_rules(ignore_check.stdout, ignore_check.stderr),
+                    "observed_ignored": observed_rule_match,
                     "stdout": ignore_check.stdout.replace(str(workspace), "<workspace>").replace(
                         str(temp), "<temp>"
                     ),
