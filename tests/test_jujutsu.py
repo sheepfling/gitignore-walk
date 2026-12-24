@@ -12,7 +12,6 @@ import pytest
 
 from gitignore_walk import IgnoreWalker
 from gitignore_walk.jujutsu import JujutsuPolicyConfig
-from gitignore_walk.selection import select_policy
 
 
 @pytest.mark.parametrize("topdown", [True, False])
@@ -92,14 +91,11 @@ def test_jujutsu_membership_walk_uses_saved_tree_without_mutation(
         "op", "log", "-n", "1", "-T", 'id ++ "\\n"', ignore_working_copy=True
     ).stdout
 
-    selection = select_policy(
-        root,
-        JujutsuPolicyConfig(
-            environment=environment,
-            membership_aware=True,
-            jujutsu_executable=executable,
-        ),
-    )
+    selection = JujutsuPolicyConfig(
+        environment=environment,
+        membership_aware=True,
+        jujutsu_executable=executable,
+    ).select(root)
     policy = selection.policy
     if broken_link_created:
         assert policy.explain("broken-link").membership == "versioned"

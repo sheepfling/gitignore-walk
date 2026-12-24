@@ -68,10 +68,9 @@ platforms, and explicit skips. Do not describe `all` alone as full native-backen
 
 GitHub Actions calls the same runner: matrix entries run `test`, and Ubuntu Python 3.12 runs
 `all`. This is the repository's hosted full-check job; do not infer hosted CI status from local
-results. Nine individual oracle jobs are consolidated into Linux and Windows native jobs,
-with all previous backend/platform pairings retained. Feature-branch pushes are local-only unless
-a PR or manual workflow run is requested. Check required status contexts before adopting changed
-job names; do not change protection settings without authorization.
+results. Use `native.yml` for scheduled, manual and release-tag comparisons. Keep heavyweight
+client downloads and emulation out of the PR matrix. Check required status contexts before
+changing job names. Do not change protection settings without authorization.
 
 ## Implementation notes
 
@@ -85,7 +84,7 @@ job names; do not change protection settings without authorization.
   `ignored`; walker pruning is a separate policy capability and must be safe for descendants.
 - Treat future VCS ignore formats as separate policies and tagged config variants. Keep
   `GitIgnoreMatcher` scoped to matcher implementations for Git syntax; extend the config and
-  selection unions, exhaustive resolver switch, exports, typing contract, and behavior tests as a
+  selection unions, scheme-local `select` method, exports, typing contract and behavior tests as a
   unit. A fallback must not silently change ignore schemes. `IgnorePolicy` is the built-in walker
   seam, not a third-party scheme plugin API.
 - Keep Mercurial source behavior distinct: `.hgignore` and configured extra files use additive

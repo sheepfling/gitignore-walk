@@ -15,9 +15,10 @@ from gitignore_walk import IgnoreWalker
 from gitignore_walk._schemes.fossil import policy as fossil_policy_module
 from gitignore_walk._schemes.fossil.policy import _matches_glob, _parse_glob_list
 from gitignore_walk.fossil import FossilIgnorePolicy
+from tests.oracles.expectations import load_profiles
 
 ORACLE_ROOT = Path(__file__).parent / "oracles" / "fossil"
-EXPECTED = json.loads((ORACLE_ROOT / "expected.json").read_text(encoding="utf-8"))
+EXPECTED = load_profiles(ORACLE_ROOT)
 CASES = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))["cases"]
 CAPTURE_FILES = (
     "fossil-2.28-macos-arm64.json",

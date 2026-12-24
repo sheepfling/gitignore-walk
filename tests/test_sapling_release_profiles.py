@@ -10,9 +10,10 @@ from pathlib import Path
 import pytest
 
 from tests.oracles.compat import sapling_release_profiles
+from tests.oracles.expectations import load_profiles
 
 ORACLE_ROOT = Path(__file__).parent / "oracles" / "compat"
-EXPECTED = json.loads((ORACLE_ROOT / "expected.json").read_text(encoding="utf-8"))
+EXPECTED = load_profiles(ORACLE_ROOT)
 _PROBES = {
     "empty/target/under-empty-ignore.tmp",
     "missing/target/under-missing-ignore.tmp",

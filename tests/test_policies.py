@@ -30,7 +30,6 @@ from gitignore_walk.git import (
     parse_gitignore,
 )
 from gitignore_walk.mercurial import MercurialIgnoreError
-from gitignore_walk.selection import select_policy
 
 
 class RepositoryCase:
@@ -759,10 +758,6 @@ class TestPortable(RepositoryCase):
         assert caught.value.source == "rules"
         assert caught.value.line == 2
 
-    def test_reject_missing_config(self) -> None:
-        with pytest.raises(TypeError):
-            select_policy(self.root, None)
-
     def test_bottom_up_prunes_ignored_rows(self) -> None:
         self.write(".gitignore", "build/\n")
         self.write("build/ignored")
@@ -1219,7 +1214,7 @@ class TestPolicySelection(RepositoryCase):
             config_type = config_types[mode]
         except KeyError as error:
             raise TypeError(f"unsupported policy mode: {mode}") from error
-        return select_policy(self.root, config_type(**kwargs))
+        return config_type(**kwargs).select(self.root)
 
     def test_missing_git_fallback_is_explicit_and_quiet(self, capsys):
         missing = str(self.base / "missing-git")
@@ -1292,17 +1287,16 @@ class TestPolicySelection(RepositoryCase):
         ignore = self.home / ".config/git/ignore"
         ignore.parent.mkdir(parents=True)
         ignore.write_text("*.home\n", encoding="utf-8")
-        selection = select_policy(
-            self.root,
-            GitPreferNativePolicyConfig(
-                git_executable=str(self.base / "absent"),
-                environment={EnvVar.HOME: str(self.home), EnvVar.USERPROFILE: str(self.home)},
-            ),
-        )
+        selection = GitPreferNativePolicyConfig(
+            git_executable=str(self.base / "absent"),
+            environment={EnvVar.HOME: str(self.home), EnvVar.USERPROFILE: str(self.home)},
+        ).select(self.root)
         assert selection.policy.is_ignored("a.home")
-        assert not select_policy(
-            self.root, GitPortablePolicyConfig(environment={})
-        ).policy.is_ignored("a.home")
+        assert (
+            not GitPortablePolicyConfig(environment={})
+            .select(self.root)
+            .policy.is_ignored("a.home")
+        )
 
     def test_custom_config_difference_is_preserved(self):
         self.init()
@@ -1320,22 +1314,17 @@ class TestPolicySelection(RepositoryCase):
         assert selection.backend == "git-portable"
         assert selection.fallback_reason is None
 
-    def test_invalid_selection_and_timeout(self):
-        with pytest.raises(TypeError):
-            select_policy(self.root, object())
+    def test_invalid_timeout(self) -> None:
         with pytest.raises(ValueError):
             self.select(mode="prefer-git", timeout=0)
 
     def test_missing_name_uses_supplied_search_path(self):
         empty_path = self.base / "empty-bin"
         empty_path.mkdir()
-        selection = select_policy(
-            self.root,
-            GitPreferNativePolicyConfig(
-                git_executable="gitignore-walk-missing-test-program",
-                environment={"PATH": str(empty_path)},
-            ),
-        )
+        selection = GitPreferNativePolicyConfig(
+            git_executable="gitignore-walk-missing-test-program",
+            environment={"PATH": str(empty_path)},
+        ).select(self.root)
         assert selection.fallback_reason == "git-executable-missing"
 
     def test_fallback_never_retries_git_and_keeps_baseline(self):
@@ -1352,10 +1341,9 @@ class TestPolicySelection(RepositoryCase):
         self.write(".git/info/exclude", "*.local\n")
         self.write(".gitignore", "*.log\n")
         nested = self.write("nested/.gitignore", "!keep.log\n").parent
-        selection = select_policy(
-            nested,
-            GitPreferNativePolicyConfig(git_executable=str(self.base / "absent"), environment={}),
-        )
+        selection = GitPreferNativePolicyConfig(
+            git_executable=str(self.base / "absent"), environment={}
+        ).select(nested)
         assert selection.policy.is_ignored_many(["a.log", "keep.log", "a.local"]) == [
             True,
             False,
@@ -1406,13 +1394,17 @@ class TestPolicySelection(RepositoryCase):
             patch.object(Path, "home", return_value=self.home),
         ):
             assert GitPortablePolicy(self.root).is_ignored("a.home")
-            assert select_policy(self.root, GitPortablePolicyConfig()).policy.is_ignored("a.home")
-            assert select_policy(
-                self.root, GitPreferNativePolicyConfig(git_executable=str(self.base / "absent"))
-            ).policy.is_ignored("a.home")
-            assert not select_policy(
-                self.root, GitPortablePolicyConfig(environment={})
-            ).policy.is_ignored("a.home")
+            assert GitPortablePolicyConfig().select(self.root).policy.is_ignored("a.home")
+            assert (
+                GitPreferNativePolicyConfig(git_executable=str(self.base / "absent"))
+                .select(self.root)
+                .policy.is_ignored("a.home")
+            )
+            assert (
+                not GitPortablePolicyConfig(environment={})
+                .select(self.root)
+                .policy.is_ignored("a.home")
+            )
 
 
 @pytest.mark.parametrize(

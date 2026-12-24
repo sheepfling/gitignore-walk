@@ -8,8 +8,10 @@ from typing import Any
 
 import pytest
 
+from tests.oracles.expectations import load_profiles
+
 ORACLE_ROOT = Path(__file__).parent / "oracles" / "compat"
-EXPECTED = json.loads((ORACLE_ROOT / "expected.json").read_text(encoding="utf-8"))
+EXPECTED = load_profiles(ORACLE_ROOT)
 VERSIONS = ("0.45.1", "0.46.0", "0.47.1")
 CAPTURES: dict[str, dict[str, Any]] = {
     version: EXPECTED[f"jj-{version}-windows-x64.json"] for version in VERSIONS

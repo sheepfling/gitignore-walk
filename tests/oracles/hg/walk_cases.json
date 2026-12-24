@@ -14,10 +14,7 @@
           "visible.txt": "visible\n"
         }
       },
-      "expected_ignored_paths": [
-        "cache/nested/first.tmp",
-        "cache/second.txt"
-      ],
+      "expected_ignored_paths": ["cache/nested/first.tmp", "cache/second.txt"],
       "expected_unknown_paths": [".hgignore", "cacheable/visible.txt", "visible.txt"],
       "tracked_paths": [],
       "evidence_status": "candidate-until-native-capture"
@@ -60,13 +57,7 @@
     {
       "id": "hg.walk.tracked-ignore-membership",
       "dimension": "membership-boundary",
-      "setup": {
-        "files": {
-          ".hgignore": "syntax: glob\n*.tmp\n",
-          "tracked.tmp": "tracked\n",
-          "unknown.tmp": "unknown\n"
-        }
-      },
+      "setup": {"files": {".hgignore": "syntax: glob\n*.tmp\n", "tracked.tmp": "tracked\n", "unknown.tmp": "unknown\n"}},
       "expected_ignored_paths": ["unknown.tmp"],
       "expected_unknown_paths": [".hgignore"],
       "tracked_paths": ["tracked.tmp"],
@@ -103,25 +94,11 @@
           "two/visible.txt": "visible\n",
           "visible.txt": "visible\n"
         },
-        "symlinks": {
-          "one/rules": "../shared/rules",
-          "two/rules": "../shared/rules"
-        }
+        "symlinks": {"one/rules": "../shared/rules", "two/rules": "../shared/rules"}
       },
       "expected_ignored_paths": ["one/first.tmp", "two/second.tmp"],
-      "expected_ignored_paths_by_os": {
-        "nt": []
-      },
-      "expected_unknown_paths": [
-        ".hgignore",
-        "one/visible.txt",
-        "root.tmp",
-        "shared/rules",
-        "one/rules",
-        "two/rules",
-        "two/visible.txt",
-        "visible.txt"
-      ],
+      "expected_ignored_paths_by_os": {"nt": []},
+      "expected_unknown_paths": [".hgignore", "one/visible.txt", "root.tmp", "shared/rules", "one/rules", "two/rules", "two/visible.txt", "visible.txt"],
       "expected_unknown_paths_by_os": {
         "nt": [
           ".hgignore",

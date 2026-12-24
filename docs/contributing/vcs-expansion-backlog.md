@@ -276,17 +276,17 @@ resource limits are starting values to measure, not compatibility facts or froze
 
 ## Where the work belongs
 
-| Concern                        | Destination                                      | Intended responsibility                                                                       |
-| ------------------------------ | ------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| Shared results and policy seam | `src/gitignore_walk/_policy.py`                  | Scheme, provenance, diagnostics, trace, and conservative pruning contract                     |
-| Shared filesystem traversal    | `src/gitignore_walk/_walker.py`                  | Walk modes and filesystem safety; no dialect parsing                                          |
-| Built-in selection             | `src/gitignore_walk/_selection.py`               | Typed scheme/config union and exhaustive selection; no dynamic plugin registry                |
-| Per-scheme implementation      | `src/gitignore_walk/_schemes/<scheme>/`          | Discovery, parser/evaluator, native adapter, and scheme-specific policy                       |
-| Public API                     | `src/gitignore_walk/__init__.py`                 | Stable exported policy, config, result, and helper types                                      |
-| Unit and typing evidence       | `tests/` and `tests/typing/`                     | Deterministic semantics, traversal, failure, and downstream typing fixtures                   |
-| Native oracle fixtures         | `tests/oracles/<scheme>/`                        | Disposable client-driven behavior probes, version/profile metadata, pass/skip results         |
-| CI orchestration               | `scripts/ci.py` and `.github/workflows/ci.yml`   | Local entry points and pinned native-client jobs, keeping clients out of runtime dependencies |
-| User and contributor guidance  | `README.md`, `docs/API.md`, `docs/contributing/` | Supported behavior, API, support matrix, limitations, research, and backlog                   |
+| Concern                        | Destination                                      | Intended responsibility                                                               |
+| ------------------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| Shared results and policy seam | `src/gitignore_walk/_policy.py`                  | Scheme, provenance, diagnostics, trace, and conservative pruning contract             |
+| Shared filesystem traversal    | `src/gitignore_walk/_walker.py`                  | Walk modes and filesystem safety; no dialect parsing                                  |
+| Built-in selection             | `src/gitignore_walk/selection.py`                | Typed unions for applications using multiple scheme-local selectors                   |
+| Per-scheme implementation      | `src/gitignore_walk/_schemes/<scheme>/`          | Discovery, parser/evaluator, native adapter, and scheme-specific policy               |
+| Public API                     | `src/gitignore_walk/__init__.py`                 | Stable exported policy, config, result, and helper types                              |
+| Unit and typing evidence       | `tests/` and `tests/typing/`                     | Deterministic semantics, traversal, failure, and downstream typing fixtures           |
+| Native oracle fixtures         | `tests/oracles/<scheme>/`                        | Disposable client-driven behavior probes, version/profile metadata, pass/skip results |
+| CI orchestration               | `scripts/ci.py` and `.github/workflows/`         | PR checks in `ci.yml` and scheduled or release client verification in `native.yml`    |
+| User and contributor guidance  | `README.md`, `docs/API.md`, `docs/contributing/` | Supported behavior, API, support matrix, limitations, research, and backlog           |
 
 The new research ZIP is an implementation handoff, not a required runtime asset. Its 88 non-Git
 cases should be reviewed, corrected when native probes disprove an expectation, and copied into

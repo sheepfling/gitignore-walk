@@ -75,39 +75,35 @@ class GitPortablePolicyConfig:
 
 
 @dataclass(frozen=True, slots=True)
-class GitNativePolicyConfig:
-    """Require native Git and propagate every Git execution or configuration failure.
-
-    Attributes:
-        initial_excludes: Hard baseline rules replacing the default ``(".git",)`` baseline.
-        git_executable: Executable name or path used to invoke Git.
-        environment: Optional complete environment replacing the process environment, not an
-            overlay. It is passed to Git subprocesses; include PATH and any required Git settings.
-        timeout: Maximum duration in seconds for each Git subprocess.
-    """
-
-    mode: Literal["git-native"] = field(default="git-native", init=False)
+class _GitClientConfig:
     initial_excludes: Sequence[str] = DEFAULT_INITIAL_EXCLUDES
     git_executable: PathInput = "git"
     environment: Mapping[str, str] | None = field(default=None, repr=False)
     timeout: float = 30.0
 
-    def select(self, root: PathInput) -> GitNativePolicySelection:
-        """Resolve the policy once for this working tree."""
-        return GitNativePolicySelection(
-            mode=self.mode,
-            policy=GitNativePolicy(
-                root,
-                initial_excludes=self.initial_excludes,
-                git_executable=self.git_executable,
-                environment=self.environment,
-                timeout=self.timeout,
-            ),
+    def _native(self, root: PathInput, environment: Mapping[str, str] | None) -> GitNativePolicy:
+        return GitNativePolicy(
+            root,
+            initial_excludes=self.initial_excludes,
+            git_executable=self.git_executable,
+            environment=environment,
+            timeout=self.timeout,
         )
 
 
 @dataclass(frozen=True, slots=True)
-class GitPreferNativePolicyConfig:
+class GitNativePolicyConfig(_GitClientConfig):
+    """Require native Git. Pass a complete subprocess environment when overriding it."""
+
+    mode: Literal["git-native"] = field(default="git-native", init=False)
+
+    def select(self, root: PathInput) -> GitNativePolicySelection:
+        """Resolve native Git and propagate configuration and execution failures."""
+        return GitNativePolicySelection(mode=self.mode, policy=self._native(root, self.environment))
+
+
+@dataclass(frozen=True, slots=True)
+class GitPreferNativePolicyConfig(_GitClientConfig):
     """Prefer native Git and allow fallback only when its executable is absent.
 
     Attributes:
@@ -120,22 +116,12 @@ class GitPreferNativePolicyConfig:
     """
 
     mode: Literal["git-prefer-native"] = field(default="git-prefer-native", init=False)
-    initial_excludes: Sequence[str] = DEFAULT_INITIAL_EXCLUDES
-    git_executable: PathInput = "git"
-    environment: Mapping[str, str] | None = field(default=None, repr=False)
-    timeout: float = 30.0
 
     def select(self, root: PathInput) -> GitNativePolicySelection | GitPortablePolicySelection:
         """Use native Git unless its executable is missing. Propagate other failures."""
         effective_environment = dict(os.environ if self.environment is None else self.environment)
         try:
-            policy = GitNativePolicy(
-                root,
-                initial_excludes=self.initial_excludes,
-                git_executable=self.git_executable,
-                environment=effective_environment,
-                timeout=self.timeout,
-            )
+            policy = self._native(root, effective_environment)
         except GitIgnoreError as error:
             cause = error.__cause__
             if not (

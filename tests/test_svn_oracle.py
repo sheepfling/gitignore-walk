@@ -9,11 +9,12 @@ from typing import Any
 
 import pytest
 
+from tests.oracles.expectations import load_profiles
 from tests.oracles.svn.run import _apr_build_line
 from tests.oracles.svn.transitions import EXPECTED_STATUS_ITEMS
 
 ORACLE_ROOT = Path(__file__).parent / "oracles" / "svn"
-EXPECTED = json.loads((ORACLE_ROOT / "expected.json").read_text(encoding="utf-8"))
+EXPECTED = load_profiles(ORACLE_ROOT)
 CASES = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))["cases"]
 CAPTURE_FILES = (
     "svn-1.15.0-macos-arm64.json",

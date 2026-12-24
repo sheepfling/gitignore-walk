@@ -5,13 +5,7 @@
     {
       "id": "p4.parent-p4config-scope-outside-client-root",
       "dimension": "configuration-scope",
-      "setup": {
-        "P4CONFIG": ".p4config",
-        "parent_files": {
-          ".p4config": "P4IGNORE=.p4ignore\n",
-          ".p4ignore": "*.tmp\n"
-        }
-      },
+      "setup": {"P4CONFIG": ".p4config", "parent_files": {".p4config": "P4IGNORE=.p4ignore\n", ".p4ignore": "*.tmp\n"}},
       "query": "sub/a.tmp",
       "query_cwd": "parent",
       "capture_client_root": true,
@@ -25,11 +19,7 @@
     {
       "id": "p4.discovers-client-root-from-descendant",
       "dimension": "workspace-discovery",
-      "setup": {
-        "files": {
-          ".p4ignore": "*.tmp\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "*.tmp\n"}},
       "query": "sub/a.tmp",
       "query_cwd": "parent",
       "capture_client_root": true,
@@ -42,12 +32,7 @@
     {
       "id": "p4.newline-filename-rejected-before-ignore-evaluation",
       "dimension": "path-boundary",
-      "setup": {
-        "P4IGNORE": ".p4ignore",
-        "files": {
-          ".p4ignore": "*.tmp\n"
-        }
-      },
+      "setup": {"P4IGNORE": ".p4ignore", "files": {".p4ignore": "*.tmp\n"}},
       "query": "notes\narchive.tmp",
       "expected_candidate": null,
       "expected_native_error": "Non-printable characters not allowed",
@@ -58,13 +43,7 @@
     {
       "id": "p4.p4config-discovers-ignore-source",
       "dimension": "configuration-discovery",
-      "setup": {
-        "P4CONFIG": ".p4config",
-        "files": {
-          ".p4config": "P4IGNORE=custom.ignore\n",
-          "custom.ignore": "*.tmp\n"
-        }
-      },
+      "setup": {"P4CONFIG": ".p4config", "files": {".p4config": "P4IGNORE=custom.ignore\n", "custom.ignore": "*.tmp\n"}},
       "query": "build/a.tmp",
       "query_cwd": "parent",
       "expected_candidate": true,
@@ -78,11 +57,7 @@
       "setup": {
         "P4CONFIG": ".p4config",
         "P4IGNORE": "environment.ignore",
-        "files": {
-          ".p4config": "P4IGNORE=config.ignore\n",
-          "config.ignore": "*.tmp\n",
-          "environment.ignore": ""
-        }
+        "files": {".p4config": "P4IGNORE=config.ignore\n", "config.ignore": "*.tmp\n", "environment.ignore": ""}
       },
       "query": "a.tmp",
       "expected_candidate": true,
@@ -132,11 +107,7 @@
     {
       "id": "p4.basename-star",
       "dimension": "glob",
-      "setup": {
-        "files": {
-          ".p4ignore": "*.tmp\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "*.tmp\n"}},
       "query": "a.tmp",
       "expected_candidate": true,
       "evidence_status": "native-observed",
@@ -146,12 +117,7 @@
     {
       "id": "p4.basename-star-matches-nested-file",
       "dimension": "scope",
-      "setup": {
-        "files": {
-          ".p4ignore": "*.tmp\n",
-          "nested/a.tmp": "ignored\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "*.tmp\n", "nested/a.tmp": "ignored\n"}},
       "query": "nested/a.tmp",
       "expected_candidate": true,
       "evidence_status": "native-observed",
@@ -161,11 +127,7 @@
     {
       "id": "p4.single-star-stops-at-separator",
       "dimension": "glob",
-      "setup": {
-        "files": {
-          ".p4ignore": "test/*.txt\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "test/*.txt\n"}},
       "query": "test/deep/a.txt",
       "expected_candidate": false,
       "evidence_status": "native-observed",
@@ -175,11 +137,7 @@
     {
       "id": "p4.double-star-crosses-separator",
       "dimension": "glob",
-      "setup": {
-        "files": {
-          ".p4ignore": "test/**.txt\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "test/**.txt\n"}},
       "query": "test/deep/a.txt",
       "expected_candidate": true,
       "evidence_status": "native-observed",
@@ -189,11 +147,7 @@
     {
       "id": "p4.double-star-crosses-multiple-directories",
       "dimension": "glob",
-      "setup": {
-        "files": {
-          ".p4ignore": "test/**/a.txt\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "test/**/a.txt\n"}},
       "query": "test/deep/a.txt",
       "expected_candidate": true,
       "evidence_status": "native-observed",
@@ -203,11 +157,7 @@
     {
       "id": "p4.double-star-empty-does-not-remove-separators",
       "dimension": "glob",
-      "setup": {
-        "files": {
-          ".p4ignore": "test/**/a.txt\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "test/**/a.txt\n"}},
       "query": "test/a.txt",
       "expected_candidate": false,
       "evidence_status": "native-observed",
@@ -217,11 +167,7 @@
     {
       "id": "p4.double-star-empty-without-separator",
       "dimension": "glob",
-      "setup": {
-        "files": {
-          ".p4ignore": "test/**a.txt\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "test/**a.txt\n"}},
       "query": "test/a.txt",
       "expected_candidate": true,
       "evidence_status": "native-observed",
@@ -231,11 +177,7 @@
     {
       "id": "p4.double-star-leading-separator-is-significant",
       "dimension": "glob",
-      "setup": {
-        "files": {
-          ".p4ignore": "**/a.txt\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "**/a.txt\n"}},
       "query": "a.txt",
       "expected_candidate": false,
       "evidence_status": "native-observed",
@@ -245,11 +187,7 @@
     {
       "id": "p4.double-star-leading-nested-path",
       "dimension": "glob",
-      "setup": {
-        "files": {
-          ".p4ignore": "**/a.txt\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "**/a.txt\n"}},
       "query": "nested/a.txt",
       "expected_candidate": true,
       "evidence_status": "native-observed",
@@ -259,11 +197,7 @@
     {
       "id": "p4.directory-only-does-not-match-file",
       "dimension": "file-kind",
-      "setup": {
-        "files": {
-          ".p4ignore": "build/\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "build/\n"}},
       "query": "build",
       "expected_candidate": false,
       "evidence_status": "native-observed",
@@ -273,12 +207,7 @@
     {
       "id": "p4.directory-only-ignores-descendants",
       "dimension": "file-kind",
-      "setup": {
-        "files": {
-          ".p4ignore": "build/\n",
-          "build/child.txt": "ignored\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "build/\n", "build/child.txt": "ignored\n"}},
       "query": "build/child.txt",
       "expected_candidate": true,
       "evidence_status": "native-observed",
@@ -288,11 +217,7 @@
     {
       "id": "p4.negation-overrides-earlier-rule",
       "dimension": "reducer",
-      "setup": {
-        "files": {
-          ".p4ignore": "*.tmp\n!keep.tmp\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "*.tmp\n!keep.tmp\n"}},
       "query": "keep.tmp",
       "expected_candidate": false,
       "evidence_status": "native-observed",
@@ -302,13 +227,7 @@
     {
       "id": "p4.explicit-list-replaces-default-file",
       "dimension": "discovery",
-      "setup": {
-        "P4IGNORE": "custom.ignore",
-        "files": {
-          ".p4ignore": "*.tmp\n",
-          "custom.ignore": ""
-        }
-      },
+      "setup": {"P4IGNORE": "custom.ignore", "files": {".p4ignore": "*.tmp\n", "custom.ignore": ""}},
       "query": "a.tmp",
       "expected_candidate": false,
       "evidence_status": "native-observed",
@@ -318,11 +237,7 @@
     {
       "id": "p4.ignore-file-is-not-implicitly-ignored",
       "dimension": "defaults",
-      "setup": {
-        "files": {
-          ".p4ignore": ""
-        }
-      },
+      "setup": {"files": {".p4ignore": ""}},
       "query": ".p4ignore",
       "expected_candidate": false,
       "evidence_status": "native-observed",
@@ -332,14 +247,7 @@
     {
       "id": "p4.list-and-depth-order",
       "dimension": "precedence",
-      "setup": {
-        "P4IGNORE": "first;second",
-        "files": {
-          "first": "*.tmp\n",
-          "second": "!*.tmp\n",
-          "sub/first": "*.tmp\n"
-        }
-      },
+      "setup": {"P4IGNORE": "first;second", "files": {"first": "*.tmp\n", "second": "!*.tmp\n", "sub/first": "*.tmp\n"}},
       "query": "sub/a.tmp",
       "expected_candidate": true,
       "evidence_status": "native-observed",
@@ -349,13 +257,7 @@
     {
       "id": "p4.first-listed-file-ignore-wins",
       "dimension": "precedence",
-      "setup": {
-        "P4IGNORE": "first;second",
-        "files": {
-          "first": "*.tmp\n",
-          "second": "!*.tmp\n"
-        }
-      },
+      "setup": {"P4IGNORE": "first;second", "files": {"first": "*.tmp\n", "second": "!*.tmp\n"}},
       "query": "a.tmp",
       "expected_candidate": true,
       "evidence_status": "native-observed",
@@ -365,13 +267,7 @@
     {
       "id": "p4.first-listed-file-exception-wins",
       "dimension": "precedence",
-      "setup": {
-        "P4IGNORE": "first;second",
-        "files": {
-          "first": "!*.tmp\n",
-          "second": "*.tmp\n"
-        }
-      },
+      "setup": {"P4IGNORE": "first;second", "files": {"first": "!*.tmp\n", "second": "*.tmp\n"}},
       "query": "a.tmp",
       "expected_candidate": false,
       "evidence_status": "native-observed",
@@ -381,12 +277,7 @@
     {
       "id": "p4.default-ignore-file-order-first-wins",
       "dimension": "precedence",
-      "setup": {
-        "files": {
-          ".p4ignore": "*.tmp\n",
-          "p4ignore.txt": "!*.tmp\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "*.tmp\n", "p4ignore.txt": "!*.tmp\n"}},
       "query": "a.tmp",
       "expected_candidate": true,
       "evidence_status": "native-observed",
@@ -396,12 +287,7 @@
     {
       "id": "p4.default-ignore-file-order-first-exception-wins",
       "dimension": "precedence",
-      "setup": {
-        "files": {
-          ".p4ignore": "!*.tmp\n",
-          "p4ignore.txt": "*.tmp\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "!*.tmp\n", "p4ignore.txt": "*.tmp\n"}},
       "query": "a.tmp",
       "expected_candidate": false,
       "evidence_status": "native-observed",
@@ -411,13 +297,7 @@
     {
       "id": "p4.nested-ignore-overrides-root-exception",
       "dimension": "precedence",
-      "setup": {
-        "P4IGNORE": "first",
-        "files": {
-          "first": "!*.tmp\n",
-          "sub/first": "*.tmp\n"
-        }
-      },
+      "setup": {"P4IGNORE": "first", "files": {"first": "!*.tmp\n", "sub/first": "*.tmp\n"}},
       "query": "sub/a.tmp",
       "expected_candidate": true,
       "evidence_status": "native-observed",
@@ -427,13 +307,7 @@
     {
       "id": "p4.nested-exception-overrides-root-ignore",
       "dimension": "precedence",
-      "setup": {
-        "P4IGNORE": "first",
-        "files": {
-          "first": "*.tmp\n",
-          "sub/first": "!*.tmp\n"
-        }
-      },
+      "setup": {"P4IGNORE": "first", "files": {"first": "*.tmp\n", "sub/first": "!*.tmp\n"}},
       "query": "sub/a.tmp",
       "expected_candidate": false,
       "evidence_status": "native-observed",
@@ -443,11 +317,7 @@
     {
       "id": "p4.parent-directory-exception",
       "dimension": "traversal",
-      "setup": {
-        "files": {
-          ".p4ignore": "build/\n!build/keep\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "build/\n!build/keep\n"}},
       "query": "build/keep",
       "expected_candidate": false,
       "evidence_status": "native-observed",
@@ -457,11 +327,7 @@
     {
       "id": "p4.leading-slash-anchors-to-ignore-file",
       "dimension": "scope",
-      "setup": {
-        "files": {
-          ".p4ignore": "/config/*.tmp\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "/config/*.tmp\n"}},
       "query": "config/a.tmp",
       "expected_candidate": true,
       "evidence_status": "native-observed",
@@ -471,18 +337,10 @@
     {
       "id": "p4.windows-backslash-root-anchor-matches",
       "dimension": "scope",
-      "setup": {
-        "files": {
-          ".p4ignore": "\\config\\*.tmp\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "\\config\\*.tmp\n"}},
       "query": "config/a.tmp",
       "expected_candidate": null,
-      "expected_by_platform": {
-        "macos": false,
-        "linux": false,
-        "windows": true
-      },
+      "expected_by_platform": {"macos": false, "linux": false, "windows": true},
       "evidence_status": "open-question",
       "native_status": "open",
       "release_gate": "Capture Windows backslash root anchoring with Perforce 2026.1 before closing this platform-specific case."
@@ -490,18 +348,10 @@
     {
       "id": "p4.windows-backslash-root-anchor-rejects-nested-match",
       "dimension": "scope",
-      "setup": {
-        "files": {
-          ".p4ignore": "\\config\\*.tmp\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "\\config\\*.tmp\n"}},
       "query": "nested/config/a.tmp",
       "expected_candidate": null,
-      "expected_by_platform": {
-        "macos": false,
-        "linux": false,
-        "windows": false
-      },
+      "expected_by_platform": {"macos": false, "linux": false, "windows": false},
       "evidence_status": "open-question",
       "native_status": "open",
       "release_gate": "Confirm a Windows backslash-anchored rule does not match the same suffix below its P4IGNORE scope."
@@ -509,19 +359,10 @@
     {
       "id": "p4.windows-backslash-directory-only-matches-descendants",
       "dimension": "file-kind",
-      "setup": {
-        "files": {
-          ".p4ignore": "build\\\n",
-          "build/child.txt": "ignored\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "build\\\n", "build/child.txt": "ignored\n"}},
       "query": "build/child.txt",
       "expected_candidate": null,
-      "expected_by_platform": {
-        "macos": false,
-        "linux": false,
-        "windows": true
-      },
+      "expected_by_platform": {"macos": false, "linux": false, "windows": true},
       "evidence_status": "open-question",
       "native_status": "open",
       "release_gate": "Capture Windows backslash directory-only matching with Perforce 2026.1 before closing this platform-specific case."
@@ -529,18 +370,10 @@
     {
       "id": "p4.windows-backslash-directory-only-does-not-match-file",
       "dimension": "file-kind",
-      "setup": {
-        "files": {
-          ".p4ignore": "build\\\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "build\\\n"}},
       "query": "build",
       "expected_candidate": null,
-      "expected_by_platform": {
-        "macos": false,
-        "linux": false,
-        "windows": false
-      },
+      "expected_by_platform": {"macos": false, "linux": false, "windows": false},
       "evidence_status": "open-question",
       "native_status": "open",
       "release_gate": "Confirm a Windows trailing backslash restricts the rule to directories and descendants."
@@ -548,18 +381,10 @@
     {
       "id": "p4.windows-backslash-separates-path-components",
       "dimension": "path-separator",
-      "setup": {
-        "files": {
-          ".p4ignore": "build\\*.tmp\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "build\\*.tmp\n"}},
       "query": "build/a.tmp",
       "expected_candidate": null,
-      "expected_by_platform": {
-        "macos": false,
-        "linux": false,
-        "windows": true
-      },
+      "expected_by_platform": {"macos": false, "linux": false, "windows": true},
       "evidence_status": "open-question",
       "native_status": "open",
       "release_gate": "Confirm Windows P4IGNORE uses local backslashes between path components with Perforce 2026.1."
@@ -567,11 +392,7 @@
     {
       "id": "p4.leading-slash-rejects-nested-match",
       "dimension": "scope",
-      "setup": {
-        "files": {
-          ".p4ignore": "/config/*.tmp\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "/config/*.tmp\n"}},
       "query": "nested/config/a.tmp",
       "expected_candidate": false,
       "evidence_status": "native-observed",
@@ -581,11 +402,7 @@
     {
       "id": "p4.leading-slash-uses-nested-ignore-scope",
       "dimension": "scope",
-      "setup": {
-        "files": {
-          "sub/.p4ignore": "/config/*.tmp\n"
-        }
-      },
+      "setup": {"files": {"sub/.p4ignore": "/config/*.tmp\n"}},
       "query": "sub/config/a.tmp",
       "expected_candidate": true,
       "evidence_status": "native-observed",
@@ -595,12 +412,7 @@
     {
       "id": "p4.default-p4config",
       "dimension": "built-in-exclusions",
-      "setup": {
-        "P4CONFIG": ".p4config",
-        "files": {
-          ".p4config": ""
-        }
-      },
+      "setup": {"P4CONFIG": ".p4config", "files": {".p4config": ""}},
       "query": ".p4config",
       "expected_candidate": true,
       "evidence_status": "native-observed",
@@ -610,12 +422,7 @@
     {
       "id": "p4.custom-p4config-name-is-default-ignored",
       "dimension": "built-in-exclusions",
-      "setup": {
-        "P4CONFIG": "p4config.txt",
-        "files": {
-          "p4config.txt": ""
-        }
-      },
+      "setup": {"P4CONFIG": "p4config.txt", "files": {"p4config.txt": ""}},
       "query": "p4config.txt",
       "expected_candidate": true,
       "evidence_status": "native-observed",
@@ -625,12 +432,7 @@
     {
       "id": "p4-default-p4config-name-requires-matching-setting",
       "dimension": "built-in-exclusions",
-      "setup": {
-        "P4CONFIG": "p4config.txt",
-        "files": {
-          ".p4config": ""
-        }
-      },
+      "setup": {"P4CONFIG": "p4config.txt", "files": {".p4config": ""}},
       "query": ".p4config",
       "expected_candidate": false,
       "evidence_status": "native-observed",
@@ -640,11 +442,7 @@
     {
       "id": "p4.default-p4root",
       "dimension": "built-in-exclusions",
-      "setup": {
-        "files": {
-          ".p4root": ""
-        }
-      },
+      "setup": {"files": {".p4root": ""}},
       "query": ".p4root",
       "expected_candidate": true,
       "evidence_status": "native-observed",
@@ -654,9 +452,7 @@
     {
       "id": "p4.p4root-directory-descendant-inherits-default-ignore",
       "dimension": "built-in-exclusions",
-      "setup": {
-        "files": {}
-      },
+      "setup": {"files": {}},
       "query": "sub/.p4root/child",
       "expected_candidate": true,
       "evidence_status": "native-observed",
@@ -666,11 +462,7 @@
     {
       "id": "p4.p4config-exclusion-requires-setting",
       "dimension": "built-in-exclusions",
-      "setup": {
-        "files": {
-          ".p4config": ""
-        }
-      },
+      "setup": {"files": {".p4config": ""}},
       "query": ".p4config",
       "expected_candidate": false,
       "evidence_status": "native-observed",
@@ -680,13 +472,7 @@
     {
       "id": "p4.default-p4config-exception-does-not-override",
       "dimension": "built-in-exclusions",
-      "setup": {
-        "P4CONFIG": ".p4config",
-        "files": {
-          ".p4config": "",
-          ".p4ignore": "!/.p4config\n"
-        }
-      },
+      "setup": {"P4CONFIG": ".p4config", "files": {".p4config": "", ".p4ignore": "!/.p4config\n"}},
       "query": ".p4config",
       "expected_candidate": true,
       "evidence_status": "native-observed",
@@ -696,19 +482,10 @@
     {
       "id": "p4.default-p4config-case-sensitivity",
       "dimension": "built-in-exclusions",
-      "setup": {
-        "P4CONFIG": ".p4config",
-        "files": {
-          ".p4config": "",
-          ".P4CONFIG": ""
-        }
-      },
+      "setup": {"P4CONFIG": ".p4config", "files": {".p4config": "", ".P4CONFIG": ""}},
       "query": ".P4CONFIG",
       "expected_candidate": null,
-      "expected_by_platform": {
-        "macos": true,
-        "linux": false
-      },
+      "expected_by_platform": {"macos": true, "linux": false},
       "evidence_status": "native-observed",
       "native_status": "captured",
       "release_gate": "Record the observed filesystem-dependent case behavior without collapsing the native platform profiles."
@@ -716,11 +493,7 @@
     {
       "id": "p4.escaped-leading-hash",
       "dimension": "lexical",
-      "setup": {
-        "files": {
-          ".p4ignore": "\\#secret.txt\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "\\#secret.txt\n"}},
       "query": "#secret.txt",
       "expected_candidate": null,
       "expected_native_error": "wildcards",
@@ -732,11 +505,7 @@
     {
       "id": "p4.leading-space-comment",
       "dimension": "lexical",
-      "setup": {
-        "files": {
-          ".p4ignore": " #secret.txt\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": " #secret.txt\n"}},
       "query": "#secret.txt",
       "expected_candidate": null,
       "evidence_status": "native-observed",
@@ -748,11 +517,7 @@
     {
       "id": "p4.leading-space-is-trimmed",
       "dimension": "lexical",
-      "setup": {
-        "files": {
-          ".p4ignore": " name.txt\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": " name.txt\n"}},
       "query": "name.txt",
       "expected_candidate": true,
       "evidence_status": "native-observed",
@@ -762,11 +527,7 @@
     {
       "id": "p4.trailing-spaces-are-trimmed",
       "dimension": "lexical",
-      "setup": {
-        "files": {
-          ".p4ignore": "name.txt   \n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "name.txt   \n"}},
       "query": "name.txt",
       "expected_candidate": true,
       "evidence_status": "native-observed",
@@ -776,11 +537,7 @@
     {
       "id": "p4.trailing-tab-is-significant",
       "dimension": "lexical",
-      "setup": {
-        "files": {
-          ".p4ignore": "name.txt\t\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "name.txt\t\n"}},
       "query": "name.txt",
       "expected_candidate": false,
       "evidence_status": "native-observed",
@@ -790,11 +547,7 @@
     {
       "id": "p4.interior-space-is-significant",
       "dimension": "lexical",
-      "setup": {
-        "files": {
-          ".p4ignore": "name with space.txt\n"
-        }
-      },
+      "setup": {"files": {".p4ignore": "name with space.txt\n"}},
       "query": "name with space.txt",
       "expected_candidate": true,
       "evidence_status": "native-observed",
@@ -805,53 +558,25 @@
       "id": "p4.client-view-excludes-local-path",
       "dimension": "workspace-view",
       "setup": {
-        "client_view": [
-          "//depot/main/... //{client}/main/...",
-          "-//depot/main/private/... //{client}/main/private/..."
-        ],
-        "files": {
-          "main/visible.txt": "mapped path\n",
-          "main/private/secret.txt": "excluded path\n",
-          "outside.txt": "unmapped path\n"
-        }
+        "client_view": ["//depot/main/... //{client}/main/...", "-//depot/main/private/... //{client}/main/private/..."],
+        "files": {"main/visible.txt": "mapped path\n", "main/private/secret.txt": "excluded path\n", "outside.txt": "unmapped path\n"}
       },
       "query": "main/private/secret.txt",
       "expected_candidate": null,
       "expected_ignore_match": false,
-      "capture_where": [
-        "main",
-        "main/private",
-        "main/visible.txt",
-        "main/private/secret.txt",
-        "outside.txt"
-      ],
+      "capture_where": ["main", "main/private", "main/visible.txt", "main/private/secret.txt", "outside.txt"],
       "expected_where": {
-        "main": {
-          "stdout": "",
-          "stderr": "main - file(s) not in client view.\n"
-        },
-        "main/private": {
-          "stdout": "//depot/main/private //ignore-oracle/main/private <workspace>/main/private\n",
-          "stderr": ""
-        },
-        "main/visible.txt": {
-          "stdout": "//depot/main/visible.txt //ignore-oracle/main/visible.txt <workspace>/main/visible.txt\n",
-          "stderr": ""
-        },
+        "main": {"stdout": "", "stderr": "main - file(s) not in client view.\n"},
+        "main/private": {"stdout": "//depot/main/private //ignore-oracle/main/private <workspace>/main/private\n", "stderr": ""},
+        "main/visible.txt": {"stdout": "//depot/main/visible.txt //ignore-oracle/main/visible.txt <workspace>/main/visible.txt\n", "stderr": ""},
         "main/private/secret.txt": {
           "stdout": "-//depot/main/private/secret.txt //ignore-oracle/main/private/secret.txt <workspace>/main/private/secret.txt\n",
           "stderr": ""
         },
-        "outside.txt": {
-          "stdout": "",
-          "stderr": "outside.txt - file(s) not in client view.\n"
-        }
+        "outside.txt": {"stdout": "", "stderr": "outside.txt - file(s) not in client view.\n"}
       },
       "expected_tagged_where": {
-        "main": {
-          "stdout": "",
-          "stderr": "main - file(s) not in client view.\n"
-        },
+        "main": {"stdout": "", "stderr": "main - file(s) not in client view.\n"},
         "main/private": {
           "stdout": "... depotFile //depot/main/private\n... clientFile //ignore-oracle/main/private\n... path <workspace>/main/private\n\n",
           "stderr": ""
@@ -864,10 +589,7 @@
           "stdout": "... unmap \n... depotFile //depot/main/private/secret.txt\n... clientFile //ignore-oracle/main/private/secret.txt\n... path <workspace>/main/private/secret.txt\n\n",
           "stderr": ""
         },
-        "outside.txt": {
-          "stdout": "",
-          "stderr": "outside.txt - file(s) not in client view.\n"
-        }
+        "outside.txt": {"stdout": "", "stderr": "outside.txt - file(s) not in client view.\n"}
       },
       "evidence_status": "native-observed",
       "native_status": "captured",

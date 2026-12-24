@@ -7,7 +7,9 @@ loads the same instructions through [CLAUDE.md](../CLAUDE.md).
 
 Keep reviewed case inputs and regression expectations in `tests/oracles/<scheme>/`.
 Each `expected.json` maps historical profile names to the observations the tests check.
-The names identify the client, release and platform. They are keys, not paths.
+The names identify the client, release and platform. In a profile’s `cases` list, a string
+references an identical observation in `shared_cases`. Keep differing observations inline.
+`tests/oracles/expectations.py` resolves IDs in order and fails on a missing reference.
 For a new regression, add its input and the relevant observed fields, including any
 platform-specific skips. Run the affected tests offline and compare against a fresh
 native capture before accepting a change in behavior.
@@ -165,59 +167,30 @@ Git, Mercurial, and Subversion for native-backed tests; Python 3.12 also runs qu
 checks. Those containers do not yet run the full six-backend oracle gate. A macOS result is not
 Windows or Linux evidence, and Docker is not a substitute for native Windows or macOS execution.
 
-## What stays on GitHub Actions
+## GitHub Actions
 
-Hosted CI checks clean environments and differences that a developer's machine cannot establish:
+[CI](../.github/workflows/ci.yml) runs on pull requests, pushes to `main` and manual dispatch.
+It runs the Python 3.10, 3.12 and 3.15 matrix on Ubuntu and Python 3.12 on Windows and macOS.
+Ubuntu 3.12 runs `all`, including strict typing and an isolated wheel install. Every job
+runs the offline suite and exercises installed clients, including portable comparisons with
+real Git. Missing optional clients skip their live tests. No job provisions the full VCS matrix.
 
-- Five unchanged core lanes: Linux Python 3.10, 3.12, and 3.15; Windows and macOS Python 3.12.
-  Linux Python 3.12 runs `all`; the other lanes run tests with only pytest installed.
-- One Linux native lane runs the native-backed policy suite and checks Mercurial
-  matching/walking/trust, Subversion, Fossil, Breezy, and Perforce. Darcs runs in Debian 13
-  containers on x86_64 and emulated ARM64 because Ubuntu 24.04 no longer packages the required
-  executable. The same ARM64 container profile runs the pinned Sapling and Jujutsu compatibility
-  capture.
-- One Windows native lane installs clients once, runs Mercurial/Subversion/Breezy policy tests,
-  checks those three captures, and retains the explicit Registry/INI precedence probe. Protocol
-  based Subversion cases are explicit skips when the SlikSVN installer does not provide `svnserve`.
+[Native verification](../.github/workflows/native.yml) runs Mondays at 05:17 UTC, on
+`v*` tag pushes and on manual dispatch. It tests native Linux and Windows clients, emulates
+Debian ARM64, checks historical compatibility profiles and verifies Jujutsu on macOS.
+The Windows job also exercises local Perforce server membership. Each job uploads its
+captures for seven days, even on failure.
 
-This keeps every previous OS/Python and backend/platform pairing in seven jobs instead of fourteen.
-The two native jobs share installation work, keep running remaining checks after test failures,
-and upload captures and summaries even on failure. Perforce's Linux binaries remain pinned to
-2026.1 with SHA-256 verification, and Breezy remains pinned to 3.3.24. Artifacts expire after seven
-days; import reviewed conformance evidence into version control when it needs a longer lifetime.
+### Before publication
 
-Automatic runs happen for pull requests and pushes to `main`. Feature-branch pushes are local-only;
-open a draft PR when hosted evidence is needed before the work is ready to merge. The manual
-`workflow_dispatch` trigger in a feature branch is not available until that workflow definition is
-present on the default branch. There is no second branch-push run alongside a PR run, and newer runs
-cancel superseded work for that event and ref. A typical open-PR push therefore starts seven jobs
-rather than two sets of fourteen: 75% fewer job starts, not a measured 75% reduction in runtime or
-charges. With no open PR, feature-branch pushes start no jobs automatically. Consolidating native
-work may lengthen elapsed time and makes a full native job the retry unit; backend names remain
-visible in logs and summaries.
+Run both workflows on the same intended release commit. Once the workflows are on the
+default branch, select the candidate branch in Actions or run:
 
-Before adopting the workflow, check repository rulesets or branch protection for old native-job
-names. Replace any required old native contexts with `native-linux` and `native-windows` through
-an explicitly authorized settings change. Core matrix check names are unchanged. No settings
-change is made by the workflow itself. Only a hosted run against the exact updated revision can
-verify the new workflow on GitHub.
+```sh
+gh workflow run ci.yml --ref main
+gh workflow run native.yml --ref main
+```
 
-Standard GitHub-hosted runners in public repositories normally do not consume private-repository
-included minutes. Job counts alone cannot identify the cause of an account billing block; verify
-account-level Actions usage, artifact/cache storage, repository visibility history, and any larger
-runner usage before attributing charges to this repository. This workflow does not change billing.
-
-## Previously recorded local run
-
-The 2026-11-07 run below predates the rumdl and mdrepo checks added to the shared quality phase:
-
-- Windows CPython 3.10–3.15: 74 passed and 10 platform-specific skips per interpreter.
-- Linux Docker CPython 3.10, 3.12, and 3.15: 84 passed per interpreter.
-- Linux Python 3.12: Ruff lint/format, strict Pyright (0 errors), source and wheel builds, Twine,
-  and installed-wheel import all passed.
-
-The portable matcher was compared directly with Git across the tested glob, character-class,
-escape, negation, nested-ignore, global-ignore, and info/exclude cases. This is broad differential
-coverage, not a proof of parity for every possible Git-ignore input. Portable mode intentionally
-does not read Git configuration or custom `core.excludesFile` paths; use `GitNativePolicy` when
-Git's configured behavior is required.
+Check that both successful runs have the candidate commit SHA. Review skips and the
+[documented limitations](contributing/vcs-expansion-backlog.md) before publishing.
+The tag run checks the tagged revision. Neither workflow publishes packages.

@@ -12,7 +12,6 @@ import pytest
 
 from gitignore_walk import IgnoreWalker
 from gitignore_walk.sapling import SaplingPolicyConfig
-from gitignore_walk.selection import select_policy
 
 
 @pytest.mark.parametrize("topdown", [True, False])
@@ -104,14 +103,11 @@ def test_sapling_membership_walker_matches_native_status(
     assert native_records["ignored.tmp"] == "I"
     assert native_records["unknown.txt"] == "?"
 
-    selection = select_policy(
-        root,
-        SaplingPolicyConfig(
-            environment=environment,
-            membership_aware=True,
-            sapling_executable=executable,
-        ),
-    )
+    selection = SaplingPolicyConfig(
+        environment=environment,
+        membership_aware=True,
+        sapling_executable=executable,
+    ).select(root)
     policy = selection.policy
     if broken_link_created:
         assert policy.explain("broken-link").membership == "versioned"

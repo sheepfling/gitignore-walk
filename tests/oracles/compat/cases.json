@@ -19,13 +19,7 @@
     "info.priority": "repository-local and workspace override probe\n",
     "local.priority": "workspace override probe\n"
   },
-  "source_query_files": [
-    "global.global",
-    "local.local",
-    "priority.global",
-    "info.priority",
-    "local.priority"
-  ],
+  "source_query_files": ["global.global", "local.local", "priority.global", "info.priority", "local.priority"],
   "source_rules": {
     "xdg_git_ignore": "*.global\n",
     "git_info_exclude": "*.local\n!priority.global\ninfo.priority\nlocal.priority\n",
@@ -55,12 +49,7 @@
     "jj.colocated": ["system.system"],
     "jj.noncolocated": ["system.system"]
   },
-  "expected_environment_nosystem_ignored": {
-    "sapling.git-mode": [],
-    "sapling.sl-mode": [],
-    "jj.colocated": [],
-    "jj.noncolocated": []
-  },
+  "expected_environment_nosystem_ignored": {"sapling.git-mode": [], "sapling.sl-mode": [], "jj.colocated": [], "jj.noncolocated": []},
   "configured_repository_probe_files": {
     "repository.global": "must be visible when repository core.excludesFile is set\n",
     "repository.local": "must be ignored by repository core.excludesFile\n",
@@ -74,15 +63,9 @@
     "jj.colocated": ["repository.local"],
     "jj.noncolocated": ["repository.local"]
   },
-  "environment_global_probe_files": {
-    "environment.global": "must be excluded by GIT_CONFIG_GLOBAL when honored\n",
-    "environment.visible": "must remain visible\n"
-  },
+  "environment_global_probe_files": {"environment.global": "must be excluded by GIT_CONFIG_GLOBAL when honored\n", "environment.visible": "must remain visible\n"},
   "environment_global_ignore": "*.global\n",
-  "environment_count_probe_files": {
-    "environment.count": "must be excluded by GIT_CONFIG_COUNT when honored\n",
-    "environment.visible": "must remain visible\n"
-  },
+  "environment_count_probe_files": {"environment.count": "must be excluded by GIT_CONFIG_COUNT when honored\n", "environment.visible": "must remain visible\n"},
   "environment_count_ignore": "*.count\n",
   "expected_environment_count_ignored": {
     "sapling.git-mode": ["environment.count"],
@@ -97,16 +80,9 @@
     "jj.noncolocated": ["environment.global"]
   },
   "symlinked_gitignore_source": "*.symlink\n",
-  "symlinked_gitignore_probe_files": {
-    "nested/probe.symlink": "ignored only when the client follows a symlinked nested .gitignore\n"
-  },
+  "symlinked_gitignore_probe_files": {"nested/probe.symlink": "ignored only when the client follows a symlinked nested .gitignore\n"},
   "symlinked_gitignore_query_files": ["nested/probe.symlink"],
-  "expected_symlinked_gitignore_ignored": {
-    "sapling.git-mode": [],
-    "sapling.sl-mode": ["nested/probe.symlink"],
-    "jj.colocated": [],
-    "jj.noncolocated": []
-  },
+  "expected_symlinked_gitignore_ignored": {"sapling.git-mode": [], "sapling.sl-mode": ["nested/probe.symlink"], "jj.colocated": [], "jj.noncolocated": []},
   "linked_worktree_probe_files": {
     "probe.commonignore": "ignored by the shared Git directory exclusion only\n",
     "probe.worktreeignore": "ignored by the linked worktree exclusion only\n",
@@ -114,11 +90,7 @@
   },
   "linked_worktree_common_exclude": "*.commonignore\n",
   "linked_worktree_specific_exclude": "*.worktreeignore\n",
-  "expected_linked_worktree_ignored": {
-    "git": ["probe.commonignore"],
-    "sapling.git-mode": ["probe.commonignore"],
-    "jj.colocated": ["probe.worktreeignore"]
-  },
+  "expected_linked_worktree_ignored": {"git": ["probe.commonignore"], "sapling.git-mode": ["probe.commonignore"], "jj.colocated": ["probe.worktreeignore"]},
   "conditional_global_probe_files": {
     "conditional.custom": "must be ignored only by a matching gitdir include\n",
     "conditional.global": "must be ignored by XDG when no include condition matches\n",
@@ -147,34 +119,19 @@
     "conditional.gitdirvisible": "control file for caller-provided GIT_DIR context\n"
   },
   "conditional_gitdir_override_ignore": "*.gitdiroverride\n",
-  "expected_conditional_gitdir_override_ignored": {
-    "sapling.git-mode": [],
-    "sapling.sl-mode": [],
-    "jj.colocated": [],
-    "jj.noncolocated": []
-  },
+  "expected_conditional_gitdir_override_ignored": {"sapling.git-mode": [], "sapling.sl-mode": [], "jj.colocated": [], "jj.noncolocated": []},
   "conditional_worktree_probe_files": {
     "conditional.worktree": "must be ignored by a matching worktree include\n",
     "conditional.visible": "must remain visible when the worktree include does not match\n"
   },
   "conditional_worktree_ignore": "*.worktree\n",
-  "expected_conditional_worktree_ignored_when_supported": {
-    "sapling.git-mode": ["conditional.worktree"],
-    "sapling.sl-mode": [],
-    "jj.colocated": [],
-    "jj.noncolocated": []
-  },
+  "expected_conditional_worktree_ignored_when_supported": {"sapling.git-mode": ["conditional.worktree"], "sapling.sl-mode": [], "jj.colocated": [], "jj.noncolocated": []},
   "conditional_worktree_i_probe_files": {
     "conditional.worktreei": "must be ignored by a matching case-insensitive worktree include\n",
     "conditional.visible": "must remain visible when the worktree include does not match\n"
   },
   "conditional_worktree_i_ignore": "*.worktreei\n",
-  "expected_conditional_worktree_i_ignored_when_supported": {
-    "sapling.git-mode": ["conditional.worktreei"],
-    "sapling.sl-mode": [],
-    "jj.colocated": [],
-    "jj.noncolocated": []
-  },
+  "expected_conditional_worktree_i_ignored_when_supported": {"sapling.git-mode": ["conditional.worktreei"], "sapling.sl-mode": [], "jj.colocated": [], "jj.noncolocated": []},
   "conditional_branch_probe_files": {
     "conditional.branch": "must be ignored only by a matching onbranch include\n",
     "conditional.global": "must be ignored by XDG when no include condition matches\n",
@@ -264,11 +221,7 @@
     "nested/directory-only",
     "nested/deeper/basename.tmp"
   ],
-  "expected_extended_pattern_ignored": [
-    "classes/letter-b.txt",
-    "directory-only/deep/probe.txt",
-    "nested/deeper/basename.tmp"
-  ],
+  "expected_extended_pattern_ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"],
   "workspace_boundary": {
     "root_ignore": "outer.tmp\n",
     "outer_probe": "outer.tmp",
@@ -281,10 +234,30 @@
       {"id": "sapling.git-parent-sl-child", "parent_storage": "git", "nested_storage": "sl", "expected_nested_visible": true}
     ],
     "jujutsu_cases": [
-      {"id": "jj.colocated-parent-colocated-child", "parent_mode": "colocated", "child_mode": "colocated", "expected_nested_visible": false},
-      {"id": "jj.colocated-parent-noncolocated-child", "parent_mode": "colocated", "child_mode": "noncolocated", "expected_nested_visible": false},
-      {"id": "jj.noncolocated-parent-colocated-child", "parent_mode": "noncolocated", "child_mode": "colocated", "expected_nested_visible": false},
-      {"id": "jj.noncolocated-parent-noncolocated-child", "parent_mode": "noncolocated", "child_mode": "noncolocated", "expected_nested_visible": false}
+      {
+        "id": "jj.colocated-parent-colocated-child",
+        "parent_mode": "colocated",
+        "child_mode": "colocated",
+        "expected_nested_visible": false
+      },
+      {
+        "id": "jj.colocated-parent-noncolocated-child",
+        "parent_mode": "colocated",
+        "child_mode": "noncolocated",
+        "expected_nested_visible": false
+      },
+      {
+        "id": "jj.noncolocated-parent-colocated-child",
+        "parent_mode": "noncolocated",
+        "child_mode": "colocated",
+        "expected_nested_visible": false
+      },
+      {
+        "id": "jj.noncolocated-parent-noncolocated-child",
+        "parent_mode": "noncolocated",
+        "child_mode": "noncolocated",
+        "expected_nested_visible": false
+      }
     ]
   },
   "profiles": [

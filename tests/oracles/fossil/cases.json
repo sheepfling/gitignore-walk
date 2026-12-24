@@ -5,9 +5,7 @@
     {
       "id": "fossil.star-crosses-slash",
       "dimension": "glob",
-      "setup": {
-        "ignore_glob": "*.tmp"
-      },
+      "setup": {"ignore_glob": "*.tmp"},
       "query": "a/b.tmp",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -15,9 +13,7 @@
     {
       "id": "fossil.whole-path",
       "dimension": "scope",
-      "setup": {
-        "ignore_glob": "foo"
-      },
+      "setup": {"ignore_glob": "foo"},
       "query": "a/foo",
       "expected_candidate": false,
       "evidence_status": "native-observed"
@@ -25,9 +21,7 @@
     {
       "id": "fossil.quoted-spaces",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "\"two words.tmp\",*.bak"
-      },
+      "setup": {"ignore_glob": "\"two words.tmp\",*.bak"},
       "query": "two words.tmp",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -35,9 +29,7 @@
     {
       "id": "fossil.hash-leading-pattern",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "#literal"
-      },
+      "setup": {"ignore_glob": "#literal"},
       "query": "#literal",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -45,9 +37,7 @@
     {
       "id": "fossil.backslash-hash-is-data",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "\\#literal"
-      },
+      "setup": {"ignore_glob": "\\#literal"},
       "query": "#literal",
       "expected_candidate": false,
       "evidence_status": "native-observed"
@@ -55,9 +45,7 @@
     {
       "id": "fossil.backslash-hash-matches-literally",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "\\#literal"
-      },
+      "setup": {"ignore_glob": "\\#literal"},
       "query": "\\#literal",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -65,9 +53,7 @@
     {
       "id": "fossil.class-caret",
       "dimension": "glob",
-      "setup": {
-        "ignore_glob": "[^a]"
-      },
+      "setup": {"ignore_glob": "[^a]"},
       "query": "b",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -75,9 +61,7 @@
     {
       "id": "fossil.no-bang-negation",
       "dimension": "reducer",
-      "setup": {
-        "ignore_glob": "*.tmp,!keep.tmp"
-      },
+      "setup": {"ignore_glob": "*.tmp,!keep.tmp"},
       "query": "keep.tmp",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -85,11 +69,7 @@
     {
       "id": "fossil.versioned-replaces",
       "dimension": "discovery",
-      "setup": {
-        "global_ignore_glob": "*.tmp",
-        "versioned_ignore_glob": "*.bak",
-        "local_ignore_glob": "*.tmp"
-      },
+      "setup": {"global_ignore_glob": "*.tmp", "versioned_ignore_glob": "*.bak", "local_ignore_glob": "*.tmp"},
       "query": "a.tmp",
       "expected_candidate": false,
       "evidence_status": "native-observed"
@@ -97,9 +77,7 @@
     {
       "id": "fossil.global-setting-used",
       "dimension": "discovery",
-      "setup": {
-        "global_ignore_glob": "*.tmp"
-      },
+      "setup": {"global_ignore_glob": "*.tmp"},
       "query": "a.tmp",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -107,10 +85,7 @@
     {
       "id": "fossil.local-replaces-global",
       "dimension": "discovery",
-      "setup": {
-        "global_ignore_glob": "*.tmp",
-        "local_ignore_glob": "*.bak"
-      },
+      "setup": {"global_ignore_glob": "*.tmp", "local_ignore_glob": "*.bak"},
       "query": "a.tmp",
       "expected_candidate": false,
       "evidence_status": "native-observed"
@@ -120,51 +95,15 @@
       "dimension": "lexing",
       "setup": {
         "probes": [
-          {
-            "value": "\"unterminated",
-            "query": "unterminated",
-            "expected_candidate": true
-          },
-          {
-            "value": "\"a\"b",
-            "query": "a",
-            "expected_candidate": true
-          },
-          {
-            "value": "\"a\"b",
-            "query": "b",
-            "expected_candidate": true
-          },
-          {
-            "value": "\"a\"b",
-            "query": "ab",
-            "expected_candidate": false
-          },
-          {
-            "value": "\"a\"b",
-            "query": "a\"b",
-            "expected_candidate": false
-          },
-          {
-            "value": "a\\ b",
-            "query": "a b",
-            "expected_candidate": false
-          },
-          {
-            "value": "a\\ b",
-            "query": "a\\ b",
-            "expected_candidate": false
-          },
-          {
-            "value": "a,,b",
-            "query": "a",
-            "expected_candidate": true
-          },
-          {
-            "value": "a,,b",
-            "query": "b",
-            "expected_candidate": true
-          }
+          {"value": "\"unterminated", "query": "unterminated", "expected_candidate": true},
+          {"value": "\"a\"b", "query": "a", "expected_candidate": true},
+          {"value": "\"a\"b", "query": "b", "expected_candidate": true},
+          {"value": "\"a\"b", "query": "ab", "expected_candidate": false},
+          {"value": "\"a\"b", "query": "a\"b", "expected_candidate": false},
+          {"value": "a\\ b", "query": "a b", "expected_candidate": false},
+          {"value": "a\\ b", "query": "a\\ b", "expected_candidate": false},
+          {"value": "a,,b", "query": "a", "expected_candidate": true},
+          {"value": "a,,b", "query": "b", "expected_candidate": true}
         ]
       },
       "query": null,
@@ -176,81 +115,21 @@
       "dimension": "lexing",
       "setup": {
         "probes": [
-          {
-            "value": "one\ttwo",
-            "query": "one",
-            "expected_candidate": true
-          },
-          {
-            "value": "one\ttwo",
-            "query": "two",
-            "expected_candidate": true
-          },
-          {
-            "value": "one\ntwo",
-            "query": "one",
-            "expected_candidate": true
-          },
-          {
-            "value": "one\ntwo",
-            "query": "two",
-            "expected_candidate": true
-          },
-          {
-            "value": "one\u000btwo",
-            "query": "one",
-            "expected_candidate": true
-          },
-          {
-            "value": "one\u000btwo",
-            "query": "two",
-            "expected_candidate": true
-          },
-          {
-            "value": "one\ftwo",
-            "query": "one",
-            "expected_candidate": true
-          },
-          {
-            "value": "one\ftwo",
-            "query": "two",
-            "expected_candidate": true
-          },
-          {
-            "value": "one\rtwo",
-            "query": "one",
-            "expected_candidate": true
-          },
-          {
-            "value": "one\rtwo",
-            "query": "two",
-            "expected_candidate": true
-          },
-          {
-            "value": "one two",
-            "query": "one",
-            "expected_candidate": true
-          },
-          {
-            "value": "one two",
-            "query": "two",
-            "expected_candidate": true
-          },
-          {
-            "value": " \tname\f ",
-            "query": "name",
-            "expected_candidate": true
-          },
-          {
-            "value": " \t\"name\"\f ",
-            "query": "name",
-            "expected_candidate": true
-          },
-          {
-            "value": " \t\n\u000b\f\r",
-            "query": "visible.txt",
-            "expected_candidate": false
-          }
+          {"value": "one\ttwo", "query": "one", "expected_candidate": true},
+          {"value": "one\ttwo", "query": "two", "expected_candidate": true},
+          {"value": "one\ntwo", "query": "one", "expected_candidate": true},
+          {"value": "one\ntwo", "query": "two", "expected_candidate": true},
+          {"value": "one\u000btwo", "query": "one", "expected_candidate": true},
+          {"value": "one\u000btwo", "query": "two", "expected_candidate": true},
+          {"value": "one\ftwo", "query": "one", "expected_candidate": true},
+          {"value": "one\ftwo", "query": "two", "expected_candidate": true},
+          {"value": "one\rtwo", "query": "one", "expected_candidate": true},
+          {"value": "one\rtwo", "query": "two", "expected_candidate": true},
+          {"value": "one two", "query": "one", "expected_candidate": true},
+          {"value": "one two", "query": "two", "expected_candidate": true},
+          {"value": " \tname\f ", "query": "name", "expected_candidate": true},
+          {"value": " \t\"name\"\f ", "query": "name", "expected_candidate": true},
+          {"value": " \t\n\u000b\f\r", "query": "visible.txt", "expected_candidate": false}
         ]
       },
       "query": null,
@@ -276,9 +155,7 @@
     {
       "id": "fossil.quoted-comma",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "\"two,words.tmp\""
-      },
+      "setup": {"ignore_glob": "\"two,words.tmp\""},
       "query": "two,words.tmp",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -286,9 +163,7 @@
     {
       "id": "fossil.single-quoted-spaces",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "'two words.tmp'"
-      },
+      "setup": {"ignore_glob": "'two words.tmp'"},
       "query": "two words.tmp",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -296,9 +171,7 @@
     {
       "id": "fossil.non-ascii-space-is-data",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "one\u00a0two"
-      },
+      "setup": {"ignore_glob": "one\u00a0two"},
       "query": "one\u00a0two",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -306,9 +179,7 @@
     {
       "id": "fossil.non-ascii-space-does-not-separate",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "one\u00a0two"
-      },
+      "setup": {"ignore_glob": "one\u00a0two"},
       "query": "two",
       "expected_candidate": false,
       "evidence_status": "native-observed"
@@ -316,9 +187,7 @@
     {
       "id": "fossil.quoted-trailing-space",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "\"name \""
-      },
+      "setup": {"ignore_glob": "\"name \""},
       "query": "name ",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -326,9 +195,7 @@
     {
       "id": "fossil.opposite-quote-inside-quoted-pattern",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "\"name'part\""
-      },
+      "setup": {"ignore_glob": "\"name'part\""},
       "query": "name'part",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -336,9 +203,7 @@
     {
       "id": "fossil.quote-is-literal-after-pattern-start",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "pre\"fix"
-      },
+      "setup": {"ignore_glob": "pre\"fix"},
       "query": "pre\"fix",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -346,9 +211,7 @@
     {
       "id": "fossil.range-class-hit",
       "dimension": "glob",
-      "setup": {
-        "ignore_glob": "[a-c].tmp"
-      },
+      "setup": {"ignore_glob": "[a-c].tmp"},
       "query": "b.tmp",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -356,9 +219,7 @@
     {
       "id": "fossil.range-class-miss",
       "dimension": "glob",
-      "setup": {
-        "ignore_glob": "[a-c].tmp"
-      },
+      "setup": {"ignore_glob": "[a-c].tmp"},
       "query": "z.tmp",
       "expected_candidate": false,
       "evidence_status": "native-observed"
@@ -366,9 +227,7 @@
     {
       "id": "fossil.question-mark-unicode",
       "dimension": "glob",
-      "setup": {
-        "ignore_glob": "caf?.tmp"
-      },
+      "setup": {"ignore_glob": "caf?.tmp"},
       "query": "caf\u00e9.tmp",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -376,9 +235,7 @@
     {
       "id": "fossil.case-sensitive",
       "dimension": "glob",
-      "setup": {
-        "ignore_glob": "*.TMP"
-      },
+      "setup": {"ignore_glob": "*.TMP"},
       "query": "file.tmp",
       "expected_candidate": false,
       "evidence_status": "native-observed"
@@ -386,9 +243,7 @@
     {
       "id": "fossil.class-bang-matches-a",
       "dimension": "glob",
-      "setup": {
-        "ignore_glob": "[!a].tmp"
-      },
+      "setup": {"ignore_glob": "[!a].tmp"},
       "query": "a.tmp",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -396,9 +251,7 @@
     {
       "id": "fossil.class-bang-does-not-match-b",
       "dimension": "glob",
-      "setup": {
-        "ignore_glob": "[!a].tmp"
-      },
+      "setup": {"ignore_glob": "[!a].tmp"},
       "query": "b.tmp",
       "expected_candidate": false,
       "evidence_status": "native-observed"
@@ -406,9 +259,7 @@
     {
       "id": "fossil.class-caret-negates",
       "dimension": "glob",
-      "setup": {
-        "ignore_glob": "[^a].tmp"
-      },
+      "setup": {"ignore_glob": "[^a].tmp"},
       "query": "b.tmp",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -416,9 +267,7 @@
     {
       "id": "fossil.class-caret-excludes",
       "dimension": "glob",
-      "setup": {
-        "ignore_glob": "[^a].tmp"
-      },
+      "setup": {"ignore_glob": "[^a].tmp"},
       "query": "a.tmp",
       "expected_candidate": false,
       "evidence_status": "native-observed"
@@ -426,9 +275,7 @@
     {
       "id": "fossil.unmatched-open-class",
       "dimension": "glob",
-      "setup": {
-        "ignore_glob": "file["
-      },
+      "setup": {"ignore_glob": "file["},
       "query": "file[",
       "expected_candidate": false,
       "evidence_status": "native-observed"
@@ -436,9 +283,7 @@
     {
       "id": "fossil.unmatched-close-class",
       "dimension": "glob",
-      "setup": {
-        "ignore_glob": "file]"
-      },
+      "setup": {"ignore_glob": "file]"},
       "query": "file]",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -446,9 +291,7 @@
     {
       "id": "fossil.unicode-line-separator-is-data",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "one\u2028two"
-      },
+      "setup": {"ignore_glob": "one\u2028two"},
       "query": "one\u2028two",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -456,9 +299,7 @@
     {
       "id": "fossil.unicode-line-separator-does-not-split",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "one\u2028two"
-      },
+      "setup": {"ignore_glob": "one\u2028two"},
       "query": "two",
       "expected_candidate": false,
       "evidence_status": "native-observed"
@@ -466,9 +307,7 @@
     {
       "id": "fossil.unicode-paragraph-separator-is-data",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "one\u2029two"
-      },
+      "setup": {"ignore_glob": "one\u2029two"},
       "query": "one\u2029two",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -476,9 +315,7 @@
     {
       "id": "fossil.unicode-paragraph-separator-does-not-split",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "one\u2029two"
-      },
+      "setup": {"ignore_glob": "one\u2029two"},
       "query": "two",
       "expected_candidate": false,
       "evidence_status": "native-observed"
@@ -486,9 +323,7 @@
     {
       "id": "fossil.unicode-next-line-is-data",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "one\u0085two"
-      },
+      "setup": {"ignore_glob": "one\u0085two"},
       "query": "one\u0085two",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -496,9 +331,7 @@
     {
       "id": "fossil.unicode-next-line-does-not-split",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "one\u0085two"
-      },
+      "setup": {"ignore_glob": "one\u0085two"},
       "query": "two",
       "expected_candidate": false,
       "evidence_status": "native-observed"
@@ -506,9 +339,7 @@
     {
       "id": "fossil.unicode-file-separator-is-data",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "one\u001ctwo"
-      },
+      "setup": {"ignore_glob": "one\u001ctwo"},
       "query": "one\u001ctwo",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -516,9 +347,7 @@
     {
       "id": "fossil.unicode-file-separator-does-not-split",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "one\u001ctwo"
-      },
+      "setup": {"ignore_glob": "one\u001ctwo"},
       "query": "two",
       "expected_candidate": false,
       "evidence_status": "native-observed"
@@ -526,9 +355,7 @@
     {
       "id": "fossil.nonascii-space-leading-is-data",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "\u00a0name"
-      },
+      "setup": {"ignore_glob": "\u00a0name"},
       "query": "\u00a0name",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -536,9 +363,7 @@
     {
       "id": "fossil.nonascii-space-leading-not-trimmed",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "\u00a0name"
-      },
+      "setup": {"ignore_glob": "\u00a0name"},
       "query": "name",
       "expected_candidate": false,
       "evidence_status": "native-observed"
@@ -546,9 +371,7 @@
     {
       "id": "fossil.nonascii-space-trailing-is-data",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "name\u00a0"
-      },
+      "setup": {"ignore_glob": "name\u00a0"},
       "query": "name\u00a0",
       "expected_candidate": true,
       "evidence_status": "native-observed"
@@ -556,9 +379,7 @@
     {
       "id": "fossil.nonascii-space-trailing-not-trimmed",
       "dimension": "lexing",
-      "setup": {
-        "ignore_glob": "name\u00a0"
-      },
+      "setup": {"ignore_glob": "name\u00a0"},
       "query": "name",
       "expected_candidate": false,
       "evidence_status": "native-observed"

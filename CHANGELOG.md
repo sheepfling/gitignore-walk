@@ -51,8 +51,8 @@ for runnable Git and Mercurial examples.
 
 ### Selection and compatibility
 
-- Use `config.select(root)` for a single scheme. The optional `gitignore_walk.selection` module
-  loads all built-in schemes for applications that need `select_policy(root, config)`.
+- Use `config.select(root)` for a single scheme. Use the `PolicyConfig` and `PolicySelection`
+  unions in `gitignore_walk.selection` when handling multiple schemes.
   Only `GitPreferNativePolicyConfig` supports fallback, and only if Git is missing.
 - Mercurial matching remains local and portable. Reading Mercurial's configured `ui.ignore` list is
   opt-in and requires the `hg` executable. Ignore decisions describe rule matches, not tracked or

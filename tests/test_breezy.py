@@ -22,10 +22,10 @@ from gitignore_walk._schemes.breezy.policy import (
     _parse_client_python_version,
 )
 from gitignore_walk.breezy import BreezyIgnoreError, BreezyIgnorePolicy, BreezyPolicyConfig
-from gitignore_walk.selection import select_policy
+from tests.oracles.expectations import load_profiles
 
 ORACLE_ROOT = Path(__file__).parent / "oracles" / "breezy"
-EXPECTED = json.loads((ORACLE_ROOT / "expected.json").read_text(encoding="utf-8"))
+EXPECTED = load_profiles(ORACLE_ROOT)
 ORACLE_CASES: list[dict[str, Any]] = json.loads(
     (ORACLE_ROOT / "cases.json").read_text(encoding="utf-8")
 )["cases"]
@@ -362,7 +362,7 @@ def test_breezy_backreference_to_wrapper_group_is_rejected() -> None:
 
 
 def test_breezy_selector_uses_discriminated_selection(breezy_root: Path) -> None:
-    selection = select_policy(breezy_root, BreezyPolicyConfig())
+    selection = BreezyPolicyConfig().select(breezy_root)
 
     assert selection.mode == "breezy"
     assert selection.backend == "breezy-native-defaults"
@@ -481,15 +481,12 @@ def test_membership_aware_policy_matches_native_versioned_listing(
         assert "linked-dir" in native_paths
     assert "missing.txt" not in native_paths
 
-    selection = select_policy(
-        root,
-        BreezyPolicyConfig(
-            brz_executable=brz,
-            environment=environment,
-            global_ignore_file=home / "missing-global-ignore",
-            membership_aware=True,
-        ),
-    )
+    selection = BreezyPolicyConfig(
+        brz_executable=brz,
+        environment=environment,
+        global_ignore_file=home / "missing-global-ignore",
+        membership_aware=True,
+    ).select(root)
     assert isinstance(selection.policy, BreezyIgnorePolicy)
     policy = selection.policy
     query_targets = [

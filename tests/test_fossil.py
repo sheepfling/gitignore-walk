@@ -13,7 +13,6 @@ import pytest
 from gitignore_walk import IgnoreWalker
 from gitignore_walk._schemes.fossil.policy import _matches_glob, _parse_glob_list
 from gitignore_walk.fossil import FossilIgnorePolicy, FossilPolicyConfig
-from gitignore_walk.selection import select_policy
 
 
 def test_fossil_glob_list_uses_quotes_and_separators() -> None:
@@ -147,13 +146,13 @@ def test_fossil_policy_uses_effective_setting_and_prunes_ignored_directories(
     assert checkout / "cache" / "nested.tmp" not in selected_files
     assert checkout / "visible.txt" in selected_files
 
-    selection = select_policy(checkout, FossilPolicyConfig(environment=environment))
+    selection = FossilPolicyConfig(environment=environment).select(checkout)
     assert selection.backend == "fossil-effective-setting"
     assert selection.policy.scheme == "fossil"
     assert checkout / ".fslckout" not in set(IgnoreWalker(selection.policy).iter_files())
-    without_marker_baseline = select_policy(
-        checkout, FossilPolicyConfig(environment=environment, initial_excludes=())
-    )
+    without_marker_baseline = FossilPolicyConfig(
+        environment=environment, initial_excludes=()
+    ).select(checkout)
     assert checkout / ".fslckout" in set(IgnoreWalker(without_marker_baseline.policy).iter_files())
 
 
@@ -330,9 +329,7 @@ def test_fossil_membership_uses_native_json_without_changing_ignore_decisions(
         (True, "versioned"),
         (True, None),
     ]
-    selection = select_policy(
-        checkout, FossilPolicyConfig(environment=environment, membership_aware=True)
-    )
+    selection = FossilPolicyConfig(environment=environment, membership_aware=True).select(checkout)
     assert selection.policy.explain("tracked.tmp").membership == "versioned"
 
     walker = IgnoreWalker(selection.policy)
@@ -416,9 +413,7 @@ def test_fossil_membership_walk_descends_into_ignored_directory(
     extras = run("extras", "--rel-paths", cwd=checkout).stdout.decode(errors="replace")
     assert "cache.tmp/untracked.txt" not in extras
 
-    selection = select_policy(
-        checkout, FossilPolicyConfig(environment=environment, membership_aware=True)
-    )
+    selection = FossilPolicyConfig(environment=environment, membership_aware=True).select(checkout)
     policy = selection.policy
     tracked_decision = policy.explain("cache.tmp/tracked.txt")
     untracked_decision = policy.explain("cache.tmp/untracked.txt")

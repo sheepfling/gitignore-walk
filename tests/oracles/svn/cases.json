@@ -8,18 +8,10 @@
       "setup": {
         "directories": ["pkg", "pkg/deeper"],
         "properties": {
-          ".": {
-            "svn:ignore": "*.tmp\n",
-            "svn:global-ignores": "*.cache\nCase.Only\n"
-          },
-          "pkg": {
-            "svn:ignore": "local.tmp\n!keep.tmp\n",
-            "svn:global-ignores": "*.deep\n"
-          }
+          ".": {"svn:ignore": "*.tmp\n", "svn:global-ignores": "*.cache\nCase.Only\n"},
+          "pkg": {"svn:ignore": "local.tmp\n!keep.tmp\n", "svn:global-ignores": "*.deep\n"}
         },
-        "versioned_files": {
-          "tracked.tmp": "tracked\n"
-        },
+        "versioned_files": {"tracked.tmp": "tracked\n"},
         "unversioned_files": {
           "root.tmp": "ignored by local property\n",
           "ignored.tmp/child.txt": "inside an ignored directory\n",
@@ -35,15 +27,7 @@
           "pkg/visible.txt": "visible\n"
         }
       },
-      "expected_ignored_paths": [
-        "configured.oracle-default",
-        "ignored.tmp",
-        "pkg/child.cache",
-        "pkg/deeper/a.deep",
-        "pkg/local.tmp",
-        "root.cache",
-        "root.tmp"
-      ],
+      "expected_ignored_paths": ["configured.oracle-default", "ignored.tmp", "pkg/child.cache", "pkg/deeper/a.deep", "pkg/local.tmp", "root.cache", "root.tmp"],
       "evidence_status": "native-observed"
     },
     {
@@ -51,21 +35,10 @@
       "dimension": "sparse-working-copy-property-discovery",
       "setup": {
         "directories": ["pkg"],
-        "properties": {
-          "pkg": {
-            "svn:ignore": "*.tmp\n"
-          }
-        },
-        "versioned_files": {
-          "pkg/tracked.tmp": "versioned before sparse depth is reduced\n"
-        },
-        "sparse_depths": {
-          "pkg": "empty"
-        },
-        "unversioned_files": {
-          "pkg/loose.tmp": "ignored by the sparse directory property\n",
-          "pkg/visible.txt": "not ignored\n"
-        }
+        "properties": {"pkg": {"svn:ignore": "*.tmp\n"}},
+        "versioned_files": {"pkg/tracked.tmp": "versioned before sparse depth is reduced\n"},
+        "sparse_depths": {"pkg": "empty"},
+        "unversioned_files": {"pkg/loose.tmp": "ignored by the sparse directory property\n", "pkg/visible.txt": "not ignored\n"}
       },
       "expected_ignored_paths": ["pkg/loose.tmp"],
       "expected_status_paths": ["pkg/loose.tmp", "pkg/visible.txt"],
@@ -76,21 +49,9 @@
       "dimension": "sparse-working-copy-property-discovery",
       "setup": {
         "directories": ["pkg", "pkg/nested"],
-        "properties": {
-          "pkg": {
-            "svn:ignore": "*.tmp\n"
-          },
-          "pkg/nested": {
-            "svn:ignore": "*.tmp\n"
-          }
-        },
-        "versioned_files": {
-          "pkg/root.txt": "immediate file in sparse parent\n",
-          "pkg/nested/tracked.tmp": "versioned before sparse depth is reduced\n"
-        },
-        "sparse_depths": {
-          "pkg": "immediates"
-        },
+        "properties": {"pkg": {"svn:ignore": "*.tmp\n"}, "pkg/nested": {"svn:ignore": "*.tmp\n"}},
+        "versioned_files": {"pkg/root.txt": "immediate file in sparse parent\n", "pkg/nested/tracked.tmp": "versioned before sparse depth is reduced\n"},
+        "sparse_depths": {"pkg": "immediates"},
         "unversioned_files": {
           "pkg/root.tmp": "ignored by parent property\n",
           "pkg/nested/loose.tmp": "ignored by depth-empty child property\n",
@@ -99,12 +60,7 @@
         }
       },
       "expected_ignored_paths": ["pkg/nested/loose.tmp", "pkg/root.tmp"],
-      "expected_status_paths": [
-        "pkg/nested/deeper",
-        "pkg/nested/loose.tmp",
-        "pkg/nested/visible.txt",
-        "pkg/root.tmp"
-      ],
+      "expected_status_paths": ["pkg/nested/deeper", "pkg/nested/loose.tmp", "pkg/nested/visible.txt", "pkg/root.tmp"],
       "evidence_status": "native-observed"
     },
     {
@@ -112,17 +68,9 @@
       "dimension": "sparse-working-copy-traversal-boundary",
       "setup": {
         "directories": ["pkg"],
-        "properties": {
-          "pkg": {
-            "svn:ignore": "*.tmp\n"
-          }
-        },
-        "versioned_files": {
-          "pkg/tracked.tmp": "versioned at sparse files depth\n"
-        },
-        "sparse_depths": {
-          "pkg": "files"
-        },
+        "properties": {"pkg": {"svn:ignore": "*.tmp\n"}},
+        "versioned_files": {"pkg/tracked.tmp": "versioned at sparse files depth\n"},
+        "sparse_depths": {"pkg": "files"},
         "unversioned_files": {
           "pkg/loose.tmp": "ignored immediate file\n",
           "pkg/visible.txt": "visible immediate file\n",
@@ -138,21 +86,10 @@
       "dimension": "sparse-working-copy-traversal-boundary",
       "setup": {
         "directories": ["pkg"],
-        "properties": {
-          "pkg": {
-            "svn:ignore": "*.tmp\n"
-          }
-        },
-        "versioned_files": {
-          "pkg/tracked.tmp": "versioned before sparse depth is excluded\n"
-        },
-        "sparse_depths": {
-          "pkg": "exclude"
-        },
-        "unversioned_files": {
-          "pkg/loose.tmp": "not visible beneath an excluded directory\n",
-          "pkg/visible.txt": "also not enumerated by native status\n"
-        }
+        "properties": {"pkg": {"svn:ignore": "*.tmp\n"}},
+        "versioned_files": {"pkg/tracked.tmp": "versioned before sparse depth is excluded\n"},
+        "sparse_depths": {"pkg": "exclude"},
+        "unversioned_files": {"pkg/loose.tmp": "not visible beneath an excluded directory\n", "pkg/visible.txt": "also not enumerated by native status\n"}
       },
       "expected_ignored_paths": [],
       "expected_status_paths": ["pkg"],
@@ -162,17 +99,8 @@
       "id": "svn.walk-nested-working-copy-boundary",
       "dimension": "working-copy-boundary",
       "setup": {
-        "unversioned_files": {
-          "visible.txt": "parent working-copy file\n"
-        },
-        "nested_working_copies": {
-          "child": {
-            "unversioned_files": {
-              "nested.txt": "nested working-copy file\n",
-              "nested.tmp": "nested ignored candidate\n"
-            }
-          }
-        }
+        "unversioned_files": {"visible.txt": "parent working-copy file\n"},
+        "nested_working_copies": {"child": {"unversioned_files": {"nested.txt": "nested working-copy file\n", "nested.tmp": "nested ignored candidate\n"}}}
       },
       "expected_ignored_paths": [],
       "expected_status_paths": ["child", "visible.txt"],
@@ -183,24 +111,14 @@
       "dimension": "external-working-copy-traversal",
       "setup": {
         "repository_directories": ["empty", "inner"],
-        "repository_properties": {
-          "empty": {
-            "svn:global-ignores": "*.tmp\n",
-            "svn:externals": "^/inner nested"
-          },
-          "inner": {
-            "svn:global-ignores": "*.deep\n"
-          }
-        },
+        "repository_properties": {"empty": {"svn:global-ignores": "*.tmp\n", "svn:externals": "^/inner nested"}, "inner": {"svn:global-ignores": "*.deep\n"}},
         "properties": {
           ".": {
             "svn:externals": "^/empty ext\n-r 1 ^/empty ext-operative\n^/empty@1 ext-peg\n../empty ext-parent\n<repository_url>/empty ext-absolute\n<repository_path>/empty ext-server-root",
             "svn:global-ignores": "*.parent\n"
           }
         },
-        "unversioned_files": {
-          "visible.txt": "parent working-copy file\n"
-        },
+        "unversioned_files": {"visible.txt": "parent working-copy file\n"},
         "external_files": {
           "ext/external.txt": "external file\n",
           "ext/ignored.tmp": "external ignore candidate\n",
@@ -246,45 +164,22 @@
       "setup": {
         "repository_protocol": "svnserve",
         "repository_directories": ["empty"],
-        "properties": {
-          ".": {
-            "svn:externals": "//<repository_authority>/empty ext-scheme-relative"
-          }
-        },
-        "unversioned_files": {
-          "visible.txt": "parent working-copy file\n"
-        },
-        "external_files": {
-          "ext-scheme-relative/scheme-relative.txt": "scheme-relative URL external\n"
-        }
+        "properties": {".": {"svn:externals": "//<repository_authority>/empty ext-scheme-relative"}},
+        "unversioned_files": {"visible.txt": "parent working-copy file\n"},
+        "external_files": {"ext-scheme-relative/scheme-relative.txt": "scheme-relative URL external\n"}
       },
       "expected_ignored_paths": [],
-      "expected_status_paths": [
-        "ext-scheme-relative",
-        "ext-scheme-relative/scheme-relative.txt",
-        "visible.txt"
-      ],
+      "expected_status_paths": ["ext-scheme-relative", "ext-scheme-relative/scheme-relative.txt", "visible.txt"],
       "evidence_status": "native-observed"
     },
     {
       "id": "svn.file-external-is-not-a-directory-boundary",
       "dimension": "external-file-membership",
       "setup": {
-        "versioned_files": {
-          "source.txt": "external file content\n"
-        },
-        "properties": {
-          ".": {
-            "svn:ignore": "external-file.txt\n",
-            "svn:externals": "^/trunk/source.txt external-file.txt"
-          }
-        },
-        "external_files": {
-          "external-file.txt": "external file content\n"
-        },
-        "unversioned_files": {
-          "loose.txt": "not versioned\n"
-        }
+        "versioned_files": {"source.txt": "external file content\n"},
+        "properties": {".": {"svn:ignore": "external-file.txt\n", "svn:externals": "^/trunk/source.txt external-file.txt"}},
+        "external_files": {"external-file.txt": "external file content\n"},
+        "unversioned_files": {"loose.txt": "not versioned\n"}
       },
       "expected_ignored_paths": [],
       "expected_status_paths": ["external-file.txt", "loose.txt"],
@@ -295,11 +190,7 @@
       "dimension": "apr-glob-flags",
       "setup": {
         "directories": ["hidden", "lower", "upper"],
-        "properties": {
-          "hidden": {"svn:ignore": "*.tmp\n"},
-          "lower": {"svn:ignore": "case.tmp\n"},
-          "upper": {"svn:ignore": "case.tmp\n"}
-        },
+        "properties": {"hidden": {"svn:ignore": "*.tmp\n"}, "lower": {"svn:ignore": "case.tmp\n"}, "upper": {"svn:ignore": "case.tmp\n"}},
         "unversioned_files": {
           "hidden/.hidden.tmp": "wildcard matches a leading period\n",
           "lower/case.tmp": "exact case-sensitive match\n",
@@ -313,34 +204,14 @@
     {
       "id": "svn.glob-apr-backslash-escape",
       "dimension": "apr-glob-escaping",
-      "setup": {
-        "properties": {
-          ".": {
-            "svn:ignore": "\\a"
-          }
-        },
-        "unversioned_files": {
-          "a": "escaped literal\n",
-          "b": "unmatched control\n"
-        }
-      },
+      "setup": {"properties": {".": {"svn:ignore": "\\a"}}, "unversioned_files": {"a": "escaped literal\n", "b": "unmatched control\n"}},
       "expected_ignored_paths": ["a"],
       "evidence_status": "native-observed"
     },
     {
       "id": "svn.glob-apr-escaped-wildcard",
       "dimension": "apr-glob-escaping",
-      "setup": {
-        "properties": {
-          ".": {
-            "svn:ignore": "\\*"
-          }
-        },
-        "unversioned_files": {
-          "*": "escaped wildcard\n",
-          "a": "unmatched control\n"
-        }
-      },
+      "setup": {"properties": {".": {"svn:ignore": "\\*"}}, "unversioned_files": {"*": "escaped wildcard\n", "a": "unmatched control\n"}},
       "expected_ignored_paths": ["*"],
       "windows_skip_reason": "Windows cannot represent a filename containing '*'",
       "evidence_status": "native-observed"
@@ -348,34 +219,14 @@
     {
       "id": "svn.glob-apr-bang-class-negation",
       "dimension": "apr-glob-character-class",
-      "setup": {
-        "properties": {
-          ".": {
-            "svn:ignore": "[!a]"
-          }
-        },
-        "unversioned_files": {
-          "a": "class control\n",
-          "x": "negated match\n"
-        }
-      },
+      "setup": {"properties": {".": {"svn:ignore": "[!a]"}}, "unversioned_files": {"a": "class control\n", "x": "negated match\n"}},
       "expected_ignored_paths": ["x"],
       "evidence_status": "native-observed"
     },
     {
       "id": "svn.glob-apr-caret-class-negation",
       "dimension": "apr-glob-character-class",
-      "setup": {
-        "properties": {
-          ".": {
-            "svn:ignore": "[^a]"
-          }
-        },
-        "unversioned_files": {
-          "a": "class control\n",
-          "x": "negated match\n"
-        }
-      },
+      "setup": {"properties": {".": {"svn:ignore": "[^a]"}}, "unversioned_files": {"a": "class control\n", "x": "negated match\n"}},
       "expected_ignored_paths": ["x"],
       "evidence_status": "native-observed"
     },
@@ -383,15 +234,8 @@
       "id": "svn.glob-apr-malformed-class-is-literal",
       "dimension": "apr-glob-character-class",
       "setup": {
-        "properties": {
-          ".": {
-            "svn:ignore": "file["
-          }
-        },
-        "unversioned_files": {
-          "file[": "malformed class literal\n",
-          "filex": "unmatched control\n"
-        }
+        "properties": {".": {"svn:ignore": "file["}},
+        "unversioned_files": {"file[": "malformed class literal\n", "filex": "unmatched control\n"}
       },
       "expected_ignored_paths": ["file["],
       "evidence_status": "native-observed"
@@ -400,15 +244,8 @@
       "id": "svn.glob-apr-posix-class-not-supported",
       "dimension": "apr-glob-character-class",
       "setup": {
-        "properties": {
-          ".": {
-            "svn:ignore": "[[:digit:]]"
-          }
-        },
-        "unversioned_files": {
-          "1": "not a POSIX character class\n",
-          "x": "unmatched control\n"
-        }
+        "properties": {".": {"svn:ignore": "[[:digit:]]"}},
+        "unversioned_files": {"1": "not a POSIX character class\n", "x": "unmatched control\n"}
       },
       "expected_ignored_paths": [],
       "evidence_status": "native-observed"
@@ -417,12 +254,7 @@
       "id": "svn.property-space-delimited-pattern-is-single-glob",
       "dimension": "property-lexer",
       "setup": {
-        "properties": {
-          ".": {
-            "svn:ignore": "two words.tmp\n*.tmp *.bak\n",
-            "svn:global-ignores": "two words.cache\n*.cache *.log\n"
-          }
-        },
+        "properties": {".": {"svn:ignore": "two words.tmp\n*.tmp *.bak\n", "svn:global-ignores": "two words.cache\n*.cache *.log\n"}},
         "unversioned_files": {
           "two words.tmp": "whole-line property pattern\n",
           "two words.cache": "whole-line inheritable pattern\n",
@@ -439,15 +271,8 @@
       "id": "svn.path-newline-and-tab-round-trip",
       "dimension": "path-round-trip",
       "setup": {
-        "properties": {
-          ".": {
-            "svn:ignore": "*.tmp"
-          }
-        },
-        "unversioned_files": {
-          "line\nbreak.tmp": "newline-bearing filename\n",
-          "tab\tname.tmp": "tab-bearing filename\n"
-        }
+        "properties": {".": {"svn:ignore": "*.tmp"}},
+        "unversioned_files": {"line\nbreak.tmp": "newline-bearing filename\n", "tab\tname.tmp": "tab-bearing filename\n"}
       },
       "expected_ignored_paths": ["line\nbreak.tmp", "tab\tname.tmp"],
       "windows_skip_reason": "Windows cannot represent filenames containing control characters",
@@ -458,16 +283,9 @@
       "dimension": "inherited-property-discovery",
       "setup": {
         "repository_subdirectories": ["subtree"],
-        "repository_properties": {
-          ".": {
-            "svn:global-ignores": "*.tmp\n"
-          }
-        },
+        "repository_properties": {".": {"svn:global-ignores": "*.tmp\n"}},
         "checkout_subpath": "subtree",
-        "unversioned_files": {
-          "root.tmp": "matched by property on repository parent of the checkout\n",
-          "visible.txt": "not ignored\n"
-        }
+        "unversioned_files": {"root.tmp": "matched by property on repository parent of the checkout\n", "visible.txt": "not ignored\n"}
       },
       "expected_ignored_paths": ["root.tmp"],
       "expected_status_paths": ["root.tmp", "visible.txt"],
@@ -479,31 +297,11 @@
       "setup": {
         "repository_directories": ["branches"],
         "repository_subdirectories": ["pkg"],
-        "repository_properties": {
-          "branches": {
-            "svn:global-ignores": "*.branchtmp\n"
-          }
-        },
-        "versioned_files": {
-          "pkg/base.txt": "base\n"
-        },
-        "repository_copies": [
-          {
-            "source": "trunk/pkg",
-            "destination": "branches/pkg",
-            "message": "create switched branch"
-          }
-        ],
-        "switches": [
-          {
-            "path": "pkg",
-            "url": "branches/pkg"
-          }
-        ],
-        "unversioned_files": {
-          "pkg/ignored.branchtmp": "ignored by inherited branch property\n",
-          "outside.branchtmp": "not under switched branch\n"
-        }
+        "repository_properties": {"branches": {"svn:global-ignores": "*.branchtmp\n"}},
+        "versioned_files": {"pkg/base.txt": "base\n"},
+        "repository_copies": [{"source": "trunk/pkg", "destination": "branches/pkg", "message": "create switched branch"}],
+        "switches": [{"path": "pkg", "url": "branches/pkg"}],
+        "unversioned_files": {"pkg/ignored.branchtmp": "ignored by inherited branch property\n", "outside.branchtmp": "not under switched branch\n"}
       },
       "expected_ignored_paths": ["pkg/ignored.branchtmp"],
       "expected_status_paths": ["outside.branchtmp", "pkg", "pkg/ignored.branchtmp"],
@@ -513,15 +311,8 @@
       "id": "svn.collapsed-unversioned-directory-membership",
       "dimension": "collapsed-unversioned-directory-enumeration",
       "setup": {
-        "properties": {
-          ".": {
-            "svn:global-ignores": "*.tmp\n"
-          }
-        },
-        "unversioned_files": {
-          "cache/a.tmp": "ignored by the workspace global rule\n",
-          "cache/visible.txt": "visible descendant\n"
-        }
+        "properties": {".": {"svn:global-ignores": "*.tmp\n"}},
+        "unversioned_files": {"cache/a.tmp": "ignored by the workspace global rule\n", "cache/visible.txt": "visible descendant\n"}
       },
       "expected_ignored_paths": [],
       "expected_status_paths": ["cache"],
@@ -531,11 +322,7 @@
       "id": "svn.ignored-unversioned-directory-collapses",
       "dimension": "ignored-directory-status-traversal",
       "setup": {
-        "properties": {
-          ".": {
-            "svn:global-ignores": "cache\n"
-          }
-        },
+        "properties": {".": {"svn:global-ignores": "cache\n"}},
         "unversioned_files": {
           "cache/a.tmp": "under an ignored directory\n",
           "cache/nested/b.txt": "under a nested ignored directory\n",
@@ -550,18 +337,9 @@
       "id": "svn.versioned-directory-ignore-membership",
       "dimension": "versioned-directory-membership",
       "setup": {
-        "properties": {
-          ".": {
-            "svn:global-ignores": "cache\n"
-          }
-        },
-        "versioned_files": {
-          "cache/tracked.tmp": "tracked despite matching ancestor rule\n"
-        },
-        "unversioned_files": {
-          "cache/new.tmp": "unversioned child of a versioned directory\n",
-          "visible.txt": "outside the matching ancestor\n"
-        }
+        "properties": {".": {"svn:global-ignores": "cache\n"}},
+        "versioned_files": {"cache/tracked.tmp": "tracked despite matching ancestor rule\n"},
+        "unversioned_files": {"cache/new.tmp": "unversioned child of a versioned directory\n", "visible.txt": "outside the matching ancestor\n"}
       },
       "expected_ignored_paths": [],
       "expected_status_paths": ["cache/new.tmp", "visible.txt"],

@@ -11,9 +11,10 @@ import pytest
 
 from tests.oracles.compat.run import _sapling_status_paths
 from tests.oracles.compat.sapling_pattern_profile import _capture_probe
+from tests.oracles.expectations import load_profiles
 
 ORACLE_ROOT = Path(__file__).parent / "oracles" / "compat"
-EXPECTED = json.loads((ORACLE_ROOT / "expected.json").read_text(encoding="utf-8"))
+EXPECTED = load_profiles(ORACLE_ROOT)
 COMPAT_FIXTURE = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))
 
 

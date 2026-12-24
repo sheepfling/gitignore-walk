@@ -9,9 +9,10 @@ from typing import Any
 import pytest
 
 from tests.oracles.darcs.run import _global_boring_path, _paths_from_annotated_lines
+from tests.oracles.expectations import load_profiles
 
 ORACLE_ROOT = Path(__file__).parent / "oracles" / "darcs"
-EXPECTED = json.loads((ORACLE_ROOT / "expected.json").read_text(encoding="utf-8"))
+EXPECTED = load_profiles(ORACLE_ROOT)
 CASES = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))["cases"]
 CAPTURE_FILES = (
     "darcs-2.18.5-macos-arm64.json",

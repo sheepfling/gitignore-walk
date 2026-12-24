@@ -5,9 +5,7 @@
     {
       "id": "darcs.ere-alternation",
       "dimension": "regex",
-      "setup": {
-        "local_boring": "\\.(o|pyc)$\n"
-      },
+      "setup": {"local_boring": "\\.(o|pyc)$\n"},
       "query": "x.pyc",
       "expected_boring": true,
       "native_status": "captured"
@@ -15,9 +13,7 @@
     {
       "id": "darcs.posix-character-class",
       "dimension": "regex",
-      "setup": {
-        "local_boring": "^[[:digit:]]+$\n"
-      },
+      "setup": {"local_boring": "^[[:digit:]]+$\n"},
       "query": "123",
       "expected_boring": true,
       "native_status": "captured"
@@ -25,13 +21,7 @@
     {
       "id": "darcs.boringfile-replaces-local",
       "dimension": "discovery",
-      "setup": {
-        "local_boring": "\\.tmp$\n",
-        "boringfile": "policy",
-        "files": {
-          "policy": "\\.bak$\n"
-        }
-      },
+      "setup": {"local_boring": "\\.tmp$\n", "boringfile": "policy", "files": {"policy": "\\.bak$\n"}},
       "query": "a.tmp",
       "expected_boring": true,
       "native_status": "captured",
@@ -40,13 +30,7 @@
     {
       "id": "darcs.boringfile-selects-versioned-source",
       "dimension": "discovery",
-      "setup": {
-        "local_boring": "\\.tmp$\n",
-        "boringfile": "policy",
-        "files": {
-          "policy": "\\.bak$\n"
-        }
-      },
+      "setup": {"local_boring": "\\.tmp$\n", "boringfile": "policy", "files": {"policy": "\\.bak$\n"}},
       "query": "a.bak",
       "expected_boring": true,
       "native_status": "captured"
@@ -54,10 +38,7 @@
     {
       "id": "darcs.global-additive",
       "dimension": "discovery",
-      "setup": {
-        "local_boring": "",
-        "global_boring": "\\.tmp$\n"
-      },
+      "setup": {"local_boring": "", "global_boring": "\\.tmp$\n"},
       "query": "a.tmp",
       "expected_boring": true,
       "native_status": "captured"
@@ -65,10 +46,7 @@
     {
       "id": "darcs.global-remains-active-with-local-rules",
       "dimension": "discovery",
-      "setup": {
-        "local_boring": "\\.local$\n",
-        "global_boring": "\\.global$\n"
-      },
+      "setup": {"local_boring": "\\.local$\n", "global_boring": "\\.global$\n"},
       "query": "a.global",
       "expected_boring": true,
       "native_status": "captured",
@@ -81,9 +59,7 @@
         "local_boring": "\\.local$\n",
         "global_boring": "\\.global$\n",
         "boringfile": "policy",
-        "files": {
-          "policy": "\\.configured$\n"
-        }
+        "files": {"policy": "\\.configured$\n"}
       },
       "query": "a.global",
       "expected_boring": true,
@@ -93,12 +69,7 @@
     {
       "id": "darcs.tracked-boring-file-remains-managed",
       "dimension": "membership",
-      "setup": {
-        "local_boring": "\\.tmp$\n",
-        "tracked": [
-          "a.tmp"
-        ]
-      },
+      "setup": {"local_boring": "\\.tmp$\n", "tracked": ["a.tmp"]},
       "query": "a.tmp",
       "expected_boring": false,
       "native_status": "captured"
@@ -106,13 +77,7 @@
     {
       "id": "darcs.nested-repository-file-remains-an-outer-add-candidate",
       "dimension": "walking",
-      "setup": {
-        "local_boring": "",
-        "nested_repositories": ["nested"],
-        "files": {
-          "nested/inner.txt": "nested repository file\n"
-        }
-      },
+      "setup": {"local_boring": "", "nested_repositories": ["nested"], "files": {"nested/inner.txt": "nested repository file\n"}},
       "query": "nested/inner.txt",
       "expected_boring": false,
       "native_status": "captured",
@@ -121,9 +86,7 @@
     {
       "id": "darcs.hash-leading-rule-is-comment",
       "dimension": "lexing",
-      "setup": {
-        "local_boring": "#literal\n"
-      },
+      "setup": {"local_boring": "#literal\n"},
       "query": "#literal",
       "expected_boring": false,
       "native_status": "captured"
@@ -131,9 +94,7 @@
     {
       "id": "darcs.leading-space-is-rule-data",
       "dimension": "lexing",
-      "setup": {
-        "local_boring": " #literal\n"
-      },
+      "setup": {"local_boring": " #literal\n"},
       "query": "#literal",
       "expected_boring": false,
       "native_status": "captured"
@@ -141,9 +102,7 @@
     {
       "id": "darcs.trailing-space-is-rule-data",
       "dimension": "lexing",
-      "setup": {
-        "local_boring": "literal \n"
-      },
+      "setup": {"local_boring": "literal \n"},
       "query": "literal",
       "expected_boring": false,
       "native_status": "captured"
@@ -151,9 +110,7 @@
     {
       "id": "darcs.trailing-tab-is-rule-data",
       "dimension": "lexing",
-      "setup": {
-        "local_boring": "literal\t\n"
-      },
+      "setup": {"local_boring": "literal\t\n"},
       "query": "literal",
       "expected_boring": false,
       "native_status": "captured"
@@ -161,9 +118,7 @@
     {
       "id": "darcs.inline-hash-is-pattern-data",
       "dimension": "lexing",
-      "setup": {
-        "local_boring": "literal#suffix\n"
-      },
+      "setup": {"local_boring": "literal#suffix\n"},
       "query": "literal",
       "expected_boring": false,
       "native_status": "captured"
@@ -171,9 +126,7 @@
     {
       "id": "darcs.unicode-literal-match",
       "dimension": "encoding",
-      "setup": {
-        "local_boring": "^\u00e9\\.tmp$\n"
-      },
+      "setup": {"local_boring": "^\u00e9\\.tmp$\n"},
       "query": "\u00e9.tmp",
       "expected_boring": true,
       "native_status": "captured"
@@ -181,9 +134,7 @@
     {
       "id": "darcs.unicode-normalization-is-distinct",
       "dimension": "encoding",
-      "setup": {
-        "local_boring": "^\u00e9\\.tmp$\n"
-      },
+      "setup": {"local_boring": "^\u00e9\\.tmp$\n"},
       "query": "e\u0301.tmp",
       "expected_boring": false,
       "native_status": "captured"
@@ -191,9 +142,7 @@
     {
       "id": "darcs.posix-alpha-class-on-unicode",
       "dimension": "regex",
-      "setup": {
-        "local_boring": "^[[:alpha:]]+\\.tmp$\n"
-      },
+      "setup": {"local_boring": "^[[:alpha:]]+\\.tmp$\n"},
       "query": "\u00e9.tmp",
       "expected_boring": false,
       "native_status": "captured"
@@ -201,10 +150,7 @@
     {
       "id": "darcs.posix-alpha-class-on-unicode-utf8-locale",
       "dimension": "locale",
-      "setup": {
-        "local_boring": "^[[:alpha:]]+\\.tmp$\n",
-        "locale": "C.UTF-8"
-      },
+      "setup": {"local_boring": "^[[:alpha:]]+\\.tmp$\n", "locale": "C.UTF-8"},
       "query": "\u00e9.tmp",
       "expected_boring": false,
       "native_status": "captured",
@@ -213,9 +159,7 @@
     {
       "id": "darcs.invalid-regex-is-ignored",
       "dimension": "lexing",
-      "setup": {
-        "local_boring": "invalid[\n"
-      },
+      "setup": {"local_boring": "invalid[\n"},
       "query": "invalid[",
       "expected_boring": false,
       "native_status": "captured",
@@ -226,10 +170,7 @@
       "dimension": "lexing",
       "setup": {
         "local_boring": " #space\n",
-        "files": {
-          " #space": "ignored by the leading-space expression\n",
-          " unignored": "remains an add candidate\n"
-        }
+        "files": {" #space": "ignored by the leading-space expression\n", " unignored": "remains an add candidate\n"}
       },
       "query": " unignored",
       "expected_boring": false,

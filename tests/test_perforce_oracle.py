@@ -13,9 +13,10 @@ import pytest
 from gitignore_walk import IgnoreWalker
 from gitignore_walk._schemes.perforce import policy as perforce_policy_module
 from gitignore_walk.perforce import PerforceIgnorePolicy
+from tests.oracles.expectations import load_profiles
 
 ORACLE_ROOT = Path(__file__).parent / "oracles" / "perforce"
-EXPECTED = json.loads((ORACLE_ROOT / "expected.json").read_text(encoding="utf-8"))
+EXPECTED = load_profiles(ORACLE_ROOT)
 CASES = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))["cases"]
 CAPTURE_FILES = (
     "p4-2026.1-macos-arm64.json",
