@@ -7,9 +7,7 @@ from tempfile import TemporaryDirectory
 from typing import ClassVar
 
 from ..._execution import Evaluate, NativePolicy, native_capabilities
-from ..._paths import PathInput
 from ...capabilities import BackendCapabilities
-from ...runtime import PolicyRuntime
 from .errors import JujutsuIgnoreError
 from .policy import JUJUTSU_CLIENT
 
@@ -25,9 +23,6 @@ class JujutsuNativePolicy(NativePolicy):
     )
     _workspace_schemes = ("jujutsu",)
     _error = JujutsuIgnoreError
-
-    def _program(self, runtime: PolicyRuntime) -> PathInput:
-        return runtime.jujutsu_executable
 
     def _excluded(self, path: Path) -> bool:
         return path.is_relative_to(self.workspace_root / ".git") or super()._excluded(path)

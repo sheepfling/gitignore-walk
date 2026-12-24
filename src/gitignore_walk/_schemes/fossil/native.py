@@ -5,9 +5,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from ..._execution import QueryPolicy, native_capabilities
-from ..._paths import PathInput
 from ...capabilities import BackendCapabilities
-from ...runtime import PolicyRuntime
 from .errors import FossilIgnoreError
 from .policy import FOSSIL_CLIENT, path_prefixes
 
@@ -22,9 +20,6 @@ class FossilNativePolicy(QueryPolicy):
     )
     _workspace_schemes = ("fossil",)
     _error = FossilIgnoreError
-
-    def _program(self, runtime: PolicyRuntime) -> PathInput:
-        return runtime.fossil_executable
 
     _version_args = ("version",)
 

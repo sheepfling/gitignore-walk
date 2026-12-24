@@ -4,9 +4,7 @@ from typing import ClassVar
 from xml.etree import ElementTree
 
 from ..._execution import Evaluate, NativePolicy, native_capabilities
-from ..._paths import PathInput
 from ...capabilities import BackendCapabilities
-from ...runtime import PolicyRuntime
 from .errors import SubversionIgnoreError
 from .policy import SUBVERSION_CLIENT
 
@@ -22,9 +20,6 @@ class SubversionNativePolicy(NativePolicy):
     )
     _workspace_schemes = ("subversion",)
     _error = SubversionIgnoreError
-
-    def _program(self, runtime: PolicyRuntime) -> PathInput:
-        return runtime.svn_executable
 
     def _snapshot(self) -> Evaluate:
         output = self._run(

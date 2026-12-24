@@ -4,9 +4,7 @@ import os
 from typing import ClassVar
 
 from ..._execution import Evaluate, NativePolicy, native_capabilities
-from ..._paths import PathInput
 from ...capabilities import BackendCapabilities
-from ...runtime import PolicyRuntime
 from .errors import BreezyIgnoreError
 from .policy import BREEZY_CLIENT
 
@@ -19,9 +17,6 @@ class BreezyNativePolicy(NativePolicy):
     )
     _workspace_schemes = ("breezy",)
     _error = BreezyIgnoreError
-
-    def _program(self, runtime: PolicyRuntime) -> PathInput:
-        return runtime.brz_executable
 
     def _snapshot(self) -> Evaluate:
         output = self._run("ls", "--ignored", "--null", "--recursive", "--no-plugins")

@@ -65,6 +65,12 @@ class ExecutionModel(PolicyModel):
     ] = None
 
 
+def _program(runtime: PolicyRuntime, client: ClientRequirement) -> str:
+    # ClientRequirement.option names the trusted PolicyRuntime field used for
+    # launch. Windows CreateProcess errors can omit the attempted filename.
+    return executable_path(getattr(runtime, client.option), client.option)
+
+
 def select_execution(
     mode: str,
     runtime: PolicyRuntime,
@@ -80,9 +86,8 @@ def select_execution(
             mode.endswith("-prefer-native")
             and error.client is not None
             and isinstance(error.__cause__, FileNotFoundError)
-            and error.__cause__.filename
             and executable_missing(
-                os.fsdecode(error.__cause__.filename),
+                _program(runtime, error.client),
                 os.environ if runtime.environment is None else runtime.environment,
                 error.__cause__,
             )
@@ -220,7 +225,7 @@ class NativePolicy(ScopedPolicy):
         client = self.capabilities.client
         assert client is not None
         self._client = client
-        self._executable = executable_path(self._program(runtime), client.option)
+        self._executable = _program(runtime, client)
         if os.path.dirname(self._executable):
             self._executable = os.path.abspath(self._executable)
         self._timeout = timeout
@@ -233,9 +238,6 @@ class NativePolicy(ScopedPolicy):
             raise self._error(
                 "Client did not report a version", operation="version", client=self._client
             )
-
-    def _program(self, runtime: PolicyRuntime) -> PathInput:
-        raise NotImplementedError
 
     def _run(self, *args: str, cwd: Path | None = None) -> bytes:
         try:

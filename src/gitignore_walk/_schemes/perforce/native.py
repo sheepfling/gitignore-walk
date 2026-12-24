@@ -5,9 +5,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from ..._execution import QueryPolicy, native_capabilities
-from ..._paths import PathInput
 from ...capabilities import BackendCapabilities
-from ...runtime import PolicyRuntime
 from .errors import PerforceIgnoreError
 from .policy import PERFORCE_CLIENT
 
@@ -23,9 +21,6 @@ class PerforceNativePolicy(QueryPolicy):
     )
     _workspace_schemes = ()
     _error = PerforceIgnoreError
-
-    def _program(self, runtime: PolicyRuntime) -> PathInput:
-        return runtime.p4_executable
 
     _version_args = ("-V",)
 

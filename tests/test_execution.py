@@ -255,3 +255,17 @@ def test_darcs_reports_unsupported_expression_with_valid_rules(tmp_path: Path) -
     assert decision.ignored and decision.line == 2
     assert not decision.discovery_complete
     assert decision.diagnostics[0].code == "unsupported-boring-pattern"
+
+
+def test_launch_failure_without_filename_checks_configured_program(tmp_path: Path) -> None:
+    config = load_policy_config({"mode": "mercurial-prefer-native"})
+    program = tmp_path / "custom-hg"
+    runtime = PolicyRuntime(hg_executable=program)
+    # CreateProcess supplies winerror=2 without a filename.
+    missing = FileNotFoundError(2, "missing", None, 2)
+    assert missing.filename is None
+    with patch("subprocess.run", side_effect=missing):
+        assert config.select(tmp_path, runtime=runtime).fallback_reason == "executable-missing"
+        program.touch()
+        with pytest.raises(IgnoreError):
+            config.select(tmp_path, runtime=runtime)
