@@ -1,25 +1,34 @@
-"""Compare full ordered rule scans with first-character candidate groups.
+"""Compare full Git rule scans with the Git matcher candidate index.
 
 Run from the repository root with ``PYTHONPATH=src python
-benchmarks/compare_pattern_candidates.py``. The generated corpora intentionally separate selective
-literal prefixes from wildcard-first rules.
+benchmarks/compare_git_pattern_candidates.py``. Parsing happens before timing.
+The corpora separate selective literal prefixes from wildcard-first rules. Other
+dialects and native clients do not expose this Git-specific candidate index.
 """
 
 from __future__ import annotations
 
 import argparse
 from collections.abc import Sequence
+from dataclasses import dataclass
 from statistics import median
 from timeit import repeat
+from typing import Final
 
 from gitignore_walk.git import parse_gitignore
 
-DEFAULT_RULE_COUNT = 2_000
-DEFAULT_TARGET_COUNT = 1_000
-DEFAULT_REPEATS = 5
+_DEFAULT_RULE_COUNT: Final = 2_000
+_DEFAULT_TARGET_COUNT: Final = 1_000
+_DEFAULT_REPEATS: Final = 5
 
 
-def _compare(patterns: list[str], targets: list[str], *, repeats: int) -> tuple[float, float]:
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Timings:
+    full: float
+    indexed: float
+
+
+def _compare(patterns: Sequence[str], targets: Sequence[str], *, repeats: int) -> _Timings:
     spec = parse_gitignore(patterns, source="synthetic benchmark")
 
     def full_scan() -> int:
@@ -49,14 +58,14 @@ def _compare(patterns: list[str], targets: list[str], *, repeats: int) -> tuple[
 
     full = median(repeat(full_scan, number=1, repeat=repeats))
     indexed = median(repeat(candidate_scan, number=1, repeat=repeats))
-    return full, indexed
+    return _Timings(full=full, indexed=indexed)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rules", type=int, default=DEFAULT_RULE_COUNT)
-    parser.add_argument("--targets", type=int, default=DEFAULT_TARGET_COUNT)
-    parser.add_argument("--repeats", type=int, default=DEFAULT_REPEATS)
+    parser.add_argument("--rules", type=int, default=_DEFAULT_RULE_COUNT)
+    parser.add_argument("--targets", type=int, default=_DEFAULT_TARGET_COUNT)
+    parser.add_argument("--repeats", type=int, default=_DEFAULT_REPEATS)
     arguments = parser.parse_args(argv)
     for name in ("rules", "targets", "repeats"):
         if getattr(arguments, name) < 1:
@@ -76,10 +85,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         ("selective literal prefixes", selective_patterns, selective_targets),
         ("wildcard-first extensions", wildcard_patterns, wildcard_targets),
     ):
-        full, indexed = _compare(patterns, targets, repeats=arguments.repeats)
+        timings = _compare(patterns, targets, repeats=arguments.repeats)
         print(
             f"{name}: {rule_count} rules / {target_count} targets; "
-            f"full={full:.3f}s; indexed={indexed:.3f}s; speedup={full / indexed:.2f}x"
+            f"full={timings.full:.3f}s; indexed={timings.indexed:.3f}s; "
+            f"speedup={timings.full / timings.indexed:.2f}x"
         )
     return 0
 

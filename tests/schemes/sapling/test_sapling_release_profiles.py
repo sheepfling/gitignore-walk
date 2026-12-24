@@ -10,9 +10,9 @@ from pathlib import Path
 import pytest
 
 from tests.oracles.compat import sapling_release_profiles
-from tests.oracles.expectations import load_profiles
+from tests.oracles.expectations import ORACLES, load_profiles
 
-ORACLE_ROOT = Path(__file__).parent / "oracles" / "compat"
+ORACLE_ROOT = ORACLES / "compat"
 EXPECTED = load_profiles(ORACLE_ROOT)
 _PROBES = {
     "empty/target/under-empty-ignore.tmp",

@@ -23,9 +23,9 @@ from gitignore_walk._schemes.breezy.policy import (
 )
 from gitignore_walk.breezy import BreezyIgnoreError, BreezyIgnorePolicy, BreezyPolicyConfig
 from gitignore_walk.runtime import PolicyRuntime
-from tests.oracles.expectations import load_profiles
+from tests.oracles.expectations import ORACLES, load_profiles
 
-ORACLE_ROOT = Path(__file__).parent / "oracles" / "breezy"
+ORACLE_ROOT = ORACLES / "breezy"
 EXPECTED = load_profiles(ORACLE_ROOT)
 ORACLE_CASES: list[dict[str, Any]] = json.loads(
     (ORACLE_ROOT / "cases.json").read_text(encoding="utf-8")

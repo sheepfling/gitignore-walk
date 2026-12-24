@@ -20,10 +20,11 @@ from gitignore_walk.darcs import (
     DarcsPolicySelection,
 )
 from gitignore_walk.runtime import PolicyRuntime
+from tests.oracles.expectations import ORACLES
 
-DARCS_ORACLE_CASES = json.loads(
-    (Path(__file__).parent / "oracles" / "darcs" / "cases.json").read_text(encoding="utf-8")
-)["cases"]
+DARCS_ORACLE_CASES = json.loads((ORACLES / "darcs" / "cases.json").read_text(encoding="utf-8"))[
+    "cases"
+]
 
 
 def test_darcs_policy_uses_managed_and_add_candidate_inventories(

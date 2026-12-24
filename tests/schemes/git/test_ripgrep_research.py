@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
-INVENTORY_PATH = Path(__file__).parent / "oracles" / "ripgrep" / "research_cases.json"
+from tests.oracles.expectations import ORACLES
+
+INVENTORY_PATH = ORACLES / "ripgrep" / "research_cases.json"
 INVENTORY: dict[str, Any] = json.loads(INVENTORY_PATH.read_text(encoding="utf-8"))
 CASES: list[dict[str, Any]] = INVENTORY["cases"]
 CAPTURE: dict[str, Any] = json.loads(

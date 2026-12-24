@@ -438,25 +438,6 @@ def _ancestor_directories(*, root: Path, target: Path) -> tuple[Path, ...]:
     return tuple(directories)
 
 
-def is_gitignored(
-    root: PathInput,
-    target: PathInput,
-    *,
-    case_sensitive: bool = True,
-) -> bool:
-    """Return whether ``target`` is ignored by the portable policy rooted at ``root``.
-
-    ``root`` and ``target`` may be strings or path-like objects. Relative targets are interpreted
-    relative to ``root``. When an enclosing Git worktree is found, its applicable ancestor
-    ``.gitignore`` files and ``info/exclude`` are considered along with the conventional user-global
-    ignore file. The target must be inside ``root``; passing an outside path
-    raises :class:`ValueError`.
-    Ignore-file read and parse failures raise :class:`GitIgnoreError`.
-    """
-
-    return GitPortablePolicy(root, case_sensitive=case_sensitive).is_ignored(target)
-
-
 def _gitignore_path_decision(
     *,
     root: Path,

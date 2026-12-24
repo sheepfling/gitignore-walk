@@ -16,8 +16,9 @@ import pytest
 
 from gitignore_walk import IgnoreWalker
 from gitignore_walk.subversion import SubversionIgnorePolicy
+from tests.oracles.expectations import ORACLES
 
-ORACLE_ROOT = Path(__file__).parent / "oracles" / "svn"
+ORACLE_ROOT = ORACLES / "svn"
 CASES = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))["cases"]
 APR_GLOB_CASES = [case for case in CASES if case["dimension"].startswith("apr-glob-")]
 PROPERTY_SPACE_CASE = next(

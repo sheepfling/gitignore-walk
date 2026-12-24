@@ -61,7 +61,7 @@ jobs:
           assert len(capture["cases"]) == 2
           assert all(case["candidate_matches"] for case in capture["cases"])
           PY
-          PYTHONPATH=src GITIGNORE_WALK_JJ="$client_dir/jj" python -m pytest -q tests/test_jujutsu.py
+          PYTHONPATH=src GITIGNORE_WALK_JJ="$client_dir/jj" python -m pytest -q tests/schemes/jujutsu/test_jujutsu.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -301,7 +301,7 @@ jobs:
               apt-get update -qq
               DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mercurial python3 python3-pydantic python3-pytest
               PYTHONPATH=/workspace/src:/workspace GITIGNORE_WALK_HG=/usr/bin/hg \
-                python3 -m pytest -q tests/test_mercurial.py \
+                python3 -m pytest -q tests/schemes/mercurial/test_mercurial.py \
                 -k test_membership_aware_policy_tracks_ignore_file_status_transitions
             '
           docker run --rm --platform linux/arm64 \
@@ -313,7 +313,7 @@ jobs:
               apt-get update -qq
               DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mercurial python3 python3-pydantic python3-pytest
               PYTHONPATH=/workspace/src:/workspace GITIGNORE_WALK_HG=/usr/bin/hg \
-                python3 -m pytest -q tests/test_mercurial.py \
+                python3 -m pytest -q tests/schemes/mercurial/test_mercurial.py \
                 -k test_membership_aware_policy_tracks_ignore_file_status_transitions
             '
       - name: Run Mercurial 7.2.4 membership transitions on Debian 13 ARM64
@@ -339,7 +339,7 @@ jobs:
                 GITIGNORE_WALK_HG=/tmp/hg-venv/bin/hg \
                 /tmp/hg-venv/bin/python -m pytest -q \
                 -p no:cacheprovider --basetemp=/tmp/pytest-hg-membership \
-                tests/test_mercurial.py \
+                tests/schemes/mercurial/test_mercurial.py \
                 -k test_membership_aware_policy_tracks_ignore_file_status_transitions"
             '
       - name: Capture Darcs oracle on Debian 13 ARM64
@@ -778,7 +778,7 @@ jobs:
           client_dir="$RUNNER_TEMP/compat-clients/jj-0.45.1"
           mkdir -p "$client_dir"
           tar -xzf "$RUNNER_TEMP/compat-clients/jj-0.45.1-linux-x64.tar.gz" -C "$client_dir"
-          GITIGNORE_WALK_JJ="$client_dir/jj" python -m pytest -q tests/test_jujutsu.py
+          GITIGNORE_WALK_JJ="$client_dir/jj" python -m pytest -q tests/schemes/jujutsu/test_jujutsu.py
       - name: Capture worktree conditional behavior with Git 2.56
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: |
@@ -816,7 +816,7 @@ jobs:
             assert observations["jj.colocated"][key]["ignored"] == []
             assert observations["jj.colocated"][key]["native_matches_git_config"] is False
           PY
-          PATH="$source_dir:$PATH" python3 -m pytest tests/test_git_compatible_schemes.py -q
+          PATH="$source_dir:$PATH" python3 -m pytest tests/schemes/compat/test_git_compatible_schemes.py -q
       - name: Check selected Linux native captures
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: >-
@@ -1084,17 +1084,17 @@ jobs:
         shell: pwsh
         run: |
           $env:GITIGNORE_WALK_HG = Join-Path $env:RUNNER_TEMP 'compat-clients\hg-7.2.4-venv\Scripts\hg.exe'
-          python -m pytest tests/test_mercurial.py -k membership_aware_policy_tracks_ignore_file_status_transitions -q
+          python -m pytest tests/schemes/mercurial/test_mercurial.py -k membership_aware_policy_tracks_ignore_file_status_transitions -q
           if ($LASTEXITCODE -ne 0) { throw "Mercurial 7.2.4 membership transition tests failed: $LASTEXITCODE" }
       - name: Run native-backed Windows policy tests
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         shell: pwsh
         run: |
           $env:GITIGNORE_WALK_P4_CAPTURE = Join-Path $env:RUNNER_TEMP 'native\p4-2026.1-windows-x86_64.json'
-          python -m pytest tests/test_mercurial.py tests/test_subversion.py `
-            tests/test_subversion_unit.py tests/test_svn_oracle.py `
-            tests/test_breezy.py tests/test_breezy_oracle.py `
-            tests/test_perforce.py tests/test_perforce_membership.py -q
+          python -m pytest tests/schemes/mercurial/test_mercurial.py tests/schemes/subversion/test_subversion.py `
+            tests/schemes/subversion/test_subversion_unit.py tests/schemes/subversion/test_svn_oracle.py `
+            tests/schemes/breezy/test_breezy.py tests/schemes/breezy/test_breezy_oracle.py `
+            tests/schemes/perforce/test_perforce.py tests/schemes/perforce/test_perforce_membership.py -q
           if ($LASTEXITCODE -ne 0) { throw "Native-backed Windows policy tests failed: $LASTEXITCODE" }
       - name: Capture historical Darcs Windows profile
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
@@ -1322,7 +1322,7 @@ jobs:
           '@ | python -
           $env:GITIGNORE_WALK_JJ = $jj045
           $testTemp = Join-Path $env:RUNNER_TEMP 'jj-0.45.1-pytest'
-          python -m pytest -q --basetemp $testTemp tests/test_jujutsu.py
+          python -m pytest -q --basetemp $testTemp tests/schemes/jujutsu/test_jujutsu.py
           if ($LASTEXITCODE -ne 0) { throw "Jujutsu 0.45.1 membership tests failed: $LASTEXITCODE" }
           Remove-Item Env:GITIGNORE_WALK_JJ
       - name: Capture Sapling on Windows

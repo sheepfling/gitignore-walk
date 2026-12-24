@@ -3,6 +3,17 @@
 Repository-specific coding-agent instructions are in [AGENTS.md](../AGENTS.md); Claude Code
 loads the same instructions through [CLAUDE.md](../CLAUDE.md).
 
+## Backend tests and benchmarks
+
+Run `python -m pytest tests/schemes/mercurial -q` for one scheme. Shared
+Sapling and Jujutsu cases live in `tests/schemes/compat/`. See the
+[Git evidence](../tests/oracles/git/README.md) and
+[ripgrep comparisons](../tests/oracles/ripgrep/README.md) for Git dialect fixtures.
+
+Run `python benchmarks/compare_git_pattern_candidates.py` after installing the development
+dependencies. It times full and indexed scans of the same parsed Git rules. Parsing, workspace
+discovery and native client costs are outside the measurement.
+
 ## Native fixtures and generated output
 
 Keep reviewed case inputs and regression expectations in `tests/oracles/<scheme>/`.
@@ -194,5 +205,5 @@ gh workflow run native.yml --ref main
 ```
 
 Check that both successful runs have the candidate commit SHA. Review skips and the
-[documented limitations](contributing/vcs-expansion-backlog.md) before publishing.
+[backend limitations](policies.md#who-evaluates-the-rules) before publishing.
 The tag run checks the tagged revision. Neither workflow publishes packages.

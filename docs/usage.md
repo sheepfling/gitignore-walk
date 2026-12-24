@@ -148,61 +148,37 @@ Use `policy.explain("src/main.py")` for one path. For batches, pass an iterable 
 running client commands after policy construction. A bare string is a single path, so
 batch methods reject it with a `TypeError`.
 
-All policies support individual and batch queries:
+For a one-shot check, construct the policy for your workspace and call `is_ignored`.
+These examples assume separate Git and Mercurial roots.
 
 ```python
-policy.is_ignored("build/output.log")
+from gitignore_walk.git import GitPortablePolicy
+from gitignore_walk.mercurial import MercurialIgnorePolicy
 
-policy.is_ignored_many(
-    [
-        "src/main.py",
-        "build/output.log",
-        "docs/guide.md",
-    ]
-)
-
-policy.explain("build/output.log")
+git_ignored = GitPortablePolicy("git-project").is_ignored("build/output.log")
+hg_ignored = MercurialIgnorePolicy("hg-project").is_ignored("build/output.log")
 ```
 
-Other available interfaces include:
+For repeated queries, construct the policy once. Every [backend](policies.md) supports
+the same operations, whether you construct it directly or use `config.select(root).policy`.
 
-| API                                                   | Purpose                                                                           |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `SubversionIgnorePolicy`                              | Native discovery and evaluation of Subversion ignore properties                   |
-| `SubversionPolicyConfig`                              | Explicit Subversion selection and runtime config options                          |
-| `SubversionIgnoreError`                               | Report native Subversion discovery or execution failures                          |
-| `BreezyIgnorePolicy`                                  | Local Breezy rule evaluation with native built-in-rule discovery                  |
-| `BreezyPolicyConfig`                                  | Explicit Breezy selection and client/configuration options                        |
-| `BreezyIgnoreError`                                   | Report Breezy rule-source, parse, and client failures                             |
-| `DarcsBoringPolicy`                                   | Native, membership-aware Darcs boring-candidate evaluation                        |
-| `DarcsPolicyConfig`                                   | Darcs client, environment, timeout, and walker-baseline selection                 |
-| `DarcsPolicySelection`                                | Typed result identifying the Darcs native candidate backend                       |
-| `DarcsBoringError`                                    | Report Darcs native candidate or managed-path discovery failures                  |
-| `PerforceIgnorePolicy`                                | Evaluate the supported P4IGNORE subset within a caller-selected traversal root    |
-| `PerforcePolicyConfig`                                | Explicit selection, source-list, client-root, client-view, and membership options |
-| `PerforcePolicySelection`                             | Typed result identifying the selected Perforce policy and backend                 |
-| `PerforceIgnoreError`                                 | Report Perforce source, pattern, configuration, and workspace errors              |
-| `MercurialIgnorePolicy`                               | Portable Mercurial `.hgignore` evaluation                                         |
-| `MercurialPolicyConfig`                               | Mercurial selection with extra paths or opt-in native config discovery            |
-| `MercurialIgnoreError`                                | Report Mercurial source, pattern, and config-discovery errors                     |
-| `SaplingPolicyConfig(membership_aware=True)`          | Opt into native Sapling versioned/unversioned membership queries                  |
-| `SaplingIgnoreError`                                  | Report Sapling native membership query failures                                   |
-| `JujutsuPolicyConfig(membership_aware=True)`          | Opt into read-only Jujutsu saved-tree membership queries                          |
-| `JujutsuIgnoreError`                                  | Report Jujutsu native membership query failures                                   |
-| `is_gitignored(root, target)`                         | Portable one-shot query                                                           |
-| `parse_gitignore(lines, source=...)`                  | Parse ignore rules into an immutable `GitIgnoreSpec`                              |
-| `matches_gitignore(spec, relative, is_directory=...)` | Evaluate a parsed specification                                                   |
-| `IgnoreWalker.walk()`                                 | Directory traversal with optional filtering                                       |
-| `IgnoreWalker.iter_files()`                           | File-only traversal                                                               |
-| `IgnorePolicy.explain_many()`                         | Return a mutable list of detailed decisions                                       |
-| `IgnorePolicy.is_ignored_many()`                      | Return a mutable list of ignore decisions                                         |
-| `IgnorePolicy.iter_explain()`                         | Lazily yield detailed decisions                                                   |
-| `IgnorePolicy.iter_ignored()`                         | Lazily yield ignore decisions                                                     |
+| Result   | One path           | List in input order      | Lazy iterator         |
+| -------- | ------------------ | ------------------------ | --------------------- |
+| Boolean  | `is_ignored(path)` | `is_ignored_many(paths)` | `iter_ignored(paths)` |
+| Decision | `explain(path)`    | `explain_many(paths)`    | `iter_explain(paths)` |
+
+Use `policy.trace(path)` for the available rule history. The level of detail depends
+on the backend. Use `IgnoreWalker(policy).iter_files()` for files or
+`IgnoreWalker(policy).walk()` for directory entries.
+
+For Git patterns supplied directly by your application, use
+`parse_gitignore(lines, source=...)` and `matches_gitignore(spec, relative, is_directory=...)`
+from `gitignore_walk.git`. These functions operate on Git syntax without workspace discovery.
 
 All built-in policies implement `IgnorePolicy`. Lazy methods consume targets as they run: Git's
 portable policy caches each ignore file when first read, the Mercurial policy reads one source
 snapshot per lazy iteration, and the Git-native policy queries up to `batch_size` targets per Git
-process (256 by default). New query operations observe changed ignore sources; no mode freezes the
+process. New query operations observe changed ignore sources; no mode freezes the
 filesystem.
 
 `IgnoreWalker` asks its policy whether an ignored directory is safe to prune. The policy contract

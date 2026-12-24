@@ -9,7 +9,7 @@ and tracked-file behavior.
 Run the library comparisons with:
 
 ```sh
-python -m pytest tests/test_git_checkpoint.py tests/test_git_research.py -q
+python -m pytest tests/schemes/git/test_git_checkpoint.py tests/schemes/git/test_git_research.py -q
 ```
 
 The historical Linux run used Git 2.47.3

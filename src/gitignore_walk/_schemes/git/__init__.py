@@ -9,7 +9,7 @@ from ._ignore_protocols import GitIgnoreMatcher
 from ._ignore_types import GitIgnoreMatch, GitIgnoreSpec
 from ._patterns import GitIgnorePattern
 from .native import GitNativePolicy
-from .portable import GitPortablePolicy, is_gitignored
+from .portable import GitPortablePolicy
 
 __all__ = [
     "GitIgnoreMatch",
@@ -19,7 +19,6 @@ __all__ = [
     "GitNativePolicy",
     "GitPortablePolicy",
     "RegexMatcher",
-    "is_gitignored",
     "matches_gitignore",
     "parse_gitignore",
 ]

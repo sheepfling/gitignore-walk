@@ -36,9 +36,9 @@ results. To scan just an existing `src` directory, use `walker.iter_files(top="s
 ### Check one path
 
 ```python
-from gitignore_walk.git import is_gitignored
+from gitignore_walk.git import GitPortablePolicy
 
-print(is_gitignored(".", "build/output.log"))
+print(GitPortablePolicy(".").is_ignored("build/output.log"))
 ```
 
 `True` means the path is ignored. The file doesn't have to exist. For repeated checks,
@@ -132,5 +132,4 @@ select a backend, inspect fallback or enable membership checks.
 - [Traverse directories, prune walks and trace matching rules](docs/usage.md)
 - [Backend options, limitations and native-client comparisons](docs/policies.md)
 - [Local checks and release verification](docs/validation.md)
-- [Contributor checklist](docs/contributing/ignore-scheme-readiness.md) and
-  [VCS research backlog](docs/contributing/vcs-expansion-backlog.md)
+- [Backend implementation and release checklist](docs/contributing/ignore-scheme-readiness.md)

@@ -55,6 +55,8 @@ def test_invalid_policy_inputs(tmp_path: Path, config: type[PolicyConfig]) -> No
         (DarcsPolicyConfig(), "_darcs"),
         (FossilPolicyConfig(), ".fslckout"),
         (GitPortablePolicyConfig(), None),
+        (JujutsuPolicyConfig(), ".jj"),
+        (SaplingPolicyConfig(), ".sl"),
         (MercurialPolicyConfig(), ".hg"),
         (PerforcePolicyConfig(), None),
         (SubversionPolicyConfig(), ".svn"),
@@ -78,13 +80,18 @@ def test_selection_and_streaming(tmp_path: Path, config: PolicyConfig, marker: s
         targets = ["one", tmp_path / "two"]
         decisions = list(policy.iter_explain(iter(targets), batch_size=1))
         assert [d.path for d in decisions] == [tmp_path / "one", tmp_path / "two"]
+        assert policy.is_ignored("one") is decisions[0].ignored
         assert decisions == policy.explain_many(targets)
         assert policy.trace("one").decision == decisions[0]
         with pytest.raises(ValueError, match=r"inside .* root"):
             policy.resolve_target(tmp_path.parent)
         with (
             pytest.raises(
-                GitIgnoreError if isinstance(config, GitPortablePolicyConfig) else ValueError,
+                GitIgnoreError
+                if isinstance(
+                    config, (GitPortablePolicyConfig, JujutsuPolicyConfig, SaplingPolicyConfig)
+                )
+                else ValueError,
                 match=r"resolve .* target",
             ) as failure,
             patch.object(Path, "resolve", side_effect=OSError("unavailable")),

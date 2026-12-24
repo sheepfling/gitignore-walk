@@ -20,6 +20,9 @@ applications that import the old names. Both versions support Python 3.10 and ne
 | `GitIgnoreTrace`      | `IgnoreTrace`       |
 | `GitIgnoreTraceMatch` | `IgnoreTraceMatch`  |
 
+Replace `is_gitignored(root, target)` with `GitPortablePolicy(root).is_ignored(target)`.
+All backends use the same [query methods](docs/usage.md#matching-and-lower-level-apis).
+
 Import shared types such as `IgnoreWalker` from `gitignore_walk`. Import Git policies,
 matchers, parser functions and Git errors from `gitignore_walk.git`. Other schemes follow
 the same convention, for example `from gitignore_walk.mercurial import MercurialIgnorePolicy`.
@@ -79,7 +82,7 @@ for runnable Git and Mercurial examples.
   `debugignore` subinclude query also exits with a trace-formatting error after reporting a match.
   See the [Mercurial oracle notes](tests/oracles/hg/README.md) for the case-level captures.
 - All additional VCS policies are initial implementations. Their tested profiles, native skips,
-  unsupported behavior, and known divergences are documented in the [VCS expansion backlog](docs/contributing/vcs-expansion-backlog.md)
+  unsupported behavior, and known divergences are documented in the [backend guide](docs/policies.md)
   and the corresponding [native oracle notes](tests/oracles/).
 
 ### Validation
@@ -88,3 +91,18 @@ for runnable Git and Mercurial examples.
   `python -m scripts.ci pre-push`. See [validation instructions](docs/validation.md).
 - Hosted CI uses the same coordinator and adds Python/platform test jobs plus native-client oracle
   captures where those clients are available.
+
+## 0.0.2
+
+- Portable traces preserve the leading `!` on negated patterns.
+- Batch methods reject a single string with `TypeError`. Pass a list for a batch of one.
+- Walking a missing start path or a file raises a filesystem error on iteration.
+  Supply `onerror` to collect errors and continue where possible.
+- Use `policy.explain(path)` in place of the removed `decision()` hook.
+  `GitIgnoreError.path` preserves the caller's spelling as a string or `None`.
+
+## 0.0.1
+
+- Initial Python 3.10+ release with a bundled Git-ignore matcher and an optional
+  Git-native policy for configured repositories.
+- Added directory walking, batch queries and traces identifying matching rules.

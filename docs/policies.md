@@ -74,7 +74,7 @@ interpret Git configuration such as custom `core.excludesFile` paths or conditio
 Portable matching is case-sensitive by default. For example, `*.tmp` leaves `REPORT.TMP`
 visible. Use `GitPortablePolicy(".", case_sensitive=False)` to match ASCII letters in either
 case, including directory names and baseline exclusions. The same option works on
-`GitPortablePolicyConfig`, `is_gitignored`, `parse_gitignore` and `RegexMatcher`. A custom
+`GitPortablePolicyConfig`, `parse_gitignore` and `RegexMatcher`. A custom
 matcher controls its own case handling. Choose `GitNativePolicy` to honor Git's
 `core.ignoreCase` setting automatically.
 

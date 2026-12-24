@@ -157,7 +157,8 @@ hosted Ubuntu x86_64 with Mercurial 6.7.2, and Debian 13 Linux on aarch64 and x8
 Mercurial 7.0.1. The corpus includes a nested
 repository: parent-repository status does not enumerate files inside the child `.hg` workspace, so
 the shared walker must stop at that boundary. The policy also treats the workspace root's `.hg`
-metadata directory as non-traversable. The library comparison in `tests/test_mercurial.py` compares
+metadata directory as non-traversable. The library comparison in
+`tests/schemes/mercurial/test_mercurial.py` compares
 all three profiles' untracked file paths. A separate Linux integration case creates a filename with
 an undecodable byte and compares the walk with NUL-delimited native status; it skips filesystems,
 such as the tested macOS filesystem, that reject the name. Ignore matching remains independent

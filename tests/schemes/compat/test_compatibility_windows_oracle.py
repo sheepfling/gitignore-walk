@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tests.oracles.expectations import load_profiles
+from tests.oracles.expectations import ORACLES, load_profiles
 
-ORACLE_ROOT = Path(__file__).parent / "oracles" / "compat"
+ORACLE_ROOT = ORACLES / "compat"
 EXPECTED = load_profiles(ORACLE_ROOT)
 VERSIONS = ("0.45.1", "0.46.0", "0.47.1")
 CAPTURES: dict[str, dict[str, Any]] = {
@@ -18,7 +17,7 @@ CAPTURES: dict[str, dict[str, Any]] = {
 }
 CAPTURE = CAPTURES["0.47.1"]
 OBSERVATIONS = {case["id"]: case for case in CAPTURE["cases"]}
-FIXTURE_PATH = Path(__file__).parent / "oracles" / "compat" / "cases.json"
+FIXTURE_PATH = ORACLES / "compat" / "cases.json"
 PATTERN_FIXTURE = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
 PATTERN_QUERY_FILES = sorted(PATTERN_FIXTURE["pattern_query_files"])
 PATTERN_IGNORED = sorted(PATTERN_FIXTURE["expected_pattern_ignored"])

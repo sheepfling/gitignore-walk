@@ -9,9 +9,9 @@ from typing import Any
 import pytest
 
 from tests.oracles.darcs.run import _global_boring_path, _paths_from_annotated_lines
-from tests.oracles.expectations import load_profiles
+from tests.oracles.expectations import ORACLES, load_profiles
 
-ORACLE_ROOT = Path(__file__).parent / "oracles" / "darcs"
+ORACLE_ROOT = ORACLES / "darcs"
 EXPECTED = load_profiles(ORACLE_ROOT)
 CASES = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))["cases"]
 CAPTURE_FILES = (

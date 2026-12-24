@@ -16,7 +16,7 @@ from gitignore_walk.git import GitIgnoreError, GitPortablePolicy
 from gitignore_walk.jujutsu import JujutsuIgnorePolicy, JujutsuPolicyConfig, JujutsuPolicySelection
 from gitignore_walk.runtime import PolicyRuntime
 from gitignore_walk.sapling import SaplingIgnorePolicy, SaplingPolicyConfig, SaplingPolicySelection
-from tests.oracles.expectations import load_profiles
+from tests.oracles.expectations import ORACLES, load_profiles
 
 _SOURCE_EXPECTATIONS = {
     "sapling-git": ["global.global", "info.priority", "local.local"],
@@ -56,7 +56,7 @@ _PATTERN_IGNORED = {
     "src/temp1.txt",
     "src/nested/temp2.txt",
 }
-_COMPAT_ORACLE_ROOT = Path(__file__).parent / "oracles" / "compat"
+_COMPAT_ORACLE_ROOT = ORACLES / "compat"
 EXPECTED = load_profiles(_COMPAT_ORACLE_ROOT)
 _COMPAT_FIXTURE = json.loads((_COMPAT_ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))
 _JJ_CONFIG_CAPTURE_PROFILES = (

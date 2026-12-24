@@ -13,16 +13,17 @@ from typing import Any
 import pytest
 
 from gitignore_walk.git import GitNativePolicy, GitPortablePolicy
+from tests.oracles.expectations import ORACLES
 
-ORACLE = Path(__file__).parent / "oracles" / "git" / "research_cases.json"
+ORACLE = ORACLES / "git" / "research_cases.json"
 INVENTORY = json.loads(ORACLE.read_text(encoding="utf-8"))
 CASES: list[dict[str, Any]] = INVENTORY["cases"]
 TARGET_SUITES = {
     "observation-only; see coverage-status field",
-    "tests/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-    "tests/test_git_research.py::test_portable_git_policy_matches_non_utf8_path_candidate",
-    "tests/test_git_research.py::test_native_git_policy_matches_configured_research_case",
-    "tests/test_git_research.py::test_native_policy_reports_rule_match_even_for_tracked_paths",
+    "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
+    "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_non_utf8_path_candidate",
+    "tests/schemes/git/test_git_research.py::test_native_git_policy_matches_configured_research_case",
+    "tests/schemes/git/test_git_research.py::test_native_policy_reports_rule_match_even_for_tracked_paths",
 }
 PORTABLE_EXCLUDED = {
     # These are checked through GitNativePolicy or retained as observation-only behavior.

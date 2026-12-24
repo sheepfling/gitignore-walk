@@ -20,9 +20,9 @@ from gitignore_walk.perforce import (
     PerforcePolicySelection,
 )
 from gitignore_walk.runtime import PolicyRuntime
-from tests.oracles.expectations import load_profiles
+from tests.oracles.expectations import ORACLES, load_profiles
 
-ORACLE_ROOT = Path(__file__).parent / "oracles" / "perforce"
+ORACLE_ROOT = ORACLES / "perforce"
 EXPECTED = load_profiles(ORACLE_ROOT)
 CASES: list[dict[str, Any]] = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))[
     "cases"

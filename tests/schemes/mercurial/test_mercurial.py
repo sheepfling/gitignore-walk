@@ -24,7 +24,7 @@ from gitignore_walk.mercurial import (
     MercurialPolicySelection,
 )
 from gitignore_walk.runtime import PolicyRuntime
-from tests.oracles.expectations import load_profiles
+from tests.oracles.expectations import ORACLES, load_profiles
 from tests.oracles.hg.run import (
     _case_config,
     _has_init_failures,
@@ -34,7 +34,7 @@ from tests.oracles.hg.run import (
     _symlink_is_directory,
 )
 
-ORACLE_ROOT = Path(__file__).parent / "oracles" / "hg"
+ORACLE_ROOT = ORACLES / "hg"
 EXPECTED = load_profiles(ORACLE_ROOT)
 CASES = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))["cases"]
 MATCHING_CAPTURE_FILES = (

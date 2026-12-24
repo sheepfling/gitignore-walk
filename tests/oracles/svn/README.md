@@ -187,4 +187,4 @@ the container, so the host's Subversion files are not modified.
 `--config-dir`. On Subversion 1.15.0/macOS arm64, native status and `SubversionIgnorePolicy` both
 select the isolated user pattern, and the decision identifies that user config as its source. The
 capture is `svn-user-config-1.15.0-macos-arm64.json` and is replayed by
-`tests/test_svn_oracle.py`.
+`tests/schemes/subversion/test_svn_oracle.py`.

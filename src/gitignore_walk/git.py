@@ -21,7 +21,6 @@ from ._schemes.git import (
     GitNativePolicy,
     GitPortablePolicy,
     RegexMatcher,
-    is_gitignored,
     matches_gitignore,
     parse_gitignore,
 )
@@ -46,7 +45,6 @@ __all__ = [
     "GitPortablePolicySelection",
     "GitPreferNativePolicyConfig",
     "RegexMatcher",
-    "is_gitignored",
     "matches_gitignore",
     "parse_gitignore",
 ]

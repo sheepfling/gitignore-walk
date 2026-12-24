@@ -25,7 +25,6 @@ from gitignore_walk.git import (
     GitPortablePolicy,
     GitPortablePolicyConfig,
     GitPreferNativePolicyConfig,
-    is_gitignored,
     matches_gitignore,
     parse_gitignore,
 )
@@ -555,7 +554,7 @@ class TestPortable(RepositoryCase):
         drop = self.write("drop.tmp")
         keep = self.write("keep.tmp")
         policy = GitPortablePolicy(self.root)
-        assert is_gitignored(self.root, "drop.tmp")
+        assert policy.is_ignored("drop.tmp")
         assert policy.is_ignored_many([drop, keep, "missing.txt"]) == [True, False, False]
         decision = policy.explain(drop)
         assert (decision.path, decision.pattern, decision.line) == (drop, "*.tmp", 2)
@@ -1497,7 +1496,7 @@ def test_portable_case_matching_preserves_rule_order_and_spelling(tmp_path: Path
     decision = policy.explain("Keep.tmp")
     assert (decision.ignored, decision.pattern, decision.line) == (True, "kEEP.TMP", 4)
     assert policy.trace("Keep.tmp").decision == decision
-    assert is_gitignored(tmp_path, "CACHE/child", case_sensitive=False)
+    assert GitPortablePolicy(tmp_path, case_sensitive=False).is_ignored("CACHE/child")
     with pytest.raises(ValueError, match="custom matcher"):
         GitPortablePolicy(tmp_path, matcher=policy.matcher, case_sensitive=False)
 

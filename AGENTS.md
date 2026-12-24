@@ -14,8 +14,9 @@
   walker. Built-in dialect implementations live under `src/gitignore_walk/_schemes/<scheme>/`;
   Git's portable and native implementations are in `_schemes/git/`, and Mercurial's portable
   implementation is in `_schemes/mercurial/`.
-- `tests/test_policies.py` covers shared/Git behavior; `tests/test_mercurial.py` covers the initial
-  Mercurial policy against its captured oracle profile.
+- `tests/test_policies.py` covers shared and Git behavior. Backend suites live under
+  `tests/schemes/<scheme>/`, including `compat/` for shared Sapling and Jujutsu cases.
+  Native client probes and offline expectations live under `tests/oracles/`.
 - `scripts/ci.py` coordinates local checks and is also the entry point called by hosted CI.
 - `docs/validation.md` documents the pre-push command and verification scope.
 

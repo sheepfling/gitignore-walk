@@ -3,7 +3,7 @@
   "source": "vcs-ignore-research-checkpoint.zip:git_probe_results.json",
   "native_profile": "Git 2.47.3 on Linux x86_64",
   "evidence_status": "native-observed",
-  "target_suite": "tests/test_git_checkpoint.py",
+  "target_suite": "tests/schemes/git/test_git_checkpoint.py",
   "cases": [
     {
       "id": "git.ignored-parent-blocks-exception",
