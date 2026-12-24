@@ -52,11 +52,11 @@ jobs:
             -Uri 'https://ftp.perforce.com/perforce/r26.1/bin.ntx64/p4d.exe' `
             -OutFile $p4d
           if ((Get-FileHash $p4 -Algorithm SHA256).Hash.ToLowerInvariant() -ne `
-              'f7962fec744cfc809f53338a19ebc9bb718bf76fb349a9eb0229f301f4b202a3') {
+              '877d15526dc8daf5421c81a888fa8366ad1bbf01ccfc455b6b1c3b52acd4c6b5') {
             throw 'Perforce 2026.1 p4.exe checksum mismatch'
           }
           if ((Get-FileHash $p4d -Algorithm SHA256).Hash.ToLowerInvariant() -ne `
-              'eee7ac13927872282bcb3e4b037af960f2ec0905a1e6747cb343e77ac1e7091d') {
+              'a66b58cc938172ba2931e0e772fa72fcd061be7f8f9add5e4ef0836086660187') {
             throw 'Perforce 2026.1 p4d.exe checksum mismatch'
           }
           Add-Content -Path $env:GITHUB_PATH -Value $env:RUNNER_TEMP
@@ -154,8 +154,8 @@ jobs:
           curl --fail --location --silent --show-error \
             https://ftp.perforce.com/perforce/r26.1/bin.linux26x86_64/p4d \
             --output "$RUNNER_TEMP/p4d"
-          echo 'bfbb838cc5794a6a678df65e52841004ca7e192119a1c108adac3d47f6ccb4fc  '"$RUNNER_TEMP/p4" | sha256sum --check
-          echo 'e2c1e11865774782eb37483c0a6f6ebdfc09d9dca6f44880ae59059cdf7b1847  '"$RUNNER_TEMP/p4d" | sha256sum --check
+          echo '9f4518e948795912ba647ee0ed23d2bfd014b7bdb4a6ced6f3078fdc8bf6ad76  '"$RUNNER_TEMP/p4" | sha256sum --check
+          echo '0349b167b5fb78565d2d37431cd3690bd27973ceac5a2c870cc8b5ff729d0769  '"$RUNNER_TEMP/p4d" | sha256sum --check
           chmod 755 "$RUNNER_TEMP/p4" "$RUNNER_TEMP/p4d"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Install package and test tools
@@ -1010,11 +1010,11 @@ jobs:
             -Uri 'https://ftp.perforce.com/perforce/r26.1/bin.ntx64/p4d.exe' `
             -OutFile $p4d
           if ((Get-FileHash $p4 -Algorithm SHA256).Hash.ToLowerInvariant() -ne `
-              'f7962fec744cfc809f53338a19ebc9bb718bf76fb349a9eb0229f301f4b202a3') {
+              '877d15526dc8daf5421c81a888fa8366ad1bbf01ccfc455b6b1c3b52acd4c6b5') {
             throw 'Perforce 2026.1 p4.exe checksum mismatch'
           }
           if ((Get-FileHash $p4d -Algorithm SHA256).Hash.ToLowerInvariant() -ne `
-              'eee7ac13927872282bcb3e4b037af960f2ec0905a1e6747cb343e77ac1e7091d') {
+              'a66b58cc938172ba2931e0e772fa72fcd061be7f8f9add5e4ef0836086660187') {
             throw 'Perforce 2026.1 p4d.exe checksum mismatch'
           }
           & $p4 -V
