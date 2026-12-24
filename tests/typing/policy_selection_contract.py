@@ -17,10 +17,13 @@ from gitignore_walk import (
     FossilIgnorePolicy,
     FossilPolicyConfig,
     FossilPolicySelection,
-    GitIgnorePolicy,
-    GitPolicyConfig,
-    GitPolicySelection,
-    GitStandardPolicy,
+    GitNativePolicy,
+    GitNativePolicyConfig,
+    GitNativePolicySelection,
+    GitPortablePolicy,
+    GitPortablePolicyConfig,
+    GitPortablePolicySelection,
+    GitPreferNativePolicyConfig,
     IgnoreDecision,
     IgnoreWalker,
     JujutsuIgnorePolicy,
@@ -33,9 +36,6 @@ from gitignore_walk import (
     PerforcePolicyConfig,
     PerforcePolicySelection,
     PolicyConfig,
-    PortablePolicyConfig,
-    PortablePolicySelection,
-    PreferGitPolicyConfig,
     SaplingIgnorePolicy,
     SaplingPolicyConfig,
     SaplingPolicySelection,
@@ -48,20 +48,20 @@ from gitignore_walk import (
 
 def check_policy_selection(root: Path, git_executable: str) -> None:
     """Check config discrimination and result narrowing by actual backend."""
-    portable = select_policy(root)
-    assert_type(portable, PortablePolicySelection)
-    assert_type(portable.policy, GitIgnorePolicy)
+    portable = select_policy(root, GitPortablePolicyConfig())
+    assert_type(portable, GitPortablePolicySelection)
+    assert_type(portable.policy, GitPortablePolicy)
     assert_type(portable.policy.explain("target"), IgnoreDecision)
-    walker = IgnoreWalker(root, policy=portable.policy)
+    walker = IgnoreWalker(portable.policy)
     assert_type(walker, IgnoreWalker)
 
-    portable_config = PortablePolicyConfig()
+    portable_config = GitPortablePolicyConfig()
     portable_result = select_policy(root, portable_config)
-    assert_type(portable_result, PortablePolicySelection)
+    assert_type(portable_result, GitPortablePolicySelection)
 
-    git_result = select_policy(root, GitPolicyConfig(git_executable=git_executable))
-    assert_type(git_result, GitPolicySelection)
-    assert_type(git_result.policy, GitStandardPolicy)
+    git_result = select_policy(root, GitNativePolicyConfig(git_executable=git_executable))
+    assert_type(git_result, GitNativePolicySelection)
+    assert_type(git_result.policy, GitNativePolicy)
 
     mercurial_result = select_policy(root, MercurialPolicyConfig())
     assert_type(mercurial_result, MercurialPolicySelection)
@@ -96,20 +96,20 @@ def check_policy_selection(root: Path, git_executable: str) -> None:
     assert_type(jujutsu_result, JujutsuPolicySelection)
     assert_type(jujutsu_result.policy, JujutsuIgnorePolicy)
 
-    preferred = select_policy(root, PreferGitPolicyConfig(git_executable=git_executable))
-    if preferred.backend == "git":
-        assert_type(preferred.policy, GitStandardPolicy)
+    preferred = select_policy(root, GitPreferNativePolicyConfig(git_executable=git_executable))
+    if preferred.backend == "git-native":
+        assert_type(preferred.policy, GitNativePolicy)
         assert_type(preferred.fallback_reason, None)
-        assert_type(preferred.mode, Literal["git", "prefer-git"])
+        assert_type(preferred.mode, Literal["git-native", "git-prefer-native"])
     else:
-        assert_type(preferred.policy, GitIgnorePolicy)
+        assert_type(preferred.policy, GitPortablePolicy)
         assert_type(
             preferred.fallback_reason,
             Literal["git-executable-missing"] | None,
         )
-        assert_type(preferred.mode, Literal["portable", "prefer-git"])
+        assert_type(preferred.mode, Literal["git-portable", "git-prefer-native"])
 
-    config: PolicyConfig = PreferGitPolicyConfig(git_executable=git_executable)
+    config: PolicyConfig = GitPreferNativePolicyConfig(git_executable=git_executable)
     check_policy_config(config)
     mercurial_config: PolicyConfig = MercurialPolicyConfig()
     check_policy_config(mercurial_config)
@@ -131,12 +131,12 @@ def check_policy_selection(root: Path, git_executable: str) -> None:
 
 def check_policy_config(config: PolicyConfig) -> None:
     """Check that the config tag narrows its fields to the matching variant."""
-    if config.mode == "portable":
-        assert_type(config, PortablePolicyConfig)
-    elif config.mode == "git":
-        assert_type(config, GitPolicyConfig)
-    elif config.mode == "prefer-git":
-        assert_type(config, PreferGitPolicyConfig)
+    if config.mode == "git-portable":
+        assert_type(config, GitPortablePolicyConfig)
+    elif config.mode == "git-native":
+        assert_type(config, GitNativePolicyConfig)
+    elif config.mode == "git-prefer-native":
+        assert_type(config, GitPreferNativePolicyConfig)
     elif config.mode == "mercurial":
         assert_type(config, MercurialPolicyConfig)
     elif config.mode == "perforce":

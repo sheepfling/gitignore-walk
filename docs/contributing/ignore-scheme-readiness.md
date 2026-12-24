@@ -25,6 +25,10 @@ types scheme-specific. Extend the exhaustive config switch, exports, typing cont
 tests together. `IgnorePolicy` is the built-in walker boundary, not a third-party policy plugin
 promise.
 
+Keep scheme imports out of the walker. A policy supplies its own root and its walk session
+controls workspace boundaries. Derive scheme-specific errors from `IgnoreError`. Add tests
+that exercise the same policy through `IgnoreWalker(policy)` in both traversal orders.
+
 Built-in implementations are grouped under `src/gitignore_walk/_schemes/<scheme>/`. Shared policy
 contracts, selection, and traversal stay directly under `src/gitignore_walk/`. Keep scheme-specific
 parsers, source discovery, native adapters, and policy code inside their scheme package. For Git,

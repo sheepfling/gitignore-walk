@@ -128,7 +128,7 @@ def test_perforce_walker_matches_recursive_native_add_preview(
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(contents, encoding="utf-8")
     policy = PerforceIgnorePolicy(root, environment={})
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     preview = observation["walk_preview"]
     native_candidates = {
         line.removeprefix("//depot/").partition("#")[0]

@@ -102,7 +102,7 @@ class DarcsBoringPolicy(IgnorePolicy):
     ) -> None:
         """Bind a repository root and native Darcs command settings."""
         try:
-            self.root = Path(root).expanduser().resolve()
+            self.root: Path = Path(root).expanduser().resolve()
         except (OSError, RuntimeError) as error:
             raise ValueError(f"unable to resolve Darcs policy root: {error}") from error
         if not self.root.is_dir():
@@ -111,7 +111,7 @@ class DarcsBoringPolicy(IgnorePolicy):
             raise ValueError("Darcs executable must be a non-empty string")
         if not isfinite(timeout) or timeout <= 0:
             raise ValueError("Darcs command timeout must be finite and positive")
-        self.workspace_root = self.root
+        self.workspace_root: Path = self.root
         self._darcs_executable = darcs_executable
         self._environment = dict(os.environ if environment is None else environment)
         self._timeout = timeout

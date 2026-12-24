@@ -14,7 +14,7 @@ from ._paths import PathInput
 from ._schemes.breezy import BreezyIgnorePolicy
 from ._schemes.darcs import DarcsBoringPolicy
 from ._schemes.fossil import FossilIgnorePolicy
-from ._schemes.git import GitIgnorePolicy, GitStandardPolicy
+from ._schemes.git import GitNativePolicy, GitPortablePolicy
 from ._schemes.git.portable import _DEFAULT_INITIAL_EXCLUDES
 from ._schemes.jujutsu import JujutsuIgnorePolicy
 from ._schemes.mercurial import MercurialIgnorePolicy
@@ -26,7 +26,7 @@ from .errors import GitIgnoreError
 
 
 @dataclass(frozen=True, slots=True)
-class PortablePolicyConfig:
+class GitPortablePolicyConfig:
     """Request portable ignore evaluation.
 
     Attributes:
@@ -36,13 +36,13 @@ class PortablePolicyConfig:
             other variables are not consulted.
     """
 
-    mode: Literal["portable"] = field(default="portable", init=False)
+    mode: Literal["git-portable"] = field(default="git-portable", init=False)
     initial_excludes: Sequence[str] = _DEFAULT_INITIAL_EXCLUDES
     environment: Mapping[str, str] | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
-class GitPolicyConfig:
+class GitNativePolicyConfig:
     """Require native Git and propagate every Git execution or configuration failure.
 
     Attributes:
@@ -53,7 +53,7 @@ class GitPolicyConfig:
         timeout: Maximum duration in seconds for each Git subprocess.
     """
 
-    mode: Literal["git"] = field(default="git", init=False)
+    mode: Literal["git-native"] = field(default="git-native", init=False)
     initial_excludes: Sequence[str] = _DEFAULT_INITIAL_EXCLUDES
     git_executable: PathInput = "git"
     environment: Mapping[str, str] | None = field(default=None, repr=False)
@@ -61,7 +61,7 @@ class GitPolicyConfig:
 
 
 @dataclass(frozen=True, slots=True)
-class PreferGitPolicyConfig:
+class GitPreferNativePolicyConfig:
     """Prefer native Git and allow fallback only when its executable is absent.
 
     Attributes:
@@ -73,7 +73,7 @@ class PreferGitPolicyConfig:
         timeout: Maximum duration in seconds for each Git subprocess.
     """
 
-    mode: Literal["prefer-git"] = field(default="prefer-git", init=False)
+    mode: Literal["git-prefer-native"] = field(default="git-prefer-native", init=False)
     initial_excludes: Sequence[str] = _DEFAULT_INITIAL_EXCLUDES
     git_executable: PathInput = "git"
     environment: Mapping[str, str] | None = field(default=None, repr=False)
@@ -302,9 +302,9 @@ class JujutsuPolicyConfig:
 
 #: Discriminated configuration union accepted by :func:`select_policy`.
 PolicyConfig: TypeAlias = (
-    PortablePolicyConfig
-    | GitPolicyConfig
-    | PreferGitPolicyConfig
+    GitPortablePolicyConfig
+    | GitNativePolicyConfig
+    | GitPreferNativePolicyConfig
     | MercurialPolicyConfig
     | PerforcePolicyConfig
     | SubversionPolicyConfig
@@ -317,38 +317,42 @@ PolicyConfig: TypeAlias = (
 
 
 @dataclass(frozen=True, slots=True)
-class PortablePolicySelection:
+class GitPortablePolicySelection:
     """Portable backend selection, either requested directly or chosen as fallback.
 
     Attributes:
         mode: Requested selection strategy.
-        backend: Actual resolver selected; always ``"portable"`` for this variant.
+        backend: Actual resolver selected; always ``"git-portable"`` for this variant.
         policy: Portable policy used for queries and traversal.
         fallback_reason: ``"git-executable-missing"`` when prefer-Git selected portable because
             Git could not be found; otherwise ``None``.
     """
 
-    mode: Literal["portable", "prefer-git"]
-    backend: Literal["portable"] = field(default="portable", init=False)
-    policy: GitIgnorePolicy
-    fallback_reason: Literal["git-executable-missing"] | None = None
+    mode: Literal["git-portable", "git-prefer-native"]
+    backend: Literal["git-portable"] = field(default="git-portable", init=False)
+    policy: GitPortablePolicy
+
+    @property
+    def fallback_reason(self) -> Literal["git-executable-missing"] | None:
+        """Explain why a request for native Git resolved to the portable backend."""
+        return "git-executable-missing" if self.mode == "git-prefer-native" else None
 
 
 @dataclass(frozen=True, slots=True)
-class GitPolicySelection:
+class GitNativePolicySelection:
     """Native Git backend selection, either required or chosen by preference.
 
     Attributes:
         mode: Requested selection strategy.
-        backend: Actual resolver selected; always ``"git"`` for this variant.
+        backend: Actual resolver selected; always ``"git-native"`` for this variant.
         policy: Git-backed policy used for queries and traversal.
         fallback_reason: Always ``None`` because native Git was selected.
     """
 
-    mode: Literal["git", "prefer-git"]
-    backend: Literal["git"] = field(default="git", init=False)
-    policy: GitStandardPolicy
-    fallback_reason: None = None
+    mode: Literal["git-native", "git-prefer-native"]
+    backend: Literal["git-native"] = field(default="git-native", init=False)
+    policy: GitNativePolicy
+    fallback_reason: None = field(default=None, init=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -365,7 +369,7 @@ class MercurialPolicySelection:
     mode: Literal["mercurial"] = field(default="mercurial", init=False)
     backend: Literal["mercurial-python"] = field(default="mercurial-python", init=False)
     policy: MercurialIgnorePolicy
-    fallback_reason: None = None
+    fallback_reason: None = field(default=None, init=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -382,7 +386,7 @@ class PerforcePolicySelection:
     mode: Literal["perforce"] = field(default="perforce", init=False)
     backend: Literal["perforce-python"] = field(default="perforce-python", init=False)
     policy: PerforceIgnorePolicy
-    fallback_reason: None = None
+    fallback_reason: None = field(default=None, init=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -401,7 +405,7 @@ class SubversionPolicySelection:
         default="subversion-native-properties", init=False
     )
     policy: SubversionIgnorePolicy
-    fallback_reason: None = None
+    fallback_reason: None = field(default=None, init=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -420,7 +424,7 @@ class FossilPolicySelection:
         default="fossil-effective-setting", init=False
     )
     policy: FossilIgnorePolicy
-    fallback_reason: None = None
+    fallback_reason: None = field(default=None, init=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -430,7 +434,7 @@ class BreezyPolicySelection:
     mode: Literal["breezy"] = field(default="breezy", init=False)
     backend: Literal["breezy-native-defaults"] = field(default="breezy-native-defaults", init=False)
     policy: BreezyIgnorePolicy
-    fallback_reason: None = None
+    fallback_reason: None = field(default=None, init=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -449,7 +453,7 @@ class DarcsPolicySelection:
         default="darcs-native-candidates", init=False
     )
     policy: DarcsBoringPolicy
-    fallback_reason: None = None
+    fallback_reason: None = field(default=None, init=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -461,7 +465,7 @@ class SaplingPolicySelection:
         default="sapling-gitignore-portable", init=False
     )
     policy: SaplingIgnorePolicy
-    fallback_reason: None = None
+    fallback_reason: None = field(default=None, init=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -473,13 +477,13 @@ class JujutsuPolicySelection:
         default="jujutsu-gitignore-portable", init=False
     )
     policy: JujutsuIgnorePolicy
-    fallback_reason: None = None
+    fallback_reason: None = field(default=None, init=False)
 
 
 #: Discriminated selection union; ``backend`` narrows ``policy`` to its concrete type.
 PolicySelection: TypeAlias = (
-    PortablePolicySelection
-    | GitPolicySelection
+    GitPortablePolicySelection
+    | GitNativePolicySelection
     | MercurialPolicySelection
     | PerforcePolicySelection
     | SubversionPolicySelection
@@ -523,22 +527,7 @@ def _executable_missing(
 
 def _is_policy_config(value: object) -> TypeGuard[PolicyConfig]:
     """Return whether a dynamically supplied value is a supported policy config."""
-    return isinstance(
-        value,
-        (
-            PortablePolicyConfig,
-            GitPolicyConfig,
-            PreferGitPolicyConfig,
-            MercurialPolicyConfig,
-            PerforcePolicyConfig,
-            SubversionPolicyConfig,
-            FossilPolicyConfig,
-            BreezyPolicyConfig,
-            DarcsPolicyConfig,
-            SaplingPolicyConfig,
-            JujutsuPolicyConfig,
-        ),
-    )
+    return isinstance(value, PolicyConfig)
 
 
 def _assert_never(value: NoReturn) -> NoReturn:
@@ -547,260 +536,236 @@ def _assert_never(value: NoReturn) -> NoReturn:
 
 
 @overload
-def select_policy(root: str | os.PathLike[str], config: None = None) -> PortablePolicySelection: ...
+def select_policy(
+    root: PathInput, config: GitPortablePolicyConfig
+) -> GitPortablePolicySelection: ...
+
+
+@overload
+def select_policy(root: PathInput, config: GitNativePolicyConfig) -> GitNativePolicySelection: ...
 
 
 @overload
 def select_policy(
-    root: str | os.PathLike[str], config: PortablePolicyConfig
-) -> PortablePolicySelection: ...
+    root: PathInput, config: GitPreferNativePolicyConfig
+) -> GitNativePolicySelection | GitPortablePolicySelection: ...
 
 
 @overload
-def select_policy(root: str | os.PathLike[str], config: GitPolicyConfig) -> GitPolicySelection: ...
+def select_policy(root: PathInput, config: MercurialPolicyConfig) -> MercurialPolicySelection: ...
 
 
 @overload
-def select_policy(
-    root: str | os.PathLike[str], config: PreferGitPolicyConfig
-) -> GitPolicySelection | PortablePolicySelection: ...
+def select_policy(root: PathInput, config: PerforcePolicyConfig) -> PerforcePolicySelection: ...
 
 
 @overload
-def select_policy(
-    root: str | os.PathLike[str], config: MercurialPolicyConfig
-) -> MercurialPolicySelection: ...
+def select_policy(root: PathInput, config: SubversionPolicyConfig) -> SubversionPolicySelection: ...
 
 
 @overload
-def select_policy(
-    root: str | os.PathLike[str], config: PerforcePolicyConfig
-) -> PerforcePolicySelection: ...
+def select_policy(root: PathInput, config: FossilPolicyConfig) -> FossilPolicySelection: ...
 
 
 @overload
-def select_policy(
-    root: str | os.PathLike[str], config: SubversionPolicyConfig
-) -> SubversionPolicySelection: ...
+def select_policy(root: PathInput, config: BreezyPolicyConfig) -> BreezyPolicySelection: ...
 
 
 @overload
-def select_policy(
-    root: str | os.PathLike[str], config: FossilPolicyConfig
-) -> FossilPolicySelection: ...
+def select_policy(root: PathInput, config: DarcsPolicyConfig) -> DarcsPolicySelection: ...
 
 
 @overload
-def select_policy(
-    root: str | os.PathLike[str], config: BreezyPolicyConfig
-) -> BreezyPolicySelection: ...
+def select_policy(root: PathInput, config: SaplingPolicyConfig) -> SaplingPolicySelection: ...
 
 
 @overload
-def select_policy(
-    root: str | os.PathLike[str], config: DarcsPolicyConfig
-) -> DarcsPolicySelection: ...
+def select_policy(root: PathInput, config: JujutsuPolicyConfig) -> JujutsuPolicySelection: ...
 
 
 @overload
-def select_policy(
-    root: str | os.PathLike[str], config: SaplingPolicyConfig
-) -> SaplingPolicySelection: ...
+def select_policy(root: PathInput, config: PolicyConfig) -> PolicySelection: ...
 
 
-@overload
-def select_policy(
-    root: str | os.PathLike[str], config: JujutsuPolicyConfig
-) -> JujutsuPolicySelection: ...
-
-
-@overload
-def select_policy(root: str | os.PathLike[str], config: PolicyConfig) -> PolicySelection: ...
-
-
-def select_policy(
-    root: str | os.PathLike[str], config: PolicyConfig | None = None
-) -> PolicySelection:
+def select_policy(root: PathInput, config: PolicyConfig) -> PolicySelection:
     """Resolve one policy eagerly from a tagged config; never switch during a walk.
 
     Inspect the returned ``backend`` and ``fallback_reason`` to see whether prefer-Git selected
-    the portable fallback. ``PreferGitPolicyConfig`` falls back only when Git's executable is
+    the portable fallback. ``GitPreferNativePolicyConfig`` falls back only when Git's executable is
     confirmed absent.
     Permissions, timeouts, invalid repositories, malformed configuration, missing
     interpreters/loaders, and later subprocess failures remain errors. The returned
     selection keeps the requested ``mode`` distinct from the resolved ``backend``.
     """
-    selected: object = PortablePolicyConfig() if config is None else config
-    if not _is_policy_config(selected):
-        raise TypeError(f"unsupported policy configuration: {type(selected).__name__}")
+    if not _is_policy_config(config):
+        raise TypeError(f"unsupported policy configuration: {type(config).__name__}")
 
-    if selected.mode == "portable":
-        return PortablePolicySelection(
-            mode=selected.mode,
-            policy=GitIgnorePolicy(
+    if config.mode == "git-portable":
+        return GitPortablePolicySelection(
+            mode=config.mode,
+            policy=GitPortablePolicy(
                 root,
-                initial_excludes=selected.initial_excludes,
-                environment=selected.environment,
+                initial_excludes=config.initial_excludes,
+                environment=config.environment,
             ),
         )
 
-    elif selected.mode == "git":
-        return GitPolicySelection(
-            mode=selected.mode,
-            policy=GitStandardPolicy(
+    elif config.mode == "git-native":
+        return GitNativePolicySelection(
+            mode=config.mode,
+            policy=GitNativePolicy(
                 root,
-                initial_excludes=selected.initial_excludes,
-                git_executable=selected.git_executable,
-                environment=selected.environment,
-                timeout=selected.timeout,
+                initial_excludes=config.initial_excludes,
+                git_executable=config.git_executable,
+                environment=config.environment,
+                timeout=config.timeout,
             ),
         )
 
-    elif selected.mode == "prefer-git":
+    elif config.mode == "git-prefer-native":
         effective_environment = dict(
-            os.environ if selected.environment is None else selected.environment
+            os.environ if config.environment is None else config.environment
         )
         try:
-            policy = GitStandardPolicy(
+            policy = GitNativePolicy(
                 root,
-                initial_excludes=selected.initial_excludes,
-                git_executable=selected.git_executable,
+                initial_excludes=config.initial_excludes,
+                git_executable=config.git_executable,
                 environment=effective_environment,
-                timeout=selected.timeout,
+                timeout=config.timeout,
             )
         except GitIgnoreError as error:
             cause = error.__cause__
             if not (
                 isinstance(cause, FileNotFoundError)
                 and _executable_missing(
-                    os.fspath(selected.git_executable), effective_environment, cause
+                    os.fspath(config.git_executable), effective_environment, cause
                 )
             ):
                 raise
         else:
-            return GitPolicySelection(mode=selected.mode, policy=policy)
+            return GitNativePolicySelection(mode=config.mode, policy=policy)
 
-        return PortablePolicySelection(
-            mode=selected.mode,
-            policy=GitIgnorePolicy(
+        return GitPortablePolicySelection(
+            mode=config.mode,
+            policy=GitPortablePolicy(
                 root,
-                initial_excludes=selected.initial_excludes,
-                environment=selected.environment,
+                initial_excludes=config.initial_excludes,
+                environment=config.environment,
             ),
-            fallback_reason="git-executable-missing",
         )
 
-    elif selected.mode == "mercurial":
+    elif config.mode == "mercurial":
         return MercurialPolicySelection(
             policy=MercurialIgnorePolicy(
                 root,
-                ignore_files=selected.ignore_files,
-                read_client_config=selected.read_client_config,
-                hg_executable=selected.hg_executable,
-                environment=selected.environment,
-                timeout=selected.timeout,
-                initial_excludes=selected.initial_excludes,
-                membership_aware=selected.membership_aware,
+                ignore_files=config.ignore_files,
+                read_client_config=config.read_client_config,
+                hg_executable=config.hg_executable,
+                environment=config.environment,
+                timeout=config.timeout,
+                initial_excludes=config.initial_excludes,
+                membership_aware=config.membership_aware,
             )
         )
 
-    elif selected.mode == "perforce":
+    elif config.mode == "perforce":
         return PerforcePolicySelection(
             policy=PerforceIgnorePolicy(
                 root,
-                environment=selected.environment,
-                p4ignore=selected.p4ignore,
-                read_client_config=selected.read_client_config,
-                discover_client_workspace=selected.discover_client_workspace,
-                client_view_aware=selected.client_view_aware,
-                membership_aware=selected.membership_aware,
-                p4_executable=selected.p4_executable,
-                timeout=selected.timeout,
-                initial_excludes=selected.initial_excludes,
+                environment=config.environment,
+                p4ignore=config.p4ignore,
+                read_client_config=config.read_client_config,
+                discover_client_workspace=config.discover_client_workspace,
+                client_view_aware=config.client_view_aware,
+                membership_aware=config.membership_aware,
+                p4_executable=config.p4_executable,
+                timeout=config.timeout,
+                initial_excludes=config.initial_excludes,
             )
         )
 
-    elif selected.mode == "subversion":
+    elif config.mode == "subversion":
         return SubversionPolicySelection(
             policy=SubversionIgnorePolicy(
                 root,
-                svn_executable=selected.svn_executable,
-                config_dir=selected.config_dir,
-                environment=selected.environment,
-                timeout=selected.timeout,
-                membership_aware=selected.membership_aware,
-                global_ignores=selected.global_ignores,
-                initial_excludes=selected.initial_excludes,
+                svn_executable=config.svn_executable,
+                config_dir=config.config_dir,
+                environment=config.environment,
+                timeout=config.timeout,
+                membership_aware=config.membership_aware,
+                global_ignores=config.global_ignores,
+                initial_excludes=config.initial_excludes,
             )
         )
 
-    elif selected.mode == "fossil":
+    elif config.mode == "fossil":
         return FossilPolicySelection(
             policy=FossilIgnorePolicy(
                 root,
-                fossil_executable=selected.fossil_executable,
-                environment=selected.environment,
-                timeout=selected.timeout,
-                membership_aware=selected.membership_aware,
-                initial_excludes=selected.initial_excludes,
+                fossil_executable=config.fossil_executable,
+                environment=config.environment,
+                timeout=config.timeout,
+                membership_aware=config.membership_aware,
+                initial_excludes=config.initial_excludes,
             )
         )
 
-    elif selected.mode == "breezy":
+    elif config.mode == "breezy":
         return BreezyPolicySelection(
             policy=BreezyIgnorePolicy(
                 root,
-                brz_executable=selected.brz_executable,
-                environment=selected.environment,
-                global_ignore_file=selected.global_ignore_file,
-                timeout=selected.timeout,
-                membership_aware=selected.membership_aware,
-                initial_excludes=selected.initial_excludes,
+                brz_executable=config.brz_executable,
+                environment=config.environment,
+                global_ignore_file=config.global_ignore_file,
+                timeout=config.timeout,
+                membership_aware=config.membership_aware,
+                initial_excludes=config.initial_excludes,
             )
         )
 
-    elif selected.mode == "darcs":
+    elif config.mode == "darcs":
         return DarcsPolicySelection(
             policy=DarcsBoringPolicy(
                 root,
-                darcs_executable=selected.darcs_executable,
-                environment=selected.environment,
-                timeout=selected.timeout,
-                initial_excludes=selected.initial_excludes,
+                darcs_executable=config.darcs_executable,
+                environment=config.environment,
+                timeout=config.timeout,
+                initial_excludes=config.initial_excludes,
             )
         )
 
-    elif selected.mode == "sapling":
+    elif config.mode == "sapling":
         return SaplingPolicySelection(
             policy=SaplingIgnorePolicy(
                 root,
-                environment=selected.environment,
-                global_excludes_file=selected.global_excludes_file,
-                read_git_config=selected.read_git_config,
-                git_executable=selected.git_executable,
-                git_config_timeout=selected.git_config_timeout,
-                initial_excludes=selected.initial_excludes,
-                membership_aware=selected.membership_aware,
-                sapling_executable=selected.sapling_executable,
-                timeout=selected.timeout,
+                environment=config.environment,
+                global_excludes_file=config.global_excludes_file,
+                read_git_config=config.read_git_config,
+                git_executable=config.git_executable,
+                git_config_timeout=config.git_config_timeout,
+                initial_excludes=config.initial_excludes,
+                membership_aware=config.membership_aware,
+                sapling_executable=config.sapling_executable,
+                timeout=config.timeout,
             )
         )
 
-    elif selected.mode == "jujutsu":
+    elif config.mode == "jujutsu":
         return JujutsuPolicySelection(
             policy=JujutsuIgnorePolicy(
                 root,
-                environment=selected.environment,
-                global_excludes_file=selected.global_excludes_file,
-                read_git_config=selected.read_git_config,
-                git_executable=selected.git_executable,
-                git_config_timeout=selected.git_config_timeout,
-                initial_excludes=selected.initial_excludes,
-                follow_symlinked_gitignore=selected.follow_symlinked_gitignore,
-                membership_aware=selected.membership_aware,
-                jujutsu_executable=selected.jujutsu_executable,
-                timeout=selected.timeout,
+                environment=config.environment,
+                global_excludes_file=config.global_excludes_file,
+                read_git_config=config.read_git_config,
+                git_executable=config.git_executable,
+                git_config_timeout=config.git_config_timeout,
+                initial_excludes=config.initial_excludes,
+                follow_symlinked_gitignore=config.follow_symlinked_gitignore,
+                membership_aware=config.membership_aware,
+                jujutsu_executable=config.jujutsu_executable,
+                timeout=config.timeout,
             )
         )
 
-    _assert_never(selected)
+    _assert_never(config)

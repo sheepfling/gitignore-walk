@@ -1,4 +1,4 @@
-"""Explain and traverse Git-ignore policies with explicit policy scope."""
+"""Evaluate ignore rules and walk working trees with explicit version control policies."""
 
 from ._paths import PathInput
 from ._policy import (
@@ -16,9 +16,9 @@ from ._schemes.git import (
     GitIgnoreMatch,
     GitIgnoreMatcher,
     GitIgnorePattern,
-    GitIgnorePolicy,
     GitIgnoreSpec,
-    GitStandardPolicy,
+    GitNativePolicy,
+    GitPortablePolicy,
     RegexMatcher,
     is_gitignored,
     matches_gitignore,
@@ -36,8 +36,11 @@ from ._selection import (
     DarcsPolicySelection,
     FossilPolicyConfig,
     FossilPolicySelection,
-    GitPolicyConfig,
-    GitPolicySelection,
+    GitNativePolicyConfig,
+    GitNativePolicySelection,
+    GitPortablePolicyConfig,
+    GitPortablePolicySelection,
+    GitPreferNativePolicyConfig,
     JujutsuPolicyConfig,
     JujutsuPolicySelection,
     MercurialPolicyConfig,
@@ -46,17 +49,14 @@ from ._selection import (
     PerforcePolicySelection,
     PolicyConfig,
     PolicySelection,
-    PortablePolicyConfig,
-    PortablePolicySelection,
-    PreferGitPolicyConfig,
     SaplingPolicyConfig,
     SaplingPolicySelection,
     SubversionPolicyConfig,
     SubversionPolicySelection,
     select_policy,
 )
-from ._walker import IgnoreWalker
-from .errors import GitIgnoreError, GitIgnoreParseError
+from ._walker import IgnoreWalker, WalkSelection
+from .errors import GitIgnoreError, GitIgnoreParseError, IgnoreError
 
 __all__ = [
     "BreezyIgnoreError",
@@ -76,13 +76,17 @@ __all__ = [
     "GitIgnoreMatcher",
     "GitIgnoreParseError",
     "GitIgnorePattern",
-    "GitIgnorePolicy",
     "GitIgnoreSpec",
-    "GitPolicyConfig",
-    "GitPolicySelection",
-    "GitStandardPolicy",
+    "GitNativePolicy",
+    "GitNativePolicyConfig",
+    "GitNativePolicySelection",
+    "GitPortablePolicy",
+    "GitPortablePolicyConfig",
+    "GitPortablePolicySelection",
+    "GitPreferNativePolicyConfig",
     "IgnoreDecision",
     "IgnoreDiagnostic",
+    "IgnoreError",
     "IgnorePolicy",
     "IgnoreTrace",
     "IgnoreTraceMatch",
@@ -103,9 +107,6 @@ __all__ = [
     "PerforcePolicySelection",
     "PolicyConfig",
     "PolicySelection",
-    "PortablePolicyConfig",
-    "PortablePolicySelection",
-    "PreferGitPolicyConfig",
     "RegexMatcher",
     "SaplingIgnoreError",
     "SaplingIgnorePolicy",
@@ -115,6 +116,7 @@ __all__ = [
     "SubversionIgnorePolicy",
     "SubversionPolicyConfig",
     "SubversionPolicySelection",
+    "WalkSelection",
     "is_gitignored",
     "matches_gitignore",
     "parse_gitignore",

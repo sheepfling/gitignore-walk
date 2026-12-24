@@ -117,8 +117,7 @@ def _capture(fossil: str) -> dict[str, Any]:
             environment=environment,
         )
         policy_paths = sorted(
-            path.relative_to(parent).as_posix()
-            for path in IgnoreWalker(parent, policy=policy).iter_files()
+            path.relative_to(parent).as_posix() for path in IgnoreWalker(policy).iter_files()
         )
         version = _run(fossil, ("version",), cwd=root, environment=environment)
         if version.returncode != 0 or not version.stdout:

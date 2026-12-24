@@ -114,12 +114,12 @@ class MercurialIgnorePolicy(IgnorePolicy):
                 paths in decisions and limit walk results to status-listed files.
         """
         try:
-            self.root = Path(root).expanduser().resolve()
+            self.root: Path = Path(root).expanduser().resolve()
         except (OSError, RuntimeError) as error:
             raise ValueError(f"unable to resolve Mercurial policy root: {error}") from error
         if not self.root.is_dir():
             raise ValueError(f"Mercurial policy root must be a directory: {self.root}")
-        self.workspace_root = _find_workspace_root(self.root)
+        self.workspace_root: Path = _find_workspace_root(self.root)
         self._initial_excludes = tuple(
             path.replace("\\", "/").strip("/") for path in initial_excludes
         )

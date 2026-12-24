@@ -24,14 +24,14 @@ from ..._policy import (
 from ..._util import lexical_target_path
 from ..git._configuration import resolve_core_excludes_file
 from ..git.portable import (
-    GitIgnorePolicy,
+    GitPortablePolicy,
     _find_repository_metadata,
     _GitIgnoreMembershipWalkSession,
 )
 from .errors import JujutsuIgnoreError
 
 
-class JujutsuIgnorePolicy(GitIgnorePolicy):
+class JujutsuIgnorePolicy(GitPortablePolicy):
     """Evaluate captured Jujutsu `.gitignore` behavior without running `jj`.
 
     The policy discovers the nearest `.jj` workspace. It reads workspace `.gitignore` files and
@@ -101,7 +101,7 @@ class JujutsuIgnorePolicy(GitIgnorePolicy):
         self.jujutsu_executable = jujutsu_executable
         self.environment = environment
         self.timeout = timeout
-        self.workspace_root = workspace_root
+        self.workspace_root: Path = workspace_root
         self._repository_root = workspace_root
         metadata = _find_repository_metadata(workspace_root)
         self._repository_excludes = (

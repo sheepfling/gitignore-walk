@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from gitignore_walk import GitIgnorePolicy, GitStandardPolicy
+from gitignore_walk import GitNativePolicy, GitPortablePolicy
 
 ORACLE = Path(__file__).parent / "oracles" / "git" / "research_cases.json"
 INVENTORY = json.loads(ORACLE.read_text(encoding="utf-8"))
@@ -25,7 +25,7 @@ TARGET_SUITES = {
     "tests/test_git_research.py::test_native_policy_reports_rule_match_even_for_tracked_paths",
 }
 PORTABLE_EXCLUDED = {
-    # These are checked through GitStandardPolicy or retained as observation-only behavior.
+    # These are checked through GitNativePolicy or retained as observation-only behavior.
     "git.custom_config_excludes",
     "git.configured_case_insensitive",
     "git.tracked_default",
@@ -53,7 +53,7 @@ def _write_specs(root: Path, specifications: list[dict[str, Any]]) -> None:
         path.write_bytes(_decode_spec(specification, "content"))
 
 
-def _make_case(root: Path, case: dict[str, Any]) -> GitIgnorePolicy:
+def _make_case(root: Path, case: dict[str, Any]) -> GitPortablePolicy:
     root.mkdir()
     metadata = root / ".git"
     (metadata / "info").mkdir(parents=True)
@@ -67,7 +67,7 @@ def _make_case(root: Path, case: dict[str, Any]) -> GitIgnorePolicy:
         link = _path(root, _decode_spec(symlink, "path"))
         link.parent.mkdir(parents=True, exist_ok=True)
         link.symlink_to(symlink["target"], target_is_directory=bool(symlink.get("directory")))
-    return GitIgnorePolicy(
+    return GitPortablePolicy(
         root,
         environment={
             "HOME": str(home),
@@ -226,7 +226,7 @@ def test_native_git_policy_matches_configured_research_case(tmp_path: Path, case
     root, environment = _make_native_case(tmp_path / "repo", case)
     query = os.fsdecode(_decode_spec(case, "query"))
 
-    decision = GitStandardPolicy(root, environment=environment).explain(query)
+    decision = GitNativePolicy(root, environment=environment).explain(query)
 
     assert decision.ignored is case["expected_ignored"]
 
@@ -235,12 +235,12 @@ def test_native_git_policy_matches_configured_research_case(tmp_path: Path, case
 def test_native_policy_reports_rule_match_even_for_tracked_paths(
     tmp_path: Path, case_id: str
 ) -> None:
-    """Keep tracked membership separate because GitStandardPolicy always asks --no-index."""
+    """Keep tracked membership separate because GitNativePolicy always asks --no-index."""
     case = next(case for case in CASES if case["id"] == case_id)
     root, environment = _make_native_case(tmp_path / "repo", case)
     query = os.fsdecode(_decode_spec(case, "query"))
 
-    decision = GitStandardPolicy(root, environment=environment).explain(query)
+    decision = GitNativePolicy(root, environment=environment).explain(query)
 
     assert decision.ignored
     # The native handoff fixture without --no-index reports index membership as well as rules.

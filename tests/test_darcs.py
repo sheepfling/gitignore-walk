@@ -291,7 +291,7 @@ def test_native_darcs_walker_matches_membership_aware_boring_behavior(
         assert added.returncode == 0, added.stderr
 
     policy = DarcsBoringPolicy(root, darcs_executable=executable, environment=environment)
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
 
     expected_files = {
         root / "visible.txt",
@@ -432,6 +432,6 @@ def test_native_darcs_walker_follows_nested_repository_add_candidates(
 
     policy = DarcsBoringPolicy(root, darcs_executable=executable, environment=environment)
     assert policy.explain("nested/inner.txt").ignored is False
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     included = {path.relative_to(root).as_posix() for path in walker.iter_files(topdown=topdown)}
     assert included == {"nested/inner.txt", "outer.txt"}

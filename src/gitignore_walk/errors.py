@@ -1,14 +1,22 @@
-"""Shared errors for portable and Git-native ignore policies."""
+"""Common failure contract for all ignore schemes."""
 
 from __future__ import annotations
 
+from os import fspath
+from typing import Final
 
-class GitIgnoreError(RuntimeError):
+from ._paths import PathInput
+
+__all__ = ["GitIgnoreError", "GitIgnoreParseError", "IgnoreError"]
+
+
+class IgnoreError(RuntimeError):
     """Raised when an ignore policy cannot be interpreted safely.
 
     Attributes:
         operation: Operation that failed, such as ``"read"`` or ``"parse"``.
         path: Filesystem path involved in the failure, when available.
+        line: One-based source line when available.
         source: Human-readable ignore source involved in the failure, when available.
     """
 
@@ -17,14 +25,20 @@ class GitIgnoreError(RuntimeError):
         message: str,
         *,
         operation: str | None = None,
-        path: str | None = None,
+        path: PathInput | None = None,
         source: str | None = None,
+        line: int | None = None,
     ) -> None:
         """Create an error with optional operation, path, and source context."""
         super().__init__(message)
-        self.operation = operation
-        self.path = path
-        self.source = source
+        self.operation: Final[str | None] = operation
+        self.path: Final[str | None] = None if path is None else fspath(path)
+        self.source: Final[str | None] = source
+        self.line: Final[int | None] = line
+
+
+class GitIgnoreError(IgnoreError):
+    """A portable or native Git ignore operation failed."""
 
 
 class GitIgnoreParseError(GitIgnoreError):
@@ -47,8 +61,6 @@ class GitIgnoreParseError(GitIgnoreError):
         reason: str,
     ) -> None:
         """Create a parse error with source location and pattern details."""
-        super().__init__(message, operation="parse", source=source)
-        self.source = source
-        self.line = line
-        self.pattern = pattern
-        self.reason = reason
+        super().__init__(message, operation="parse", source=source, line=line)
+        self.pattern: Final[str] = pattern
+        self.reason: Final[str] = reason

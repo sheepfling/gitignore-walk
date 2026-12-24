@@ -15,16 +15,18 @@ import pytest
 
 from gitignore_walk import (
     GitIgnoreError,
-    GitIgnorePolicy,
     GitIgnoreSpec,
-    GitPolicyConfig,
-    GitStandardPolicy,
+    GitNativePolicy,
+    GitNativePolicyConfig,
+    GitPortablePolicy,
+    GitPortablePolicyConfig,
+    GitPreferNativePolicyConfig,
     IgnoreDecision,
     IgnoreDiagnostic,
+    IgnoreError,
     IgnorePolicy,
     IgnoreWalker,
-    PortablePolicyConfig,
-    PreferGitPolicyConfig,
+    MercurialIgnoreError,
     is_gitignored,
     matches_gitignore,
     parse_gitignore,
@@ -87,8 +89,8 @@ class RepositoryCase:
             pytest.skip("Git is required for oracle comparisons")
         self.git("init", "--quiet")
 
-    def native(self, **kwargs: object) -> GitStandardPolicy:
-        return GitStandardPolicy(self.root, environment=self.environment, **kwargs)
+    def native(self, **kwargs: object) -> GitNativePolicy:
+        return GitNativePolicy(self.root, environment=self.environment, **kwargs)
 
     def symlink(self, target: Path, name: str) -> Path:
         path = self.root / name
@@ -194,7 +196,7 @@ class TestPolicyContract(RepositoryCase):
         ignored.mkdir()
         visible = ignored / "visible.txt"
         visible.write_text("visible\n", encoding="utf-8")
-        walker = IgnoreWalker(self.root, policy=NonPruningPolicy(self.root))
+        walker = IgnoreWalker(NonPruningPolicy(self.root))
 
         assert list(walker.iter_files(topdown=topdown)) == [visible]
         rows = list(walker.walk(topdown=topdown))
@@ -217,7 +219,7 @@ class TestPolicyContract(RepositoryCase):
         for name in MembershipPolicy.memberships:
             self.write(name)
         policy = MembershipPolicy(self.root)
-        walker = IgnoreWalker(self.root, policy=policy)
+        walker = IgnoreWalker(policy)
         tracked_ignored = self.root / "tracked-ignored.tmp"
         loose_ignored = self.root / "loose-ignored.tmp"
         unknown_ignored = self.root / "unknown-ignored.tmp"
@@ -247,12 +249,12 @@ class TestPolicyContract(RepositoryCase):
         self.write(".gitignore", "*.log\n!src/\n")
         log = self.write("src/debug.log")
         plain = self.write("src/main.py")
-        policy = self.native() if native else GitIgnorePolicy(self.root)
+        policy = self.native() if native else GitPortablePolicy(self.root)
         assert policy.explain(log).pattern == "*.log"
         assert policy.explain(plain).pattern is None
         assert policy.trace(log).decision == policy.explain(log)
         assert policy.is_ignored_many([log, plain]) == [True, False]
-        walker = IgnoreWalker(self.root, policy=policy)
+        walker = IgnoreWalker(policy)
         assert list(walker.iter_files("src")) == [plain]
         assert list(walker.iter_files("src", selection="ignored")) == [log]
 
@@ -265,7 +267,7 @@ class TestPolicyContract(RepositoryCase):
         self.write(".git/info/exclude", "src/\n*.log\n")
         self.write(".gitignore", "!src/\n")
         plain = self.write("src/main.py")
-        policy = GitIgnorePolicy(self.root)
+        policy = GitPortablePolicy(self.root)
         assert policy.explain(plain).pattern is None
         assert policy.explain("src/debug.log").pattern == "*.log"
 
@@ -275,12 +277,12 @@ class TestPolicyContract(RepositoryCase):
             self.init()
         target = self.write("src/debug.log")
         rules = [".git", "src/", "!src/debug.log"]
-        factory = GitStandardPolicy if native else GitIgnorePolicy
+        factory = GitNativePolicy if native else GitPortablePolicy
         policy = factory(self.root, initial_excludes=rules)
         decision = policy.explain(target)
         assert decision.ignored and decision.pattern == "src/"
         assert policy.trace(target).decision == decision
-        walker = IgnoreWalker(self.root, policy=policy)
+        walker = IgnoreWalker(policy)
         for topdown in (True, False):
             included = set(walker.iter_files(topdown=topdown))
             ignored = set(walker.iter_files(selection="ignored", topdown=topdown))
@@ -288,7 +290,7 @@ class TestPolicyContract(RepositoryCase):
             assert included | ignored == set(walker.iter_files(selection="all", topdown=topdown))
         reopened = factory(self.root, initial_excludes=[*rules, "!src/"])
         assert not reopened.is_ignored(target)
-        assert target in IgnoreWalker(self.root, policy=reopened).iter_files()
+        assert target in IgnoreWalker(reopened).iter_files()
 
     @pytest.mark.skipif(os.name == "nt", reason="Windows disallows colons in ordinary filenames")
     def test_native_colon_names_are_literal(self) -> None:
@@ -299,7 +301,7 @@ class TestPolicyContract(RepositoryCase):
         policy = self.native()
         assert policy.explain(log).pattern == "*.log"
         assert policy.is_ignored_many([plain, log]) == [False, True]
-        assert set(IgnoreWalker(self.root, policy=policy).iter_files()) == {
+        assert set(IgnoreWalker(policy).iter_files()) == {
             plain,
             self.root / ".gitignore",
         }
@@ -310,7 +312,7 @@ class TestPolicyContract(RepositoryCase):
             self.init()
         self.write(".gitignore", "*.log\n")
         self.write("src/.gitignore", "!keep.log\n")
-        policy = self.native() if native else GitIgnorePolicy(self.root)
+        policy = self.native() if native else GitPortablePolicy(self.root)
         target = "src/keep.log"
         decision = policy.explain(target)
         assert (decision.ignored, decision.pattern, decision.line) == (False, "!keep.log", 1)
@@ -323,7 +325,7 @@ class TestPolicyContract(RepositoryCase):
     def test_trace_omits_parent_negation_after_reinclusion(self) -> None:
         self.write(".gitignore", "src/\n!src/\n")
         self.write("src/.gitignore", "*.log\n")
-        policy = GitIgnorePolicy(self.root)
+        policy = GitPortablePolicy(self.root)
         trace = policy.trace("src/debug.log")
         assert [match.pattern for match in trace.matches] == ["*.log"]
         assert trace.decision == policy.explain("src/debug.log")
@@ -334,8 +336,8 @@ class TestPolicyContract(RepositoryCase):
     def test_invalid_walk_start(self, native: bool, topdown: bool) -> None:
         if native:
             self.init()
-        policy = self.native() if native else GitIgnorePolicy(self.root)
-        walker = IgnoreWalker(self.root, policy=policy)
+        policy = self.native() if native else GitPortablePolicy(self.root)
+        walker = IgnoreWalker(policy)
         self.write("file.txt")
         (self.root / "empty").mkdir()
         assert list(walker.iter_files("empty")) == []
@@ -351,7 +353,7 @@ class TestPolicyContract(RepositoryCase):
     def test_batch_inputs(self, native: bool) -> None:
         if native:
             self.init()
-        policy = self.native() if native else GitIgnorePolicy(self.root)
+        policy = self.native() if native else GitPortablePolicy(self.root)
         with pytest.raises(TypeError, match="targets"):
             policy.explain_many("a.log")
         with pytest.raises(TypeError, match="batch_size"):
@@ -362,10 +364,10 @@ class TestPolicyContract(RepositoryCase):
         if native:
             self.init()
         self.write(".gitignore", "*.tmp\n")
-        policy: IgnorePolicy = self.native() if native else GitIgnorePolicy(self.root)
+        policy: IgnorePolicy = self.native() if native else GitPortablePolicy(self.root)
         assert isinstance(policy, IgnorePolicy)
         if native:
-            assert not isinstance(policy, GitIgnorePolicy)
+            assert not isinstance(policy, GitPortablePolicy)
         targets = ["a.tmp", "keep.txt", "b.tmp"]
         decisions = policy.explain_many(targets)
         assert isinstance(decisions, list)
@@ -394,7 +396,7 @@ class TestPolicyContract(RepositoryCase):
 
     def test_portable_lazy_iteration_shares_snapshot(self) -> None:
         ignore = self.write(".gitignore", "*.tmp\n")
-        policy = GitIgnorePolicy(self.root)
+        policy = GitPortablePolicy(self.root)
         lazy = policy.iter_ignored(["a.tmp", "b.tmp"])
         assert next(lazy)
         ignore.write_text("", encoding="utf-8")
@@ -461,7 +463,7 @@ class TestPortable(RepositoryCase):
         global_excludes.parent.mkdir(parents=True)
         global_excludes.write_text("*.user-global\n", encoding="utf-8")
 
-        policy = GitIgnorePolicy(self.root)
+        policy = GitPortablePolicy(self.root)
         decision = policy.explain("generated.user-global")
         assert decision.ignored
         assert decision.source == f"user-global excludes {global_excludes}"
@@ -472,7 +474,7 @@ class TestPortable(RepositoryCase):
         global_excludes.write_text("*.tmp\n*.global\n", encoding="utf-8")
         self.write(".gitignore", "!keep.tmp\n")
 
-        policy = GitIgnorePolicy(self.root)
+        policy = GitPortablePolicy(self.root)
         assert policy.is_ignored("drop.tmp")
         drop_decision = policy.explain("drop.tmp")
         assert drop_decision.source is not None
@@ -493,7 +495,7 @@ class TestPortable(RepositoryCase):
         nested_root.mkdir()
         self.write("nested/.gitignore", "!nested.tmp\n")
 
-        policy = GitIgnorePolicy(nested_root)
+        policy = GitPortablePolicy(nested_root)
         info_decision = policy.explain("info.tmp")
         repo_decision = policy.explain("repo.tmp")
         nested_decision = policy.explain("nested.tmp")
@@ -517,7 +519,7 @@ class TestPortable(RepositoryCase):
         nested_root.mkdir(parents=True)
         self.write("packages/project/.gitignore", "!nested-keep.tmp\n")
 
-        policy = GitIgnorePolicy(nested_root)
+        policy = GitPortablePolicy(nested_root)
         assert policy.is_ignored("drop.tmp")
         assert not (policy.is_ignored("repo-keep.tmp"))
         assert not (policy.is_ignored("nested-keep.tmp"))
@@ -539,7 +541,7 @@ class TestPortable(RepositoryCase):
         nested_root = self.root / "src" / "package"
         nested_root.mkdir(parents=True)
 
-        policy = GitIgnorePolicy(nested_root)
+        policy = GitPortablePolicy(nested_root)
         assert policy.is_ignored("ignored.worktree")
         worktree_decision = policy.explain("ignored.worktree")
         assert worktree_decision.source is not None
@@ -549,7 +551,7 @@ class TestPortable(RepositoryCase):
         self.write(".gitignore", "# comment\n*.tmp\n!keep.tmp\n")
         drop = self.write("drop.tmp")
         keep = self.write("keep.tmp")
-        policy = GitIgnorePolicy(self.root)
+        policy = GitPortablePolicy(self.root)
         assert is_gitignored(self.root, "drop.tmp")
         assert policy.is_ignored_many([drop, keep, "missing.txt"]) == [True, False, False]
         decision = policy.explain(drop)
@@ -571,18 +573,18 @@ class TestPortable(RepositoryCase):
 
     def test_baseline_is_authoritative(self) -> None:
         self.write(".gitignore", "!drop.tmp\n")
-        policy = GitIgnorePolicy(self.root, initial_excludes=["*.tmp"])
+        policy = GitPortablePolicy(self.root, initial_excludes=["*.tmp"])
         assert policy.is_ignored("drop.tmp")
         assert policy.explain("drop.tmp").source == "initial Git-ignore exclusions"
 
     def test_parent_exclusion_cannot_be_undone(self) -> None:
         self.write(".gitignore", "build/\n!build/keep.md\n")
         self.write("build/.gitignore", "!keep.md\n")
-        assert GitIgnorePolicy(self.root).is_ignored("build/keep.md")
+        assert GitPortablePolicy(self.root).is_ignored("build/keep.md")
 
     def test_nested_rule_reports_its_effective_scope(self) -> None:
         self.write("src/.gitignore", "*.tmp\n")
-        policy = GitIgnorePolicy(self.root)
+        policy = GitPortablePolicy(self.root)
 
         decision = policy.explain("src/drop.tmp")
         trace = policy.trace("src/drop.tmp")
@@ -593,20 +595,20 @@ class TestPortable(RepositoryCase):
     def test_nested_override_after_parent_unignored(self) -> None:
         self.write(".gitignore", "*.tmp\n")
         self.write("docs/.gitignore", "!keep.tmp\n")
-        policy = GitIgnorePolicy(self.root)
+        policy = GitPortablePolicy(self.root)
         assert not (policy.is_ignored("docs/keep.tmp"))
         assert policy.is_ignored("docs/drop.tmp")
 
     def test_missing_descendant_under_ignored_parent(self) -> None:
         self.write(".gitignore", "build/\n")
         (self.root / "build").mkdir()
-        decision = GitIgnorePolicy(self.root).explain("build/not-created/sub/file.txt")
+        decision = GitPortablePolicy(self.root).explain("build/not-created/sub/file.txt")
         assert decision.ignored
         assert decision.pattern == "build/"
 
     def test_fresh_batch_reads_changed_policy(self) -> None:
         ignore = self.write(".gitignore", "*.tmp\n")
-        policy = GitIgnorePolicy(self.root)
+        policy = GitPortablePolicy(self.root)
         assert policy.is_ignored_many(["file.tmp"]) == [True]
         ignore.write_text("!*.tmp\n", encoding="utf-8")
         assert policy.is_ignored_many(["file.tmp"]) == [False]
@@ -614,27 +616,27 @@ class TestPortable(RepositoryCase):
     def test_invalid_encoding_raises(self) -> None:
         self.write("docs/.gitignore").write_bytes(b"\xff\n*.tmp\n")
         with pytest.raises(GitIgnoreError):
-            GitIgnorePolicy(self.root).is_ignored("docs/drop.tmp")
+            GitPortablePolicy(self.root).is_ignored("docs/drop.tmp")
 
     def test_outside_root_rejected(self) -> None:
         with pytest.raises(ValueError):
-            GitIgnorePolicy(self.root).is_ignored("../outside")
+            GitPortablePolicy(self.root).is_ignored("../outside")
         with pytest.raises(ValueError):
-            GitIgnorePolicy(self.root / "missing")
+            GitPortablePolicy(self.root / "missing")
 
     def test_symlink_escape_rejected(self) -> None:
         outside = self.base / "outside"
         outside.mkdir()
         self.symlink(outside, "escape")
         with pytest.raises(ValueError):
-            GitIgnorePolicy(self.root).is_ignored("escape/file")
+            GitPortablePolicy(self.root).is_ignored("escape/file")
 
     def test_walk_default_filter_and_ignored_descendants(self) -> None:
         self.write(".gitignore", "*.tmp\nbuild/\n")
         self.write("docs/keep.md")
         self.write("docs/drop.tmp")
         self.write("build/output")
-        walker = IgnoreWalker(self.root)
+        walker = IgnoreWalker(GitPortablePolicy(self.root))
         all_files = {
             p.relative_to(self.root).as_posix() for p in walker.iter_files(selection="all")
         }
@@ -651,7 +653,7 @@ class TestPortable(RepositoryCase):
     def test_topdown_directory_pruning(self) -> None:
         self.write("docs/keep.md")
         self.write("build/output")
-        walker = IgnoreWalker(self.root)
+        walker = IgnoreWalker(GitPortablePolicy(self.root))
         rows = walker.walk(selection="all")
         _, directories, _ = next(rows)
         directories.remove("build")
@@ -665,8 +667,8 @@ class TestPortable(RepositoryCase):
         metadata = self.write(".git/walker-probe")
         nested_marker = self.write("nested/.git", "gitdir: elsewhere\n")
         normal = self.write("normal.txt")
-        policy = self.native() if native else GitIgnorePolicy(self.root)
-        walker = IgnoreWalker(self.root, policy=policy)
+        policy = self.native() if native else GitPortablePolicy(self.root)
+        walker = IgnoreWalker(policy)
         assert policy.is_ignored(metadata)
         selected = set(walker.iter_files(topdown=topdown))
         assert normal in selected
@@ -694,8 +696,8 @@ class TestPortable(RepositoryCase):
             scanned.append(Path(os.fsdecode(path)))  # type: ignore[arg-type]
             return scandir(path)  # type: ignore[call-overload]
 
-        policy = self.native() if native else GitIgnorePolicy(self.root)
-        walker = IgnoreWalker(self.root, policy=policy)
+        policy = self.native() if native else GitPortablePolicy(self.root)
+        walker = IgnoreWalker(policy)
         with patch("os.scandir", side_effect=record_scandir):
             list(walker.iter_files(topdown=False))
         assert not any(".git" in path.parts for path in scanned)
@@ -715,38 +717,65 @@ class TestPortable(RepositoryCase):
         policy = (
             self.native(initial_excludes=())
             if native
-            else GitIgnorePolicy(self.root, initial_excludes=())
+            else GitPortablePolicy(self.root, initial_excludes=())
         )
-        assert metadata in set(IgnoreWalker(self.root, policy=policy).iter_files())
+        assert metadata in set(IgnoreWalker(policy).iter_files())
 
     def test_discovered_symlinks_and_special_files_omitted(self) -> None:
         file = self.write("real.txt")
         self.symlink(file, "link.txt")
         if hasattr(os, "mkfifo"):
             os.mkfifo(self.root / "fifo")
-        assert list(IgnoreWalker(self.root).iter_files()) == [file]
+        assert list(IgnoreWalker(GitPortablePolicy(self.root)).iter_files()) == [file]
 
-    def test_supplied_policy_root_must_match(self) -> None:
-        child = self.root / "child"
-        child.mkdir()
-        with pytest.raises(ValueError):
-            IgnoreWalker(child, policy=GitIgnorePolicy(self.root))
+    def test_walker_uses_only_the_policy_root(self) -> None:
+        policy = GitPortablePolicy(self.root, initial_excludes=["build/"])
+        self.write("build/result")
+        keep = self.write("keep")
+        walker = IgnoreWalker(policy)
+        assert walker.root is policy.root
+        assert list(walker.iter_files()) == [keep]
 
-    def test_supplied_policy_rejects_walker_excludes(self) -> None:
-        policy = GitIgnorePolicy(self.root)
-        with pytest.raises(ValueError, match="initial_excludes"):
-            IgnoreWalker(self.root, policy=policy, initial_excludes=())
+    def test_walk_filesystem_errors_are_scheme_independent(self) -> None:
+        walker = IgnoreWalker(GitPortablePolicy(self.root))
+        failure = PermissionError("cannot scan")
+        with patch("os.scandir", side_effect=failure):
+            with pytest.raises(PermissionError) as caught:
+                list(walker.walk())
+            assert caught.value is failure
+            errors: list[OSError] = []
+            assert list(walker.walk(onerror=errors.append)) == []
+            assert errors == [failure]
+
+    def test_unapproved_directory_cannot_be_injected_into_walk(self) -> None:
+        self.write(".gitignore", "private/\n")
+        self.write("private/secret")
+        rows = IgnoreWalker(GitPortablePolicy(self.root)).walk()
+        next(rows).dir_names.extend(["private", ".."])
+        assert list(rows) == []
+
+    @pytest.mark.parametrize("kind", [GitIgnoreError, MercurialIgnoreError])
+    def test_policy_error_contract(self, kind: type[IgnoreError]) -> None:
+        with pytest.raises(IgnoreError) as caught:
+            raise kind("failed", operation="read", source="rules", line=2)
+        assert caught.value.operation == "read"
+        assert caught.value.source == "rules"
+        assert caught.value.line == 2
+
+    def test_reject_missing_config(self) -> None:
+        with pytest.raises(TypeError):
+            select_policy(self.root, None)
 
     def test_bottom_up_prunes_ignored_rows(self) -> None:
         self.write(".gitignore", "build/\n")
         self.write("build/ignored")
-        rows = list(IgnoreWalker(self.root).walk(topdown=False))
+        rows = list(IgnoreWalker(GitPortablePolicy(self.root)).walk(topdown=False))
         assert all(directory != self.root / "build" for directory, _, _ in rows)
 
     def test_explicit_internal_symlink_top_legacy_behavior(self) -> None:
         file = self.write("docs/keep.md")
         link = self.symlink(file.parent, "docs-link")
-        assert list(IgnoreWalker(self.root).iter_files(link)) == [file]
+        assert list(IgnoreWalker(GitPortablePolicy(self.root)).iter_files(link)) == [file]
 
     def test_read_failure_not_silenced(self) -> None:
         self.write(".gitignore", "*.tmp\n")
@@ -754,7 +783,7 @@ class TestPortable(RepositoryCase):
             patch.object(Path, "read_text", side_effect=PermissionError("denied")),
             pytest.raises(GitIgnoreError),
         ):
-            GitIgnorePolicy(self.root).is_ignored("drop.tmp")
+            GitPortablePolicy(self.root).is_ignored("drop.tmp")
 
 
 class TestNative(RepositoryCase):
@@ -791,7 +820,7 @@ class TestNative(RepositoryCase):
             reason="no-matching-rule",
             discovery_complete=True,
         )
-        assert not (GitIgnorePolicy(self.root).is_ignored("drop.tmp"))
+        assert not (GitPortablePolicy(self.root).is_ignored("drop.tmp"))
 
     def test_info_exclude_and_root_override(self) -> None:
         self.write(".git/info/exclude", "*.cache\n")
@@ -964,7 +993,7 @@ class TestNative(RepositoryCase):
         policy = self.native(initial_excludes=[".git/", "keep.tmp"])
         assert policy.is_ignored("keep.tmp")
         with patch.object(policy, "_run", wraps=policy._run) as run:
-            files = set(IgnoreWalker(self.root, policy=policy).iter_files())
+            files = set(IgnoreWalker(policy).iter_files())
         assert files == {self.root / ".gitignore", keep}
         assert run.call_count == 2
 
@@ -982,7 +1011,7 @@ class TestNative(RepositoryCase):
         worktree = self.base / "linked"
         self.git("worktree", "add", "--quiet", "--detach", str(worktree))
         self.write(".git/info/exclude", "*.tmp\n")
-        assert GitStandardPolicy(worktree, environment=self.environment).is_ignored("x.tmp")
+        assert GitNativePolicy(worktree, environment=self.environment).is_ignored("x.tmp")
 
     def test_repository_selection_env_cannot_redirect_root(self) -> None:
         self.global_excludes("*.tmp\n")
@@ -996,7 +1025,7 @@ class TestNative(RepositoryCase):
         child = self.root / "nested"
         child.mkdir()
         with pytest.raises(ValueError):
-            GitStandardPolicy(child, environment=self.environment)
+            GitNativePolicy(child, environment=self.environment)
 
     def test_git_failure_and_timeout_raise(self) -> None:
         policy = self.native()
@@ -1062,7 +1091,7 @@ class TestNative(RepositoryCase):
         with pytest.raises(ValueError):
             policy.is_ignored(link / "file")
         with pytest.raises(ValueError):
-            list(IgnoreWalker(self.root, policy=policy).iter_files(link))
+            list(IgnoreWalker(policy).iter_files(link))
 
     @pytest.mark.skipif(
         os.name == "nt", reason="Windows disallows trailing CR/LF in directory names"
@@ -1099,7 +1128,7 @@ class TestNative(RepositoryCase):
             check=True,
         )
         assert not (self.native().is_ignored("x.tmp"))
-        policy = GitStandardPolicy(worktree, environment=self.environment)
+        policy = GitNativePolicy(worktree, environment=self.environment)
         assert policy.is_ignored("x.tmp")
 
     def test_separate_git_directory(self) -> None:
@@ -1142,7 +1171,7 @@ class TestDifferential(RepositoryCase):
         # files. Git for Windows normalizes them; the portable legacy API does not.
         portable = [True, False, True, False]
         native = [True, True, False, False] if os.name == "nt" else portable
-        assert GitIgnorePolicy(self.root).is_ignored_many(targets) == portable
+        assert GitPortablePolicy(self.root).is_ignored_many(targets) == portable
         assert self.native().is_ignored_many(targets) == native
 
     @pytest.mark.parametrize(
@@ -1170,7 +1199,7 @@ class TestDifferential(RepositoryCase):
         (self.root / "dir").mkdir()
         self.write(".gitignore", patterns)
         expected = self.native().is_ignored_many(targets)
-        assert GitIgnorePolicy(self.root).is_ignored_many(targets) == expected
+        assert GitPortablePolicy(self.root).is_ignored_many(targets) == expected
 
     def test_escaped_closing_bracket_class_matches_git(self) -> None:
         self.init()
@@ -1178,16 +1207,16 @@ class TestDifferential(RepositoryCase):
         targets = ["a.txt", "].txt", "b.txt", "c.txt"]
         expected = self.native().is_ignored_many(targets)
         assert expected == [True, True, True, False]
-        assert GitIgnorePolicy(self.root).is_ignored_many(targets) == expected
+        assert GitPortablePolicy(self.root).is_ignored_many(targets) == expected
 
 
 class TestPolicySelection(RepositoryCase):
     def select(self, *, mode="portable", **kwargs):
         kwargs.setdefault("environment", self.environment)
         config_types = {
-            "portable": PortablePolicyConfig,
-            "git": GitPolicyConfig,
-            "prefer-git": PreferGitPolicyConfig,
+            "portable": GitPortablePolicyConfig,
+            "git": GitNativePolicyConfig,
+            "prefer-git": GitPreferNativePolicyConfig,
         }
         try:
             config_type = config_types[mode]
@@ -1198,14 +1227,14 @@ class TestPolicySelection(RepositoryCase):
     def test_missing_git_fallback_is_explicit_and_quiet(self, capsys):
         missing = str(self.base / "missing-git")
         selection = self.select(mode="prefer-git", git_executable=missing)
-        assert selection.backend == "portable"
+        assert selection.backend == "git-portable"
         assert selection.fallback_reason == "git-executable-missing"
-        assert isinstance(selection.policy, GitIgnorePolicy)
+        assert isinstance(selection.policy, GitPortablePolicy)
         assert capsys.readouterr() == ("", "")
         with pytest.raises(GitIgnoreError):
             self.select(mode="git", git_executable=missing)
         with pytest.raises(GitIgnoreError):
-            GitStandardPolicy(self.root, git_executable=missing)
+            GitNativePolicy(self.root, git_executable=missing)
 
     @pytest.mark.parametrize(
         "error",
@@ -1238,7 +1267,7 @@ class TestPolicySelection(RepositoryCase):
     def test_selection_is_eager_and_never_changes_midstream(self):
         self.init()
         selection = self.select(mode="prefer-git")
-        assert selection.backend == "git"
+        assert selection.backend == "git-native"
         assert selection.fallback_reason is None
         decisions = selection.policy.iter_explain(["first", "second"], batch_size=1)
         assert next(decisions).path.name == "first"
@@ -1247,7 +1276,7 @@ class TestPolicySelection(RepositoryCase):
             pytest.raises(GitIgnoreError),
         ):
             next(decisions)
-        assert selection.backend == "git"
+        assert selection.backend == "git-native"
 
     def test_fallback_sources_and_complete_environment(self):
         self.write(".git/info/exclude", "*.local\n")
@@ -1268,15 +1297,15 @@ class TestPolicySelection(RepositoryCase):
         ignore.write_text("*.home\n", encoding="utf-8")
         selection = select_policy(
             self.root,
-            PreferGitPolicyConfig(
+            GitPreferNativePolicyConfig(
                 git_executable=str(self.base / "absent"),
                 environment={EnvVar.HOME: str(self.home), EnvVar.USERPROFILE: str(self.home)},
             ),
         )
         assert selection.policy.is_ignored("a.home")
-        assert not select_policy(self.root, PortablePolicyConfig(environment={})).policy.is_ignored(
-            "a.home"
-        )
+        assert not select_policy(
+            self.root, GitPortablePolicyConfig(environment={})
+        ).policy.is_ignored("a.home")
 
     def test_custom_config_difference_is_preserved(self):
         self.init()
@@ -1291,7 +1320,7 @@ class TestPolicySelection(RepositoryCase):
     def test_portable_default_does_not_launch_git(self):
         with patch("subprocess.run", side_effect=AssertionError("must not execute")):
             selection = self.select()
-        assert selection.backend == "portable"
+        assert selection.backend == "git-portable"
         assert selection.fallback_reason is None
 
     def test_invalid_selection_and_timeout(self):
@@ -1305,7 +1334,7 @@ class TestPolicySelection(RepositoryCase):
         empty_path.mkdir()
         selection = select_policy(
             self.root,
-            PreferGitPolicyConfig(
+            GitPreferNativePolicyConfig(
                 git_executable="gitignore-walk-missing-test-program",
                 environment={"PATH": str(empty_path)},
             ),
@@ -1328,7 +1357,7 @@ class TestPolicySelection(RepositoryCase):
         nested = self.write("nested/.gitignore", "!keep.log\n").parent
         selection = select_policy(
             nested,
-            PreferGitPolicyConfig(git_executable=str(self.base / "absent"), environment={}),
+            GitPreferNativePolicyConfig(git_executable=str(self.base / "absent"), environment={}),
         )
         assert selection.policy.is_ignored_many(["a.log", "keep.log", "a.local"]) == [
             True,
@@ -1353,14 +1382,14 @@ class TestPolicySelection(RepositoryCase):
         monkeypatch.chdir(self.home)
         monkeypatch.setenv(EnvVar.XDG_CONFIG_HOME, "xdg")
         environment = {EnvVar.XDG_CONFIG_HOME: "xdg"} if explicit else None
-        policy = GitIgnorePolicy(self.root, environment=environment)
+        policy = GitPortablePolicy(self.root, environment=environment)
         monkeypatch.chdir(self.root)
         (config / "ignore").write_text("*.tmp\n", encoding="utf-8")
         assert policy.is_ignored("output.tmp")
-        assert not GitIgnorePolicy(self.root, environment=environment).is_ignored("output.tmp")
+        assert not GitPortablePolicy(self.root, environment=environment).is_ignored("output.tmp")
 
     def test_selection_config_repr_withholds_environment(self) -> None:
-        for config in (PortablePolicyConfig, GitPolicyConfig, PreferGitPolicyConfig):
+        for config in (GitPortablePolicyConfig, GitNativePolicyConfig, GitPreferNativePolicyConfig):
             assert "sensitive" not in repr(config(environment={"TOKEN": "sensitive"}))
 
     def test_explicit_home_precedes_windows_userprofile(self):
@@ -1379,11 +1408,11 @@ class TestPolicySelection(RepositoryCase):
             patch.dict(os.environ, {}, clear=True),
             patch.object(Path, "home", return_value=self.home),
         ):
-            assert GitIgnorePolicy(self.root).is_ignored("a.home")
-            assert select_policy(self.root).policy.is_ignored("a.home")
+            assert GitPortablePolicy(self.root).is_ignored("a.home")
+            assert select_policy(self.root, GitPortablePolicyConfig()).policy.is_ignored("a.home")
             assert select_policy(
-                self.root, PreferGitPolicyConfig(git_executable=str(self.base / "absent"))
+                self.root, GitPreferNativePolicyConfig(git_executable=str(self.base / "absent"))
             ).policy.is_ignored("a.home")
             assert not select_policy(
-                self.root, PortablePolicyConfig(environment={})
+                self.root, GitPortablePolicyConfig(environment={})
             ).policy.is_ignored("a.home")

@@ -116,7 +116,7 @@ def _capture(darcs: str, container_image: str | None) -> dict[str, Any]:
         policy_paths = {
             direction: sorted(
                 path.relative_to(parent).as_posix()
-                for path in IgnoreWalker(parent, policy=policy).iter_files(topdown=topdown)
+                for path in IgnoreWalker(policy).iter_files(topdown=topdown)
             )
             for direction, topdown in (("topdown", True), ("bottomup", False))
         }

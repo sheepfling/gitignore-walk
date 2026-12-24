@@ -1022,7 +1022,7 @@ def test_walker_prunes_mercurial_ignored_directories(tmp_path: Path, topdown: bo
     ignored_file.write_text("ignored\n", encoding="utf-8")
     visible_file = root / "visible.txt"
     visible_file.write_text("visible\n", encoding="utf-8")
-    walker = IgnoreWalker(root, policy=MercurialIgnorePolicy(root))
+    walker = IgnoreWalker(MercurialIgnorePolicy(root))
 
     assert set(walker.iter_files(topdown=topdown)) == {root / ".hgignore", visible_file}
     assert list(walker.iter_files(topdown=topdown, selection="ignored")) == [ignored_file]
@@ -1054,9 +1054,7 @@ def test_walker_matches_captured_native_ignored_file_walk(
     observed_unknown = set(native["observed_unknown_paths"]) - symlinks
     walked = {
         path.relative_to(policy.root).as_posix()
-        for path in IgnoreWalker(policy.root, policy=policy).iter_files(
-            selection=selection, topdown=topdown
-        )
+        for path in IgnoreWalker(policy).iter_files(selection=selection, topdown=topdown)
     }
 
     assert native["candidate_matches"]
@@ -1086,12 +1084,8 @@ def test_pruning_does_not_change_included_files_in_native_walk_fixtures(
     root = tmp_path / "repo"
     pruned_policy = _make_walk_case(root, case)
     unpruned_policy = UnprunedMercurialPolicy(root)
-    pruned = set(
-        IgnoreWalker(root, policy=pruned_policy).iter_files(selection="included", topdown=topdown)
-    )
-    unpruned = set(
-        IgnoreWalker(root, policy=unpruned_policy).iter_files(selection="included", topdown=topdown)
-    )
+    pruned = set(IgnoreWalker(pruned_policy).iter_files(selection="included", topdown=topdown))
+    unpruned = set(IgnoreWalker(unpruned_policy).iter_files(selection="included", topdown=topdown))
 
     assert pruned == unpruned
 
@@ -1108,8 +1102,8 @@ def test_nested_hg_workspace_is_not_traversed(tmp_path: Path) -> None:
     policy = MercurialIgnorePolicy(root)
 
     assert policy.is_ignored("subrepo/.hg/store/data")
-    assert list(IgnoreWalker(root, policy=policy).iter_files()) == []
-    assert list(IgnoreWalker(root, policy=policy).iter_files("subrepo")) == []
+    assert list(IgnoreWalker(policy).iter_files()) == []
+    assert list(IgnoreWalker(policy).iter_files("subrepo")) == []
     assert visible.is_file()
 
 
@@ -1174,7 +1168,7 @@ def test_membership_aware_policy_tracks_ignore_file_status_transitions(
     )
     assert isinstance(selection, MercurialPolicySelection)
     policy = selection.policy
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
 
     def walked(name: Literal["included", "ignored", "all"]) -> set[str]:
         return {
@@ -1404,7 +1398,7 @@ def test_membership_aware_policy_matches_native_status_classes(
         assert policy.trace("dangling-link").decision.membership == "versioned"
         assert next(policy.iter_explain(["dangling-link"])).membership == "versioned"
 
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
 
     def walked(selection_name: Literal["included", "ignored", "all"]) -> set[str]:
         return {
@@ -1500,7 +1494,7 @@ def test_membership_aware_walker_descends_into_ignored_directory(
     assert untracked_decision.ignored
     assert untracked_decision.membership == "unversioned"
 
-    walker = IgnoreWalker(policy.root, policy=policy)
+    walker = IgnoreWalker(policy)
 
     def walked(name: Literal["included", "ignored", "all"]) -> set[str]:
         return {
@@ -1591,10 +1585,10 @@ def test_sparse_excluded_versioned_paths_keep_unknown_membership(
     assert isinstance(subtree_selection, MercurialPolicySelection)
     subtree_policy = subtree_selection.policy
     assert subtree_policy.explain("untracked.txt").membership is None
-    subtree_walker = IgnoreWalker(sparse_file.parent, policy=subtree_policy)
+    subtree_walker = IgnoreWalker(subtree_policy)
     assert list(subtree_walker.iter_files(selection="all", topdown=topdown)) == []
 
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     included = {
         path.relative_to(root).as_posix()
         for path in walker.iter_files(selection="included", topdown=topdown)
@@ -1758,7 +1752,7 @@ def test_sparse_symlink_status_membership_stays_separate_from_regular_file_walk(
 
     walked = {
         path.relative_to(root).as_posix()
-        for path in IgnoreWalker(root, policy=policy).iter_files(selection="all", topdown=topdown)
+        for path in IgnoreWalker(policy).iter_files(selection="all", topdown=topdown)
     }
     assert walked == {".hgignore", ".hgsparse", "inside/target.txt"}
 
@@ -1822,7 +1816,7 @@ def test_sparse_add_expands_membership_for_an_out_of_profile_path(
     )
     assert isinstance(selection, MercurialPolicySelection)
     policy = selection.policy
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     assert policy.explain("deferred/old.txt").membership is None
 
     new_file = root / "deferred" / "new.txt"
@@ -1978,7 +1972,7 @@ def test_committed_sparse_profile_update_changes_native_walk_membership(
     )
     assert isinstance(selection, MercurialPolicySelection)
     policy = selection.policy
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     missing_decision = policy.explain("two/b.tmp")
     assert missing_decision.ignored
     assert missing_decision.membership is None
@@ -2160,7 +2154,7 @@ def test_sparse_profile_source_omitted_from_status_stays_membership_unknown(
     assert profile_decision.membership is None
     assert policy.explain("app/visible.txt").membership == "versioned"
 
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     walked = {
         path.relative_to(root).as_posix()
         for path in walker.iter_files(selection="all", topdown=topdown)
@@ -2222,7 +2216,7 @@ def test_ignored_fifo_matches_policy_but_is_not_a_native_walk_file(
     assert decision.ignored
     assert decision.membership is None
 
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     included = {
         path.relative_to(root).as_posix()
         for path in walker.iter_files(selection="included", topdown=topdown)
@@ -2301,7 +2295,7 @@ def test_ignored_unix_socket_matches_policy_but_is_not_a_native_walk_file(topdow
             assert decision.ignored
             assert decision.membership is None
 
-            walker = IgnoreWalker(root, policy=policy)
+            walker = IgnoreWalker(policy)
             walked = {
                 path.relative_to(root).as_posix()
                 for path in walker.iter_files(selection="all", topdown=topdown)
@@ -2382,7 +2376,7 @@ def test_sparse_special_files_match_but_stay_out_of_native_file_walks(topdown: b
                     assert decision.membership is None
                 assert policy.explain("active/tracked.tmp").membership == "versioned"
 
-                walker = IgnoreWalker(root, policy=policy)
+                walker = IgnoreWalker(policy)
                 for walk_selection in ("included", "ignored", "all"):
                     walked = {
                         path.relative_to(root).as_posix()
@@ -2624,7 +2618,7 @@ def test_undecodable_filename_walk_matches_native_status_when_filesystem_allows_
     assert not policy.should_descend_directory(root / ".hg")
     policy_ignored = {
         path.relative_to(root).as_posix().encode("utf-8", errors="surrogateescape")
-        for path in IgnoreWalker(root, policy=policy).iter_files(selection="ignored")
+        for path in IgnoreWalker(policy).iter_files(selection="ignored")
     }
 
     assert native_ignored == {filename}

@@ -13,7 +13,7 @@ import pytest
 
 from gitignore_walk import (
     GitIgnoreError,
-    GitIgnorePolicy,
+    GitPortablePolicy,
     IgnoreWalker,
     JujutsuIgnorePolicy,
     JujutsuPolicyConfig,
@@ -158,7 +158,7 @@ def test_native_captured_ignore_sources_match_read_only_policy(tmp_path: Path, m
         "sapling" if mode.startswith("sapling-") else "jujutsu"
     }
 
-    walker = IgnoreWalker(nested, policy=policy)
+    walker = IgnoreWalker(policy)
     walked_ignored = {path.name for path in walker.iter_files(selection="ignored")}
     assert walked_ignored == expected_ignored
 
@@ -214,7 +214,7 @@ def test_sapling_walk_respects_captured_storage_specific_workspace_boundaries(
     nested_file.touch()
 
     policy = SaplingIgnorePolicy(root, environment=environment)
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     all_files = {path.relative_to(root).as_posix() for path in walker.iter_files(selection="all")}
     ignored_files = {
         path.relative_to(root).as_posix() for path in walker.iter_files(selection="ignored")
@@ -249,7 +249,7 @@ def test_jujutsu_walk_stops_at_nested_workspace_and_metadata(
     nested_file.touch()
 
     policy = JujutsuIgnorePolicy(root, environment=environment)
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     all_files = {path.relative_to(root).as_posix() for path in walker.iter_files(selection="all")}
     ignored_files = {
         path.relative_to(root).as_posix() for path in walker.iter_files(selection="ignored")
@@ -424,7 +424,7 @@ def test_linked_git_worktree_uses_scheme_specific_info_exclude_directory(
     (workspace / "probe.worktreeignore").touch()
     environment = {"HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config")}
 
-    git_policy = GitIgnorePolicy(workspace, environment=environment)
+    git_policy = GitPortablePolicy(workspace, environment=environment)
     sapling_policy = SaplingIgnorePolicy(workspace, environment=environment)
     jujutsu_policy = JujutsuIgnorePolicy(workspace, environment=environment)
 
@@ -931,8 +931,7 @@ def test_compatible_scheme_discovers_case_insensitive_gitdir_include(
     selection = select_policy(root, config)
     decision = selection.policy.explain("conditional.casefold")
     ignored_by_walker = [
-        path.name
-        for path in IgnoreWalker(root, policy=selection.policy).iter_files(selection="ignored")
+        path.name for path in IgnoreWalker(selection.policy).iter_files(selection="ignored")
     ]
 
     assert decision.ignored is expected_ignored
@@ -1056,7 +1055,7 @@ def test_compatible_schemes_match_captured_negation_and_path_patterns(
         "sapling" if mode.startswith("sapling-") else "jujutsu"
     }
 
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     walked_ignored = {
         path.relative_to(root).as_posix()
         for path in walker.iter_files(selection="ignored")
@@ -1108,7 +1107,7 @@ def test_compatible_schemes_match_extended_gitignore_path_patterns(
     }
     assert {path for path, decision in decisions.items() if decision.ignored} == expected_ignored
 
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     walked_ignored = {
         path.relative_to(root).as_posix()
         for path in walker.iter_files(selection="ignored")

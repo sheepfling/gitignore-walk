@@ -9,15 +9,20 @@ Notable user-facing changes are recorded here.
 The shared names change in 0.1.0. Keep `gitignore-walk>=0.0.2,<0.1` if your application
 still imports the 0.0.x walker. Both lines support Python 3.10 and newer.
 
-| Import in 0.0.x       | Import in 0.1.0    |
-| --------------------- | ------------------ |
-| `GitIgnoreWalker`     | `IgnoreWalker`     |
-| `GitIgnoreWalkEntry`  | `IgnoreWalkEntry`  |
-| `GitIgnoreDecision`   | `IgnoreDecision`   |
-| `GitIgnoreTrace`      | `IgnoreTrace`      |
-| `GitIgnoreTraceMatch` | `IgnoreTraceMatch` |
+| Import in 0.0.x       | Import in 0.1.0     |
+| --------------------- | ------------------- |
+| `GitIgnorePolicy`     | `GitPortablePolicy` |
+| `GitStandardPolicy`   | `GitNativePolicy`   |
+| `GitIgnoreWalker`     | `IgnoreWalker`      |
+| `GitIgnoreWalkEntry`  | `IgnoreWalkEntry`   |
+| `GitIgnoreDecision`   | `IgnoreDecision`    |
+| `GitIgnoreTrace`      | `IgnoreTrace`       |
+| `GitIgnoreTraceMatch` | `IgnoreTraceMatch`  |
 
-Keep importing the Git-specific policies as `GitIgnorePolicy` and `GitStandardPolicy`.
+Construct the policy once and pass it to `IgnoreWalker(policy)`. The walker takes no root,
+matcher or exclusion arguments. Use `IgnoreWalker(GitPortablePolicy("."))` for portable Git.
+Policy errors share the `IgnoreError` base. Traversal raises filesystem errors directly
+unless handled by `onerror`.
 Prefer `policy.explain(path)` when you need a decision. If you construct decisions directly,
 supply the keyword arguments `scheme` and `discovery_complete`. A policy can report an
 ignored file regardless of whether the VCS tracks it. See the [quick start](README.md#quick-start)
@@ -41,10 +46,8 @@ for runnable Git and Mercurial examples.
 
 ### Selection and compatibility
 
-- VCS selection is explicit. The default `select_policy(root)` remains portable Git; selecting
-  Mercurial or another built-in scheme requires its tagged config. Ignore rules never fall back
-  across VCS grammars. The existing opt-in `PreferGitPolicyConfig` remains the only cross-backend
-  fallback and only falls back when the Git executable is confirmed missing.
+- VCS selection is explicit. `select_policy(root, config)` requires a tagged config.
+  Only `GitPreferNativePolicyConfig` supports fallback, and only if Git is missing.
 - Mercurial matching remains local and portable. Reading Mercurial's configured `ui.ignore` list is
   opt-in and requires the `hg` executable. Ignore decisions describe rule matches, not tracked or
   versioned membership.

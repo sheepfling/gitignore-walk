@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from gitignore_walk import GitIgnorePolicy, GitStandardPolicy
+from gitignore_walk import GitNativePolicy, GitPortablePolicy
 
 CASE_FILE = Path(__file__).parent / "oracles" / "git" / "checkpoint_cases.json"
 CASES: list[dict[str, Any]] = json.loads(CASE_FILE.read_text(encoding="utf-8"))["cases"]
@@ -28,7 +28,7 @@ def test_git_checkpoint_rule_match_candidates(tmp_path: Path, case: dict[str, An
     target.parent.mkdir(parents=True, exist_ok=True)
     target.touch()
 
-    policy = GitIgnorePolicy(root)
+    policy = GitPortablePolicy(root)
 
     assert policy.is_ignored(query) is case["expected_rule_match"]
 
@@ -60,8 +60,8 @@ def test_git_checkpoint_tracked_queries_separate_rule_match_from_index(
 
     native_default = run("check-ignore", "keep.tmp")
     native_no_index = run("check-ignore", "--no-index", "keep.tmp")
-    portable = GitIgnorePolicy(root)
-    native_policy = GitStandardPolicy(root)
+    portable = GitPortablePolicy(root)
+    native_policy = GitNativePolicy(root)
 
     assert native_default.returncode == 1
     assert native_no_index.returncode == 0

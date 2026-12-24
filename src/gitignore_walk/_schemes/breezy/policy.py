@@ -155,7 +155,7 @@ class BreezyIgnorePolicy(IgnorePolicy):
             initial_excludes: Hard walker exclusions, defaulting to Breezy metadata.
         """
         try:
-            self.root = Path(root).expanduser().resolve()
+            self.root: Path = Path(root).expanduser().resolve()
         except (OSError, RuntimeError) as error:
             raise ValueError(f"unable to resolve Breezy policy root: {error}") from error
         if not self.root.is_dir():
@@ -172,7 +172,7 @@ class BreezyIgnorePolicy(IgnorePolicy):
         self._initial_excludes = tuple(
             item.replace("\\", "/").strip("/") for item in initial_excludes
         )
-        self.workspace_root = _find_workspace_root(self.root)
+        self.workspace_root: Path = _find_workspace_root(self.root)
         self._client_python_version: tuple[int, int] | None = None
         self._client_python_version_loaded = False
         self._default_patterns = self._load_default_patterns()

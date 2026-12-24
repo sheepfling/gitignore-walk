@@ -47,7 +47,7 @@ class ExamplePolicy(IgnorePolicy):
 def check_neutral_policy_contract(root: Path) -> None:
     """Check an implementation can consume the shared contract without Git-specific types."""
     policy: IgnorePolicy = ExamplePolicy(root)
-    assert_type(IgnoreWalker(root, policy=policy), IgnoreWalker)
+    assert_type(IgnoreWalker(policy), IgnoreWalker)
     assert_type(policy.scheme, str)
     diagnostic = IgnoreDiagnostic(code="incomplete-source", message="Source unavailable")
     assert_type(diagnostic, IgnoreDiagnostic)

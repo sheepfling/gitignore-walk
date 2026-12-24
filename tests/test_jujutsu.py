@@ -126,7 +126,7 @@ def test_jujutsu_membership_walk_uses_saved_tree_without_mutation(
     }
     assert all(decision.ignored for decision in decisions if decision.path.name.endswith(".tmp"))
 
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
 
     def walked(selection_name: Literal["included", "ignored", "all"]) -> set[str]:
         return {

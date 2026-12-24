@@ -140,7 +140,7 @@ def test_breezy_walk_stops_at_nested_tree(tmp_path: Path, topdown: bool) -> None
     )
     walked_paths = {
         path.relative_to(parent).as_posix()
-        for path in IgnoreWalker(parent, policy=policy).iter_files(topdown=topdown)
+        for path in IgnoreWalker(policy).iter_files(topdown=topdown)
     }
 
     assert b"nested+" in native_status.stdout
@@ -191,7 +191,7 @@ def test_breezy_root_anchored_nested_exception_opens_ignored_directory(
         "cache\ncache/**\n!./cache/keep.tmp\n", encoding="utf-8"
     )
     policy = BreezyIgnorePolicy(breezy_root)
-    walker = IgnoreWalker(breezy_root, policy=policy)
+    walker = IgnoreWalker(policy)
 
     assert policy.explain("cache/keep.tmp").ignored is False
     assert policy.explain("cache/drop.tmp").ignored is True
@@ -225,7 +225,7 @@ def test_breezy_strong_ignore_overrides_exception_and_can_prune(breezy_root: Pat
 
     assert private.ignored is True
     assert policy.can_prune_ignored_directory(private_path, private) is True
-    assert hidden not in set(IgnoreWalker(breezy_root, policy=policy).iter_files())
+    assert hidden not in set(IgnoreWalker(policy).iter_files())
 
 
 @pytest.mark.parametrize("topdown", [True, False])
@@ -244,7 +244,7 @@ def test_breezy_walker_preserves_exception_siblings_and_selects_strong_exclusion
         "cache\n!cache/keep.tmp\n!!cache/private/**\n", encoding="utf-8"
     )
     policy = BreezyIgnorePolicy(breezy_root)
-    walker = IgnoreWalker(breezy_root, policy=policy)
+    walker = IgnoreWalker(policy)
 
     included = set(walker.iter_files(topdown=topdown))
     ignored = set(walker.iter_files(topdown=topdown, selection="ignored"))
@@ -269,7 +269,7 @@ def test_breezy_deep_exception_keeps_ignored_parent_traversable(
     cache_sibling.touch()
     (breezy_root / ".bzrignore").write_text("cache\n!cache/deep/keep.tmp\n", encoding="utf-8")
     policy = BreezyIgnorePolicy(breezy_root)
-    walker = IgnoreWalker(breezy_root, policy=policy)
+    walker = IgnoreWalker(policy)
 
     cache_decision = policy.explain(cache)
     assert cache_decision.ignored
@@ -525,7 +525,7 @@ def test_membership_aware_policy_matches_native_versioned_listing(
 
     walked = {
         path.relative_to(root).as_posix()
-        for path in IgnoreWalker(root, policy=policy).iter_files(topdown=topdown)
+        for path in IgnoreWalker(policy).iter_files(topdown=topdown)
     }
     assert "ignored.tmp" in walked
     assert "cache/tracked.txt" in walked

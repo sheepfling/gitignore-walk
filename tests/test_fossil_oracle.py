@@ -343,7 +343,7 @@ def test_fossil_walker_matches_captured_extras_paths(
 
     monkeypatch.setattr(fossil_policy_module.subprocess, "run", captured_setting)
     policy = FossilIgnorePolicy(root, environment={"PATH": ""})
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     native_extras = set(observation["extras"]["listed_paths"])
     included = {
         path.relative_to(root).as_posix() for path in walker.iter_files(selection="included")

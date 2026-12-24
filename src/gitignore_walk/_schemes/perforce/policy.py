@@ -263,7 +263,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
     ) -> None:
         """Bind caller bounds, optionally discover the client root, and load P4IGNORE selection."""
         try:
-            self.root = Path(root).expanduser().resolve()
+            self.root: Path = Path(root).expanduser().resolve()
         except (OSError, RuntimeError) as error:
             raise ValueError(f"unable to resolve Perforce policy root: {error}") from error
         if not self.root.is_dir():
@@ -274,7 +274,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
         self._p4_executable = p4_executable
         self._timeout = timeout
         self._discover_client_workspace = discover_client_workspace
-        self.workspace_root = (
+        self.workspace_root: Path = (
             self._discover_workspace_root() if discover_client_workspace else self.root
         )
         if not self.root.is_relative_to(self.workspace_root):

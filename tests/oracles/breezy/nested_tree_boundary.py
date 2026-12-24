@@ -104,7 +104,7 @@ def _capture(brz: str) -> dict[str, Any]:
         walked_paths = {
             direction: sorted(
                 path.relative_to(parent).as_posix()
-                for path in IgnoreWalker(parent, policy=policy).iter_files(
+                for path in IgnoreWalker(policy).iter_files(
                     topdown=topdown,
                 )
             )

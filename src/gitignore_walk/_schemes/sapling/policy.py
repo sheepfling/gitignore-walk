@@ -24,7 +24,7 @@ from ..._policy import (
 from ..._util import lexical_target_path
 from ..git._configuration import resolve_core_excludes_file
 from ..git.portable import (
-    GitIgnorePolicy,
+    GitPortablePolicy,
     _default_global_excludes_path,
     _find_repository_metadata,
     _GitIgnoreMembershipWalkSession,
@@ -32,7 +32,7 @@ from ..git.portable import (
 from .errors import SaplingIgnoreError
 
 
-class SaplingIgnorePolicy(GitIgnorePolicy):
+class SaplingIgnorePolicy(GitPortablePolicy):
     """Evaluate captured Sapling `.gitignore` behavior without running `sl`.
 
     Sapling's `.sl` storage mode reads workspace `.gitignore` files but does not apply Git's XDG
@@ -95,7 +95,7 @@ class SaplingIgnorePolicy(GitIgnorePolicy):
         super().__init__(caller_root, environment=environment, initial_excludes=excludes)
         self._allow_symlinked_gitignore = storage == "sl"
         self._workspace_marker = ".sl" if storage == "sl" else ".git"
-        self.workspace_root = workspace_root
+        self.workspace_root: Path = workspace_root
         self._repository_root = workspace_root
         if not isfinite(timeout) or timeout <= 0:
             raise ValueError("Sapling client timeout must be finite and positive")

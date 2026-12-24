@@ -141,22 +141,18 @@ def test_fossil_policy_uses_effective_setting_and_prunes_ignored_directories(
     assert policy.explain("not-ignored.tmp").ignored is False
     assert policy.explain("visible.txt").ignored is False
     assert policy.can_prune_ignored_directory(checkout / "cache", policy.explain("cache"))
-    selected_files = set(IgnoreWalker(checkout, policy=policy).iter_files())
+    selected_files = set(IgnoreWalker(policy).iter_files())
     assert checkout / "cache" / "nested.tmp" not in selected_files
     assert checkout / "visible.txt" in selected_files
 
     selection = select_policy(checkout, FossilPolicyConfig(environment=environment))
     assert selection.backend == "fossil-effective-setting"
     assert selection.policy.scheme == "fossil"
-    assert checkout / ".fslckout" not in set(
-        IgnoreWalker(checkout, policy=selection.policy).iter_files()
-    )
+    assert checkout / ".fslckout" not in set(IgnoreWalker(selection.policy).iter_files())
     without_marker_baseline = select_policy(
         checkout, FossilPolicyConfig(environment=environment, initial_excludes=())
     )
-    assert checkout / ".fslckout" in set(
-        IgnoreWalker(checkout, policy=without_marker_baseline.policy).iter_files()
-    )
+    assert checkout / ".fslckout" in set(IgnoreWalker(without_marker_baseline.policy).iter_files())
 
 
 @pytest.mark.parametrize("topdown", [True, False], ids=["topdown", "bottomup"])
@@ -201,7 +197,7 @@ def test_fossil_walk_stops_at_nested_checkout(tmp_path: Path, topdown: bool) -> 
     policy = FossilIgnorePolicy(parent, fossil_executable=fossil, environment=environment)
     walked_paths = {
         path.relative_to(parent).as_posix()
-        for path in IgnoreWalker(parent, policy=policy).iter_files(topdown=topdown)
+        for path in IgnoreWalker(policy).iter_files(topdown=topdown)
     }
 
     assert native_paths == {"outer.txt"}
@@ -337,7 +333,7 @@ def test_fossil_membership_uses_native_json_without_changing_ignore_decisions(
     )
     assert selection.policy.explain("tracked.tmp").membership == "versioned"
 
-    walker = IgnoreWalker(checkout, policy=selection.policy)
+    walker = IgnoreWalker(selection.policy)
 
     def walked(selection_name: str) -> set[str]:
         return {
@@ -429,7 +425,7 @@ def test_fossil_membership_walk_descends_into_ignored_directory(
     assert untracked_decision.ignored
     assert untracked_decision.membership == "unversioned"
 
-    walker = IgnoreWalker(checkout, policy=policy)
+    walker = IgnoreWalker(policy)
 
     def walked(selection_name: str) -> set[str]:
         return {

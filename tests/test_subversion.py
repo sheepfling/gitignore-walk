@@ -367,7 +367,7 @@ def test_subversion_walk_scopes_inherited_rules_to_switched_subtree(
     case = SWITCHED_INHERITED_CASE
     root, environment, config_dir = _create_working_copy(tmp_path, case)
     policy = SubversionIgnorePolicy(root, config_dir=config_dir, environment=environment)
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
 
     ignored = {
         path.relative_to(root).as_posix()
@@ -425,7 +425,7 @@ def test_subversion_collapsed_unversioned_directory_keeps_child_membership_unkno
     assert child.ignored
     assert child.membership is None
 
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     ignored = {
         path.relative_to(root).as_posix()
         for path in walker.iter_files(selection="ignored", topdown=topdown)
@@ -484,7 +484,7 @@ def test_subversion_ignored_directory_keeps_descendant_rules_and_membership_dist
     assert not child.ignored
     assert child.membership is None
 
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     ignored = {
         path.relative_to(root).as_posix()
         for path in walker.iter_files(selection="ignored", topdown=topdown)
@@ -518,7 +518,7 @@ def test_subversion_versioned_directory_keeps_matching_rules_separate_from_membe
     assert not tracked.ignored and tracked.membership == "versioned"
     assert not unversioned.ignored and unversioned.membership == "unversioned"
 
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     ignored = {
         path.relative_to(root).as_posix()
         for path in walker.iter_files(selection="ignored", topdown=topdown)
@@ -573,7 +573,7 @@ def test_subversion_membership_walk_is_bounded_to_nested_caller_root(tmp_path: P
     assert tracked.membership == "versioned"
     assert unversioned.membership == "unversioned"
 
-    walker = IgnoreWalker(nested_root, policy=policy)
+    walker = IgnoreWalker(policy)
     included = {
         path.relative_to(nested_root).as_posix()
         for path in walker.iter_files(selection="included")
@@ -593,7 +593,7 @@ def test_subversion_file_external_keeps_rule_matching_separate_from_membership(
 ) -> None:
     root, environment, config_dir = _create_working_copy(tmp_path, FILE_EXTERNAL_CASE)
     policy = SubversionIgnorePolicy(root, config_dir=config_dir, environment=environment)
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     svn = shutil.which("svn")
     assert svn is not None
     native = _run_svn(
@@ -630,7 +630,7 @@ def test_subversion_file_external_keeps_rule_matching_separate_from_membership(
         environment=environment,
         membership_aware=True,
     )
-    membership_walker = IgnoreWalker(root, policy=membership_policy)
+    membership_walker = IgnoreWalker(membership_policy)
     file_external_decision = membership_policy.explain("external-file.txt")
     loose_decision = membership_policy.explain("loose.txt")
 
@@ -763,7 +763,7 @@ def test_subversion_membership_tracks_working_copy_status_transitions(
     assert obstructed_child.discovery_complete
     assert not obstructed_child.diagnostics
 
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     ignored_paths = {
         path.relative_to(root).as_posix()
         for path in walker.iter_files(selection="ignored", topdown=topdown)
@@ -835,7 +835,7 @@ def test_subversion_deleted_directory_keeps_descendant_membership(tmp_path: Path
     assert policy.explain("cache/tracked.tmp").membership == "versioned"
     assert policy.explain("cache/new.tmp").membership == "unversioned"
 
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     ignored = {
         path.relative_to(root).as_posix()
         for path in walker.iter_files(selection="ignored")
@@ -965,7 +965,7 @@ def test_subversion_incomplete_checkout_keeps_root_membership_known(tmp_path: Pa
         membership_aware=True,
     )
     assert policy.explain(".").membership == "versioned"
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     included = set(walker.iter_files(selection="included"))
     native_versioned_files = {
         root / relative
@@ -996,7 +996,7 @@ def test_subversion_walk_round_trips_control_character_paths(tmp_path: Path, top
     case = PATH_ROUND_TRIP_CASE
     root, environment, config_dir = _create_working_copy(tmp_path, case)
     policy = SubversionIgnorePolicy(root, config_dir=config_dir, environment=environment)
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     expected_ignored = set(case["expected_ignored_paths"])
 
     ignored = {
@@ -1084,7 +1084,7 @@ def test_sparse_empty_directory_keeps_its_native_ignore_property(
         environment=environment,
         membership_aware=True,
     )
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     svn = shutil.which("svn")
     assert svn is not None
 
@@ -1143,9 +1143,7 @@ def test_sparse_empty_directory_keeps_its_native_ignore_property(
     )
     subtree_walk_files = {
         path.relative_to(subtree_root).as_posix()
-        for path in IgnoreWalker(subtree_root, policy=subtree_policy).iter_files(
-            selection="all", topdown=topdown
-        )
+        for path in IgnoreWalker(subtree_policy).iter_files(selection="all", topdown=topdown)
     }
 
     assert not (root / "pkg" / "tracked.tmp").exists()
@@ -1217,7 +1215,7 @@ def test_sparse_immediates_retains_properties_on_depth_empty_child_directories(
     assert collapsed_child.membership is None
     assert not collapsed_child.ignored
 
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     all_files = {
         path.relative_to(root).as_posix()
         for path in walker.iter_files(selection="all")
@@ -1300,7 +1298,7 @@ def test_sparse_files_depth_collapses_unversioned_directory_but_keeps_walking(
     assert omitted_child.membership is None
     assert not omitted_child.ignored
 
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     all_files = {
         path.relative_to(root).as_posix()
         for path in walker.iter_files(selection="all")
@@ -1334,7 +1332,7 @@ def test_sparse_excluded_directory_is_a_walk_barrier_and_reports_incomplete_rule
     )
     root, environment, config_dir = _create_working_copy(tmp_path, case)
     policy = SubversionIgnorePolicy(root, config_dir=config_dir, environment=environment)
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     svn = shutil.which("svn")
     assert svn is not None
 
@@ -1401,7 +1399,7 @@ def test_sparse_excluded_directory_is_a_walk_barrier_and_reports_incomplete_rule
     assert "pkg/loose.tmp" not in membership_paths
     assert omitted_decision.membership is None
     assert not omitted_decision.discovery_complete
-    membership_walker = IgnoreWalker(root, policy=membership_policy)
+    membership_walker = IgnoreWalker(membership_policy)
     membership_files = {
         path.relative_to(root).as_posix()
         for path in membership_walker.iter_files(selection="all")
@@ -1494,7 +1492,7 @@ def test_subversion_walk_keeps_membership_separate_and_does_not_prune(
     subversion_policy: SubversionIgnorePolicy, topdown: bool
 ) -> None:
     root = subversion_policy.root
-    walker = IgnoreWalker(root, policy=subversion_policy)
+    walker = IgnoreWalker(subversion_policy)
     expected_all = {
         "tracked.tmp",
         "root.tmp",
@@ -1542,7 +1540,7 @@ def test_subversion_walk_stops_at_nested_working_copy_boundary(
     case = next(case for case in CASES if case["id"] == "svn.walk-nested-working-copy-boundary")
     root, environment, config_dir = _create_working_copy(tmp_path, case)
     policy = SubversionIgnorePolicy(root, config_dir=config_dir, environment=environment)
-    walker = IgnoreWalker(policy.root, policy=policy)
+    walker = IgnoreWalker(policy)
     nested_file = policy.root / "child" / "nested.txt"
 
     included = set(walker.iter_files(topdown=topdown))
@@ -1560,7 +1558,7 @@ def test_subversion_walk_follows_native_listed_externals(tmp_path: Path, topdown
     case = next(case for case in CASES if case["id"] == "svn.walk-descends-into-externals")
     root, environment, config_dir = _create_working_copy(tmp_path, case)
     policy = SubversionIgnorePolicy(root, config_dir=config_dir, environment=environment)
-    walker = IgnoreWalker(policy.root, policy=policy)
+    walker = IgnoreWalker(policy)
     native_status_files = {
         policy.root / relative
         for relative in case["expected_status_paths"]
@@ -1656,7 +1654,7 @@ def test_subversion_directory_external_membership_uses_its_own_status_scope(
     assert external_ignored.ignored
     assert external_ignored.membership == "unversioned"
 
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     native_status_files = {
         root / relative for relative in case["expected_status_paths"] if (root / relative).is_file()
     }
@@ -1683,7 +1681,7 @@ def test_subversion_walk_follows_scheme_relative_external(
     case = next(case for case in CASES if case["id"] == "svn.walk-scheme-relative-external")
     root, environment, config_dir = _create_working_copy(tmp_path, case, request)
     policy = SubversionIgnorePolicy(root, config_dir=config_dir, environment=environment)
-    walker = IgnoreWalker(policy.root, policy=policy)
+    walker = IgnoreWalker(policy)
     native_status_files = {
         policy.root / relative
         for relative in case["expected_status_paths"]

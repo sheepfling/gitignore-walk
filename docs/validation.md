@@ -36,7 +36,8 @@ tools. Git is needed for the tests that compare results against Git's own ignore
 
 1. Tests (`pytest tests -q`), including Git comparisons when Git is installed.
 2. Ruff lint (`ruff check .`) and formatting (`ruff format --check .`).
-3. Strict type checking (`pyright`).
+3. Strict type checking (`pyright`) and public API completeness
+   (`pyright --verifytypes gitignore_walk`).
 4. Markdown style (`rumdl check .`) and, when installed, repository policy
    (`python -m mdrepo check .`).
 5. Package validation: build a wheel and source archive, check both with Twine, install the wheel in
@@ -205,5 +206,5 @@ The 2026-11-07 run below predates the rumdl and mdrepo checks added to the share
 The portable matcher was compared directly with Git across the tested glob, character-class,
 escape, negation, nested-ignore, global-ignore, and info/exclude cases. This is broad differential
 coverage, not a proof of parity for every possible Git-ignore input. Portable mode intentionally
-does not read Git configuration or custom `core.excludesFile` paths; use `GitStandardPolicy` when
+does not read Git configuration or custom `core.excludesFile` paths; use `GitNativePolicy` when
 Git's configured behavior is required.

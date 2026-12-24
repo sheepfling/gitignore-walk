@@ -114,7 +114,7 @@ class FossilIgnorePolicy(IgnorePolicy):
         directories and paths absent from native inventory and the local filesystem stay unknown.
         """
         try:
-            self.root = Path(root).expanduser().resolve()
+            self.root: Path = Path(root).expanduser().resolve()
         except (OSError, RuntimeError) as error:
             raise ValueError(f"unable to resolve Fossil policy root: {error}") from error
         if not self.root.is_dir():
@@ -127,7 +127,7 @@ class FossilIgnorePolicy(IgnorePolicy):
         self.membership_aware = membership_aware
         excludes = _DEFAULT_INITIAL_EXCLUDES if initial_excludes is None else initial_excludes
         self._initial_excludes = tuple(item.replace("\\", "/").strip("/") for item in excludes)
-        self.workspace_root = _find_workspace_root(self.root)
+        self.workspace_root: Path = _find_workspace_root(self.root)
         self._load_patterns()
 
     def resolve_target(self, target: str | os.PathLike[str]) -> Path:

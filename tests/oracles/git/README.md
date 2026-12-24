@@ -17,7 +17,7 @@ and ripgrep 14.1.1 on Linux x86_64, with 94 assertions passed and one observatio
 input. This capture is native-client research evidence; it is not a test result for this package.
 
 The portable-policy suite currently compares 72 cases. Five Git-config, worktree, and tracked-file
-cases also have native-policy checks. `GitStandardPolicy` deliberately uses `--no-index`, so its
+cases also have native-policy checks. `GitNativePolicy` deliberately uses `--no-index`, so its
 tracked-path result describes rule matching; it does not predict index-aware `git check-ignore`
 output. The non-UTF-8 filename case runs on Linux and skips on macOS. The NUL-in-rule probe remains
 observation-only and is not emulated as a required behavior. Ripgrep's 16 scanner cases belong to a

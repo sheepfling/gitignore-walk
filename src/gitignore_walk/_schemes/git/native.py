@@ -63,7 +63,7 @@ class _PendingQuery:
     encoded_name: bytes
 
 
-class GitStandardPolicy(_GitIgnorePolicyBase):
+class GitNativePolicy(_GitIgnorePolicyBase):
     """Use Git's configured excludes and matching implementation explicitly.
 
     Requires Git and the root of a non-bare worktree. Global/system/local/worktree
@@ -96,7 +96,7 @@ class GitStandardPolicy(_GitIgnorePolicyBase):
         super().__init__(root, initial_excludes=initial_excludes)
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be finite and positive")
-        self.git_executable = os.fspath(git_executable)
+        self.git_executable: str = os.fspath(git_executable)
         self.timeout = timeout
         values = os.environ if environment is None else environment
         self._environment = {
@@ -107,7 +107,7 @@ class GitStandardPolicy(_GitIgnorePolicyBase):
         result = self._run(("rev-parse", "--show-toplevel"), accepted=(0,))
         worktree = Path(_decode_git_output(result.stdout.removesuffix(b"\n"))).resolve()
         if worktree != self.root:
-            raise ValueError("GitStandardPolicy root must be the Git worktree root")
+            raise ValueError("GitNativePolicy root must be the Git worktree root")
 
     def resolve_target(self, target: PathInput) -> Path:
         """Keep Git's pathname identity; never traverse an intermediate symlink."""
@@ -128,7 +128,7 @@ class GitStandardPolicy(_GitIgnorePolicyBase):
     def _walk_top(self, target: PathInput) -> Path:
         path = self.resolve_target(target)
         if path.is_symlink():
-            raise ValueError("GitStandardPolicy walks cannot start at a symlink")
+            raise ValueError("GitNativePolicy walks cannot start at a symlink")
         return path
 
     def explain(self, target: PathInput) -> IgnoreDecision:
@@ -245,12 +245,6 @@ class GitStandardPolicy(_GitIgnorePolicyBase):
         self, targets: Sequence[Path], snapshot: _IgnoreSnapshot
     ) -> list[IgnoreDecision]:
         return self.explain_many(targets)
-
-    def decision(self, *, target: Path, snapshot: _IgnoreSnapshot) -> IgnoreDecision:
-        """Implement the policy hook; Git loads its own ignore state per query."""
-        # The portable walker supplies a per-operation snapshot. Native Git loads its
-        # own rules per process; never pretend this is the portable snapshot contract.
-        return self.explain(target)
 
     def _run(
         self,

@@ -142,7 +142,7 @@ def test_sapling_membership_walker_matches_native_status(
     }
     assert all(decision.ignored for decision in decisions if decision.path.name.endswith(".tmp"))
 
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
 
     def walked(selection_name: Literal["included", "ignored", "all"]) -> set[str]:
         return {

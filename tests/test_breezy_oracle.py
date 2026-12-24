@@ -394,7 +394,7 @@ def test_breezy_walker_matches_captured_exception_parent_status(
         root,
         global_ignore_file=tmp_path / "config" / "breezy" / "ignore",
     )
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     tracked = {anchor.relative_to(root).as_posix()}
     included = {
         path.relative_to(root).as_posix()
@@ -470,7 +470,7 @@ def test_breezy_walker_matches_exception_pruning_captures(
         root,
         global_ignore_file=tmp_path / "config" / "breezy" / "ignore",
     )
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     tracked = {anchor.relative_to(root).as_posix()}
     included = {
         path.relative_to(root).as_posix()
@@ -544,7 +544,7 @@ def test_breezy_walker_matches_variable_exception_scope_captures(
     anchor = query.parent / ".oracle-walk-anchor"
     anchor.write_text("native walker anchor\n", encoding="utf-8")
     policy = BreezyIgnorePolicy(root, global_ignore_file=tmp_path / "missing-global-ignore")
-    walker = IgnoreWalker(root, policy=policy)
+    walker = IgnoreWalker(policy)
     tracked = {anchor.relative_to(root).as_posix()}
     included = {
         path.relative_to(root).as_posix()

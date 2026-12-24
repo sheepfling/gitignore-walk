@@ -57,8 +57,8 @@ class _GitIgnorePolicyBase(IgnorePolicy):
     ) -> None:
         if isinstance(initial_excludes, str):
             raise TypeError("pass initial_excludes as an iterable of rules")
-        self.matcher = DEFAULT_MATCHER if matcher is None else matcher
-        self.root = _resolve_root(root)
+        self.matcher: GitIgnoreMatcher[Any] = DEFAULT_MATCHER if matcher is None else matcher
+        self.root: Path = _resolve_root(root)
         self._initial_excludes: _LoadedIgnore[Any] = _LoadedIgnore(
             source="initial Git-ignore exclusions",
             spec=self.matcher.parse(initial_excludes, source="initial Git-ignore exclusions"),
@@ -82,7 +82,7 @@ class _GitIgnorePolicyBase(IgnorePolicy):
         return _GitIgnoreWalkSession(self)
 
 
-class GitIgnorePolicy(_GitIgnorePolicyBase):
+class GitPortablePolicy(_GitIgnorePolicyBase):
     """Evaluate repository ignore policy without invoking Git.
 
     The policy reads the conventional user-global ignore file when present, a discoverable
@@ -120,7 +120,7 @@ class GitIgnorePolicy(_GitIgnorePolicyBase):
         """Return the effective decision and matching policy source for one target."""
 
         resolved_target = self.resolve_target(target)
-        return self.decision(target=resolved_target, snapshot=_IgnoreSnapshot())
+        return self._decision(target=resolved_target, snapshot=_IgnoreSnapshot())
 
     def trace(self, target: PathInput) -> IgnoreTrace:
         """Return matching source rules and identify the effective overlay."""
@@ -189,11 +189,11 @@ class GitIgnorePolicy(_GitIgnorePolicyBase):
         validate_batch_size(batch_size)
         snapshot = _IgnoreSnapshot()
         yield from (
-            self.decision(target=self.resolve_target(target), snapshot=snapshot)
+            self._decision(target=self.resolve_target(target), snapshot=snapshot)
             for target in iter_targets(targets)
         )
 
-    def decision(self, *, target: Path, snapshot: _IgnoreSnapshot) -> IgnoreDecision:
+    def _decision(self, *, target: Path, snapshot: _IgnoreSnapshot) -> IgnoreDecision:
         """Evaluate a resolved target using an existing per-operation ignore snapshot."""
         relative = target.relative_to(self.root).as_posix()
         initial_match = _match_loaded_ignore(
@@ -229,7 +229,7 @@ class GitIgnorePolicy(_GitIgnorePolicyBase):
     def _decisions(
         self, targets: Sequence[Path], snapshot: _IgnoreSnapshot
     ) -> tuple[IgnoreDecision, ...]:
-        return tuple(self.decision(target=target, snapshot=snapshot) for target in targets)
+        return tuple(self._decision(target=target, snapshot=snapshot) for target in targets)
 
     def _walk_top(self, target: PathInput) -> Path:
         return self.resolve_target(target)
@@ -440,7 +440,7 @@ def is_gitignored(
     Ignore-file read and parse failures raise :class:`GitIgnoreError`.
     """
 
-    return GitIgnorePolicy(root).is_ignored(target)
+    return GitPortablePolicy(root).is_ignored(target)
 
 
 def _gitignore_path_decision(

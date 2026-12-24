@@ -63,6 +63,11 @@ class IgnoreDecision:
     diagnostics: tuple[IgnoreDiagnostic, ...] = ()
     membership: Literal["versioned", "unversioned"] | None = None
 
+    @property
+    def ignored_for_walk(self) -> bool:
+        """Apply membership to traversal without altering the rule match."""
+        return self.ignored and self.membership != "versioned"
+
 
 @dataclass(frozen=True, slots=True)
 class IgnoreTraceMatch:

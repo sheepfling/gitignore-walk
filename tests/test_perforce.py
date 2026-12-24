@@ -327,8 +327,7 @@ def test_perforce_client_view_filters_files_without_pruning_unmapped_directories
     policy = selection.policy
 
     selected = {
-        path.relative_to(workspace).as_posix()
-        for path in IgnoreWalker(workspace, policy=policy).iter_files()
+        path.relative_to(workspace).as_posix() for path in IgnoreWalker(policy).iter_files()
     }
 
     assert selected == {"main/visible.txt"}
@@ -391,7 +390,7 @@ def test_perforce_exceptions_keep_ignored_parent_traversable(tmp_path: Path, top
     assert policy.explain("build/keep").ignored is False
     assert policy.explain("build/drop").ignored is True
     assert policy.can_prune_ignored_directory(build, directory_decision) is False
-    selected = set(IgnoreWalker(root, policy=policy).iter_files(topdown=topdown))
+    selected = set(IgnoreWalker(policy).iter_files(topdown=topdown))
     assert keep in selected
     assert drop not in selected
 

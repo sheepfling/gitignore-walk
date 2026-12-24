@@ -243,7 +243,7 @@ def test_perforce_membership_matches_native_have_and_opened(
         assert decisions[-1].ignored is True
 
         for topdown in (True, False):
-            walker = IgnoreWalker(workspace, policy=policy)
+            walker = IgnoreWalker(policy)
             included = set(walker.iter_files(selection="included", topdown=topdown))
             ignored = set(walker.iter_files(selection="ignored", topdown=topdown))
             assert workspace / "cache" / "tracked.tmp" in included

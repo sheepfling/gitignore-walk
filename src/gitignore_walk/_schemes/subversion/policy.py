@@ -160,7 +160,7 @@ class SubversionIgnorePolicy(IgnorePolicy):
         ``[miscellany] global-ignores`` value in ``config_dir/config`` is read explicitly.
         """
         try:
-            self.root = Path(root).expanduser().resolve()
+            self.root: Path = Path(root).expanduser().resolve()
         except (OSError, RuntimeError) as error:
             raise ValueError(f"unable to resolve Subversion policy root: {error}") from error
         if not self.root.is_dir():
@@ -169,7 +169,7 @@ class SubversionIgnorePolicy(IgnorePolicy):
             raise ValueError("timeout must be finite and positive")
         self.svn_executable = svn_executable
         try:
-            self.config_dir = (
+            self.config_dir: Path | None = (
                 Path(config_dir).expanduser().resolve() if config_dir is not None else None
             )
         except (OSError, RuntimeError) as error:
@@ -199,7 +199,7 @@ class SubversionIgnorePolicy(IgnorePolicy):
                 path=str(marker),
             )
         try:
-            self.workspace_root = Path(root_node.text).resolve()
+            self.workspace_root: Path = Path(root_node.text).resolve()
         except (OSError, RuntimeError) as error:
             raise SubversionIgnoreError(
                 f"Unable to resolve Subversion working-copy root: {error}",
