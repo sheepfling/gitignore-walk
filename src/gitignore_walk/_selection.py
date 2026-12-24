@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, NoReturn, TypeAlias, TypeGuard, overload
 
+from ._paths import PathInput
 from ._schemes.git import GitIgnorePolicy, GitStandardPolicy
 from ._schemes.git.portable import _DEFAULT_INITIAL_EXCLUDES
 from ._util import is_windows
@@ -29,7 +30,7 @@ class PortablePolicyConfig:
 
     mode: Literal["portable"] = field(default="portable", init=False)
     initial_excludes: Sequence[str] = _DEFAULT_INITIAL_EXCLUDES
-    environment: Mapping[str, str] | None = None
+    environment: Mapping[str, str] | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,8 +47,8 @@ class GitPolicyConfig:
 
     mode: Literal["git"] = field(default="git", init=False)
     initial_excludes: Sequence[str] = _DEFAULT_INITIAL_EXCLUDES
-    git_executable: str = "git"
-    environment: Mapping[str, str] | None = None
+    git_executable: PathInput = "git"
+    environment: Mapping[str, str] | None = field(default=None, repr=False)
     timeout: float = 30.0
 
 
@@ -66,8 +67,8 @@ class PreferGitPolicyConfig:
 
     mode: Literal["prefer-git"] = field(default="prefer-git", init=False)
     initial_excludes: Sequence[str] = _DEFAULT_INITIAL_EXCLUDES
-    git_executable: str = "git"
-    environment: Mapping[str, str] | None = None
+    git_executable: PathInput = "git"
+    environment: Mapping[str, str] | None = field(default=None, repr=False)
     timeout: float = 30.0
 
 
@@ -232,7 +233,9 @@ def select_policy(
             cause = error.__cause__
             if not (
                 isinstance(cause, FileNotFoundError)
-                and _executable_missing(selected.git_executable, effective_environment, cause)
+                and _executable_missing(
+                    os.fspath(selected.git_executable), effective_environment, cause
+                )
             ):
                 raise
         else:

@@ -7,12 +7,14 @@ from ._ignore_file import (
 )
 from ._ignore_protocols import GitIgnoreMatcher
 from ._ignore_types import GitIgnoreMatch, GitIgnoreSpec
+from ._patterns import GitIgnorePattern
 from .native import GitStandardPolicy
 from .portable import GitIgnorePolicy, is_gitignored
 
 __all__ = [
     "GitIgnoreMatch",
     "GitIgnoreMatcher",
+    "GitIgnorePattern",
     "GitIgnorePolicy",
     "GitIgnoreSpec",
     "GitStandardPolicy",

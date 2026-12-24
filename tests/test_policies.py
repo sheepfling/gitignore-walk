@@ -187,6 +187,123 @@ class TestPolicyContract(RepositoryCase):
         assert trace.matches[0].line is None
 
     @pytest.mark.parametrize("native", [False, True])
+    def test_directory_negation_only_reopens_parent(self, native: bool) -> None:
+        if native:
+            self.init()
+        self.write(".gitignore", "*.log\n!src/\n")
+        log = self.write("src/debug.log")
+        plain = self.write("src/main.py")
+        policy = self.native() if native else GitIgnorePolicy(self.root)
+        assert policy.explain(log).pattern == "*.log"
+        assert policy.explain(plain).pattern is None
+        assert policy.trace(log).decision == policy.explain(log)
+        assert policy.is_ignored_many([log, plain]) == [True, False]
+        walker = IgnoreWalker(self.root, policy=policy)
+        assert list(walker.iter_files("src")) == [plain]
+        assert list(walker.iter_files("src", selection="ignored")) == [log]
+
+    def test_single_spec_resolves_each_parent_before_child(self) -> None:
+        for rules in (["*.log", "!src/"], ["src/", "!src/debug.log"]):
+            spec = parse_gitignore(rules, source="test")
+            assert matches_gitignore(spec, "src/debug.log", is_directory=False)
+
+    def test_reopened_parent_does_not_block_lower_priority_file_rule(self) -> None:
+        self.write(".git/info/exclude", "src/\n*.log\n")
+        self.write(".gitignore", "!src/\n")
+        plain = self.write("src/main.py")
+        policy = GitIgnorePolicy(self.root)
+        assert policy.explain(plain).pattern is None
+        assert policy.explain("src/debug.log").pattern == "*.log"
+
+    @pytest.mark.parametrize("native", [False, True])
+    def test_baseline_parent_blocks_child_negation(self, native: bool) -> None:
+        if native:
+            self.init()
+        target = self.write("src/debug.log")
+        rules = [".git", "src/", "!src/debug.log"]
+        factory = GitStandardPolicy if native else GitIgnorePolicy
+        policy = factory(self.root, initial_excludes=rules)
+        decision = policy.explain(target)
+        assert decision.ignored and decision.pattern == "src/"
+        assert policy.trace(target).decision == decision
+        walker = IgnoreWalker(self.root, policy=policy)
+        for topdown in (True, False):
+            included = set(walker.iter_files(topdown=topdown))
+            ignored = set(walker.iter_files(selection="ignored", topdown=topdown))
+            assert target in ignored and not included.intersection(ignored)
+            assert included | ignored == set(walker.iter_files(selection="all", topdown=topdown))
+        reopened = factory(self.root, initial_excludes=[*rules, "!src/"])
+        assert not reopened.is_ignored(target)
+        assert target in IgnoreWalker(self.root, policy=reopened).iter_files()
+
+    @pytest.mark.skipif(os.name == "nt", reason="Windows disallows colons in ordinary filenames")
+    def test_native_colon_names_are_literal(self) -> None:
+        self.init()
+        self.write(".gitignore", "*.log\nplain.txt\n")
+        log = self.write(":(literal)debug.log")
+        plain = self.write(":plain.txt")
+        policy = self.native()
+        assert policy.explain(log).pattern == "*.log"
+        assert policy.is_ignored_many([plain, log]) == [False, True]
+        assert set(IgnoreWalker(self.root, policy=policy).iter_files()) == {
+            plain,
+            self.root / ".gitignore",
+        }
+
+    @pytest.mark.parametrize("native", [False, True])
+    def test_negation_provenance(self, native: bool) -> None:
+        if native:
+            self.init()
+        self.write(".gitignore", "*.log\n")
+        self.write("src/.gitignore", "!keep.log\n")
+        policy = self.native() if native else GitIgnorePolicy(self.root)
+        target = "src/keep.log"
+        decision = policy.explain(target)
+        assert (decision.ignored, decision.pattern, decision.line) == (False, "!keep.log", 1)
+        assert decision.source and Path(decision.source).as_posix().endswith("src/.gitignore")
+        assert policy.explain_many([target]) == [decision]
+        trace = policy.trace(target)
+        assert trace.decision == decision
+        assert [m.pattern for m in trace.matches if m.effective] == ["!keep.log"]
+
+    def test_trace_omits_parent_negation_after_reinclusion(self) -> None:
+        self.write(".gitignore", "src/\n!src/\n")
+        self.write("src/.gitignore", "*.log\n")
+        policy = GitIgnorePolicy(self.root)
+        trace = policy.trace("src/debug.log")
+        assert [match.pattern for match in trace.matches] == ["*.log"]
+        assert trace.decision == policy.explain("src/debug.log")
+        assert trace.decision.ignored
+
+    @pytest.mark.parametrize("native", [False, True])
+    @pytest.mark.parametrize("topdown", [False, True])
+    def test_invalid_walk_start(self, native: bool, topdown: bool) -> None:
+        if native:
+            self.init()
+        policy = self.native() if native else GitIgnorePolicy(self.root)
+        walker = IgnoreWalker(self.root, policy=policy)
+        self.write("file.txt")
+        (self.root / "empty").mkdir()
+        assert list(walker.iter_files("empty")) == []
+        for top, expected in {"missing": FileNotFoundError, "file.txt": NotADirectoryError}.items():
+            with pytest.raises(expected):
+                list(walker.iter_files(top, topdown=topdown))
+            errors: list[OSError] = []
+            assert list(walker.walk(top, topdown=topdown, onerror=errors.append)) == []
+            assert len(errors) == 1 and isinstance(errors[0], expected)
+            assert Path(errors[0].filename) == self.root / top
+
+    @pytest.mark.parametrize("native", [False, True])
+    def test_batch_inputs(self, native: bool) -> None:
+        if native:
+            self.init()
+        policy = self.native() if native else GitIgnorePolicy(self.root)
+        with pytest.raises(TypeError, match="targets"):
+            policy.explain_many("a.log")
+        with pytest.raises(TypeError, match="batch_size"):
+            list(policy.iter_explain([], batch_size=True))
+
+    @pytest.mark.parametrize("native", [False, True])
     def test_batch_and_lazy_contract(self, native: bool) -> None:
         if native:
             self.init()
@@ -389,13 +506,11 @@ class TestPortable(RepositoryCase):
         assert not decision.diagnostics
         assert decision.source is not None
         assert str(self.root / ".gitignore") in decision.source
-        assert policy.explain(keep) == IgnoreDecision(
-            path=keep,
-            ignored=False,
-            scheme="git",
-            reason="no-matching-rule",
-            discovery_complete=True,
-        )
+        included = policy.explain(keep)
+        assert not included.ignored
+        assert included.pattern == "!keep.tmp"
+        assert included.line == 3 and included.scope == "."
+        assert included == policy.trace(keep).decision
         spec = parse_gitignore(["cache/"], source="test")
         assert matches_gitignore(spec, "cache", is_directory=True)
         assert not (matches_gitignore(spec, "cache", is_directory=False))
@@ -1170,8 +1285,10 @@ class TestPolicySelection(RepositoryCase):
     @pytest.mark.parametrize("returncode, stderr", [(128, b"bad config"), (0, b"warning")])
     def test_native_diagnostics_do_not_fall_back(self, returncode, stderr):
         result = subprocess.CompletedProcess([], returncode, b"", stderr)
-        with patch("subprocess.run", return_value=result), pytest.raises(GitIgnoreError):
+        with patch("subprocess.run", return_value=result), pytest.raises(GitIgnoreError) as caught:
             self.select(mode="prefer-git")
+        assert stderr.decode() not in str(caught.value)
+        assert caught.value.operation == "rev-parse"
 
     def test_explicit_home_precedes_windows_userprofile(self):
         profile = self.base / "different-profile"
