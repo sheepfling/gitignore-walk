@@ -2,98 +2,144 @@
 
 from __future__ import annotations
 
-import os
 import re
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Final, NamedTuple
+from functools import lru_cache
+from os import fsencode, fspath, sep
+from re import Pattern
+from typing import Final
+
+from ..._paths import PathInput, as_path
+from ..._validation import validate_line
+from ...errors import GitIgnoreParseError
 
 
 class _PatternSyntax:
     """Named symbols for the Git-ignore syntax markers handled by this parser."""
 
-    COMMENT: Final = "#"
-    NEGATION: Final = "!"
-    ANCHOR: Final = "/"
-    SEPARATOR: Final = "/"
-    ESCAPE: Final = "\\"
-    STAR: Final = "*"
-    QUESTION: Final = "?"
-    CLASS_START: Final = "["
-    CLASS_END: Final = "]"
-    CLASS_NEGATION: Final = "^"
-    SPACE: Final = " "
-
-
-class GitIgnorePatternError(ValueError):
-    """Raised when a Git-ignore pattern cannot be compiled."""
-
-    def __init__(self, message: str, *, line: int, pattern: str, reason: str) -> None:
-        super().__init__(message)
-        self.line = line
-        self.pattern = pattern
-        self.reason = reason
+    COMMENT: Final[str] = "#"
+    NEGATION: Final[str] = "!"
+    ANCHOR: Final[str] = "/"
+    SEPARATOR: Final[str] = "/"
+    ESCAPE: Final[str] = "\\"
+    STAR: Final[str] = "*"
+    QUESTION: Final[str] = "?"
+    CLASS_START: Final[str] = "["
+    CLASS_END: Final[str] = "]"
+    CLASS_NEGATION: Final[str] = "^"
+    SPACE: Final[str] = " "
 
 
 @dataclass(frozen=True, slots=True)
 class GitIgnorePattern:
-    """One parsed pattern, retaining its source spelling and compiled expression."""
+    """One active rule with its compiled expression and candidate index key.
+
+    Prefer `parse_gitignore` for construction. Direct inputs must describe the same
+    rule as `pattern`, including negation, scope and directory-only matching.
+    An omitted `first_literal` is derived from the rule.
+    """
 
     include: bool
     pattern: str
     source_line: int
     directory_only: bool
     basename_only: bool
-    expression: re.Pattern[bytes]
+    expression: Pattern[bytes]
     first_literal: str | None = None
 
-    def matches(self, relative: str | os.PathLike[str], *, is_directory: bool) -> bool:
-        """Return whether this rule matches a path relative to its ignore-file scope."""
+    def __post_init__(self) -> None:
+        validate_line(self.source_line)
+        rule = _compile_rule(self.pattern)
+        if rule is None or (
+            self.include is not rule.include
+            or self.directory_only is not rule.directory_only
+            or self.basename_only is not rule.basename_only
+            or self.expression != rule.expression
+            or (self.first_literal is not None and self.first_literal != rule.first_literal)
+        ):
+            raise ValueError("compiled pattern metadata must agree with the rule text")
+        object.__setattr__(self, "first_literal", rule.first_literal)
 
+    def matches(self, relative: PathInput, *, is_directory: bool) -> bool:
+        """Return whether this rule matches a path relative to its ignore-file scope."""
         path = normalize_relative_path(relative)
         if not path or path == ".":
             return False
-        parts = path.split(_PatternSyntax.SEPARATOR)
-        for index, component in enumerate(parts):
-            candidate_is_directory = index < len(parts) - 1 or is_directory
-            if self.directory_only and not candidate_is_directory:
-                continue
-            candidate = (
-                component
-                if self.basename_only
-                else _PatternSyntax.SEPARATOR.join(parts[: index + 1])
+        parts = path.split("/")
+        return any(
+            match_normalized_entry(
+                self, "/".join(parts[:end]), is_directory=end < len(parts) or is_directory
             )
-            if self.expression.fullmatch(os.fsencode(candidate)):
-                return True
+            for end in range(1, len(parts) + 1)
+        )
+
+    def matches_entry(self, path: PathInput, *, is_directory: bool) -> bool:
+        """Check one relative entry without testing its parents."""
+        normalized = normalize_relative_path(path)
+        return bool(normalized) and match_normalized_entry(
+            self, normalized, is_directory=is_directory
+        )
+
+
+def match_normalized_entry(pattern: GitIgnorePattern, path: str, *, is_directory: bool) -> bool:
+    """Match one normalized entry without inheriting a decision from a parent."""
+    if pattern.directory_only and not is_directory:
         return False
+    candidate = path.rpartition("/")[2] if pattern.basename_only else path
+    return pattern.expression.fullmatch(fsencode(candidate)) is not None
 
 
-class _CharacterClass(NamedTuple):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _CharacterClass:
     expression: str
     end_index: int
 
 
-def parse_pattern_line(line: str, *, source_line: int) -> GitIgnorePattern | None:
+def parse_pattern_line(line: str, *, source: str, source_line: int) -> GitIgnorePattern | None:
     """Parse one nonempty source line into a compiled pattern, if it is active."""
-
-    value = line.rstrip("\r\n")
-    if not value or value.startswith(_PatternSyntax.COMMENT):
+    source_pattern = _strip_unescaped_trailing_spaces(line.rstrip("\r\n"))
+    try:
+        rule = _compile_rule(source_pattern)
+    except re.error as error:
+        raise GitIgnoreParseError(
+            f"invalid Git-ignore pattern in {source}: line {source_line}: {error}",
+            source=source,
+            line=source_line,
+            pattern=source_pattern,
+            reason=str(error),
+        ) from error
+    if rule is None:
         return None
+    return GitIgnorePattern(
+        include=rule.include,
+        pattern=source_pattern,
+        source_line=source_line,
+        directory_only=rule.directory_only,
+        basename_only=rule.basename_only,
+        expression=rule.expression,
+        first_literal=rule.first_literal,
+    )
 
-    negated = value.startswith(_PatternSyntax.NEGATION)
-    if negated:
-        value = value[1:]
-    if not value:
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _CompiledRule:
+    include: bool
+    directory_only: bool
+    basename_only: bool
+    expression: Pattern[bytes]
+    first_literal: str | None
+
+
+# Parsing and constructor validation request the same immutable metadata back to back.
+# Retain only the most recent rule so validation need not compile it twice.
+@lru_cache(maxsize=1)
+def _compile_rule(pattern: str) -> _CompiledRule | None:
+    if pattern.startswith(_PatternSyntax.COMMENT):
         return None
-
-    value = _strip_unescaped_trailing_spaces(value)
-    if not value:
-        return None
-    source_pattern = f"{_PatternSyntax.NEGATION if negated else ''}{value}"
-
+    negated = pattern.startswith(_PatternSyntax.NEGATION)
+    value = pattern.removeprefix(_PatternSyntax.NEGATION)
     anchored = value.startswith(_PatternSyntax.ANCHOR)
-    if anchored:
-        value = value[1:]
+    value = value.removeprefix(_PatternSyntax.ANCHOR)
     directory_only = value.endswith(_PatternSyntax.SEPARATOR) and not _is_escaped(
         value, len(value) - 1
     )
@@ -101,24 +147,11 @@ def parse_pattern_line(line: str, *, source_line: int) -> GitIgnorePattern | Non
         value = value[:-1]
     if not value:
         return None
-
-    basename_only = not anchored and _PatternSyntax.SEPARATOR not in value
-    try:
-        expression = re.compile(_glob_to_regex(value).encode("utf-8", errors="surrogateescape"))
-    except re.error as error:
-        raise GitIgnorePatternError(
-            f"line {source_line}: {error}",
-            line=source_line,
-            pattern=source_pattern,
-            reason=str(error),
-        ) from error
-    return GitIgnorePattern(
+    return _CompiledRule(
         include=not negated,
-        pattern=source_pattern,
-        source_line=source_line,
         directory_only=directory_only,
-        basename_only=basename_only,
-        expression=expression,
+        basename_only=not anchored and _PatternSyntax.SEPARATOR not in value,
+        expression=re.compile(_glob_to_regex(value).encode("utf-8", errors="surrogateescape")),
         first_literal=_first_literal(value),
     )
 
@@ -153,7 +186,7 @@ def _is_escaped(value: str, index: int) -> bool:
     return backslashes % 2 == 1
 
 
-_begin_escape_group: Final = frozenset(
+_BEGIN_ESCAPE_GROUP: Final[frozenset[str]] = frozenset(
     {
         _PatternSyntax.ESCAPE,
         _PatternSyntax.STAR,
@@ -169,7 +202,7 @@ def _glob_to_regex(pattern: str) -> str:
     literal_start = 0
     while index < len(pattern):
         char = pattern[index]
-        if char not in _begin_escape_group:
+        if char not in _BEGIN_ESCAPE_GROUP:
             index += 1
             continue
         if literal_start < index:
@@ -229,7 +262,7 @@ def _character_class(pattern: str, start: int) -> _CharacterClass:
             break
         close += 1
     if close >= len(pattern):
-        return _CharacterClass(r"(?!)", len(pattern) - 1)
+        return _CharacterClass(expression="(?!)", end_index=len(pattern) - 1)
 
     content: list[str] = []
     index = content_start
@@ -249,19 +282,19 @@ def _character_class(pattern: str, start: int) -> _CharacterClass:
         else:
             content.append(char)
         index += 1
-    return _CharacterClass(f"(?!/)[{'^' if negate else ''}{''.join(content)}]", close)
+    return _CharacterClass(
+        expression=f"(?!/)[{'^' if negate else ''}{''.join(content)}]", end_index=close
+    )
 
 
-def normalize_relative_path(relative: str | os.PathLike[str]) -> str:
+def normalize_relative_path(relative: PathInput) -> str:
     """Normalize a relative ignore candidate to slash-separated form.
 
     Empty paths stay empty. Absolute paths, drive-qualified paths, and parent traversal are
     rejected so matching cannot escape the caller's policy root.
     """
-    value = os.fspath(Path(relative))
-    if os.sep == _PatternSyntax.ESCAPE:
-        value = value.replace(_PatternSyntax.ESCAPE, _PatternSyntax.SEPARATOR)
-    path = value
+    value = fspath(as_path(relative))
+    path = value.replace(sep, _PatternSyntax.SEPARATOR)
     if path.startswith("/") or re.match(r"^[A-Za-z]:", path):
         raise ValueError("path must be relative to the ignore-file scope")
     parts = path.split(_PatternSyntax.SEPARATOR)

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-# Internal built-in policy session hook; this is not a third-party plugin API.
-# pyright: reportPrivateUsage=false
 import os
 import stat
 from collections.abc import Callable, Generator, Iterator, Sequence
+
+# Internal built-in policy session hook; this is not a third-party plugin API.
+# pyright: reportPrivateUsage=false
+from errno import ENOTDIR
 from pathlib import Path
 from typing import Any, Literal, NamedTuple, cast
 
@@ -46,17 +48,19 @@ def _is_regular_entry(
     onerror: Callable[[OSError], object] | None,
 ) -> bool:
     try:
-        if path.is_symlink():
-            return False
-        mode = path.stat().st_mode
+        mode = path.lstat().st_mode
         if kind == "directory":
             return stat.S_ISDIR(mode)
-        return stat.S_ISREG(mode) and path.is_file()
+        return stat.S_ISREG(mode)
     except OSError as error:
         if onerror is not None:
             onerror(error)
             return False
-        raise GitIgnoreError(f"unable to inspect ignore-walk entry: {path}: {error}") from error
+        raise GitIgnoreError(
+            f"unable to inspect ignore-walk entry: {path}: {error}",
+            operation="inspect",
+            path=str(path),
+        ) from error
 
 
 class IgnoreWalker:
@@ -142,7 +146,15 @@ class IgnoreWalker:
         top_path = session.walk_top(self.root if top is None else top)
         if top_path != self.root and not session.should_descend_directory(top_path):
             return
-        if ignored is False and top_path != self.root and top_path.is_dir():
+        try:
+            if not stat.S_ISDIR(top_path.lstat().st_mode):
+                raise NotADirectoryError(ENOTDIR, os.strerror(ENOTDIR), str(top_path))
+        except OSError as error:
+            if onerror is None:
+                raise
+            onerror(error)
+            return
+        if ignored is False and top_path != self.root:
             top_decision = session.explain_many((top_path,))[0]
             if _is_policy_ignored(top_decision) and session.can_prune_ignored_directory(
                 top_path, top_decision

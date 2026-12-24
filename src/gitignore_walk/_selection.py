@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, NoReturn, TypeAlias, TypeGuard, overload
 
+from ._paths import PathInput
 from ._schemes.breezy import BreezyIgnorePolicy
 from ._schemes.darcs import DarcsBoringPolicy
 from ._schemes.fossil import FossilIgnorePolicy
@@ -37,7 +38,7 @@ class PortablePolicyConfig:
 
     mode: Literal["portable"] = field(default="portable", init=False)
     initial_excludes: Sequence[str] = _DEFAULT_INITIAL_EXCLUDES
-    environment: Mapping[str, str] | None = None
+    environment: Mapping[str, str] | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,8 +55,8 @@ class GitPolicyConfig:
 
     mode: Literal["git"] = field(default="git", init=False)
     initial_excludes: Sequence[str] = _DEFAULT_INITIAL_EXCLUDES
-    git_executable: str = "git"
-    environment: Mapping[str, str] | None = None
+    git_executable: PathInput = "git"
+    environment: Mapping[str, str] | None = field(default=None, repr=False)
     timeout: float = 30.0
 
 
@@ -74,8 +75,8 @@ class PreferGitPolicyConfig:
 
     mode: Literal["prefer-git"] = field(default="prefer-git", init=False)
     initial_excludes: Sequence[str] = _DEFAULT_INITIAL_EXCLUDES
-    git_executable: str = "git"
-    environment: Mapping[str, str] | None = None
+    git_executable: PathInput = "git"
+    environment: Mapping[str, str] | None = field(default=None, repr=False)
     timeout: float = 30.0
 
 
@@ -98,7 +99,7 @@ class MercurialPolicyConfig:
     ignore_files: Sequence[str | os.PathLike[str]] = ()
     read_client_config: bool = False
     hg_executable: str = "hg"
-    environment: Mapping[str, str] | None = None
+    environment: Mapping[str, str] | None = field(default=None, repr=False)
     timeout: float = 30.0
     initial_excludes: Sequence[str] = (".hg",)
     membership_aware: bool = False
@@ -130,7 +131,7 @@ class PerforcePolicyConfig:
 
     mode: Literal["perforce"] = field(default="perforce", init=False)
     p4ignore: str | None = None
-    environment: Mapping[str, str] | None = None
+    environment: Mapping[str, str] | None = field(default=None, repr=False)
     read_client_config: bool = False
     discover_client_workspace: bool = False
     client_view_aware: bool = False
@@ -159,7 +160,7 @@ class SubversionPolicyConfig:
     mode: Literal["subversion"] = field(default="subversion", init=False)
     svn_executable: str = "svn"
     config_dir: str | os.PathLike[str] | None = None
-    environment: Mapping[str, str] | None = None
+    environment: Mapping[str, str] | None = field(default=None, repr=False)
     timeout: float = 30.0
     membership_aware: bool = False
     global_ignores: Sequence[str] = ()
@@ -181,7 +182,7 @@ class FossilPolicyConfig:
 
     mode: Literal["fossil"] = field(default="fossil", init=False)
     fossil_executable: str = "fossil"
-    environment: Mapping[str, str] | None = None
+    environment: Mapping[str, str] | None = field(default=None, repr=False)
     timeout: float = 30.0
     membership_aware: bool = False
     initial_excludes: Sequence[str] = (".fslckout", "_FOSSIL_")
@@ -203,7 +204,7 @@ class BreezyPolicyConfig:
 
     mode: Literal["breezy"] = field(default="breezy", init=False)
     brz_executable: str = "brz"
-    environment: Mapping[str, str] | None = None
+    environment: Mapping[str, str] | None = field(default=None, repr=False)
     global_ignore_file: str | os.PathLike[str] | None = None
     timeout: float = 30.0
     membership_aware: bool = False
@@ -224,7 +225,7 @@ class DarcsPolicyConfig:
 
     mode: Literal["darcs"] = field(default="darcs", init=False)
     darcs_executable: str = "darcs"
-    environment: Mapping[str, str] | None = None
+    environment: Mapping[str, str] | None = field(default=None, repr=False)
     timeout: float = 30.0
     initial_excludes: Sequence[str] = ("_darcs",)
 
@@ -252,7 +253,7 @@ class SaplingPolicyConfig:
     """
 
     mode: Literal["sapling"] = field(default="sapling", init=False)
-    environment: Mapping[str, str] | None = None
+    environment: Mapping[str, str] | None = field(default=None, repr=False)
     initial_excludes: Sequence[str] | None = None
     global_excludes_file: str | os.PathLike[str] | None = None
     read_git_config: bool = False
@@ -287,7 +288,7 @@ class JujutsuPolicyConfig:
     """
 
     mode: Literal["jujutsu"] = field(default="jujutsu", init=False)
-    environment: Mapping[str, str] | None = None
+    environment: Mapping[str, str] | None = field(default=None, repr=False)
     initial_excludes: Sequence[str] = (".jj",)
     global_excludes_file: str | os.PathLike[str] | None = None
     read_git_config: bool = False
@@ -671,7 +672,9 @@ def select_policy(
             cause = error.__cause__
             if not (
                 isinstance(cause, FileNotFoundError)
-                and _executable_missing(selected.git_executable, effective_environment, cause)
+                and _executable_missing(
+                    os.fspath(selected.git_executable), effective_environment, cause
+                )
             ):
                 raise
         else:
