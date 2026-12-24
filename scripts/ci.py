@@ -566,18 +566,17 @@ def _oracle_hg(
     skip_trust: bool = False,
 ) -> int:
     """Delegate Mercurial matching, walking, trust, and sparse-refresh captures."""
-    oracle_root = project_root() / "tests" / "oracles" / "hg"
     for runner, capture_path, label in (
-        (oracle_root / "run.py", output, "Capture native Mercurial ignore observations"),
-        (oracle_root / "walk.py", walk_output, "Capture native Mercurial ignored-file walks"),
-        (oracle_root / "trust.py", trust_output, "Capture native Mercurial config trust behavior"),
+        ("tests.oracles.hg.run", output, "Capture native Mercurial ignore observations"),
+        ("tests.oracles.hg.walk", walk_output, "Capture native Mercurial ignored-file walks"),
+        ("tests.oracles.hg.trust", trust_output, "Capture native Mercurial config trust behavior"),
         (
-            oracle_root / "sparse_refresh.py",
+            "tests.oracles.hg.sparse_refresh",
             sparse_refresh_output,
             "Capture native Mercurial sparse-refresh membership",
         ),
     ):
-        if skip_trust and runner.name == "trust.py":
+        if skip_trust and runner == "tests.oracles.hg.trust":
             capture_path.parent.mkdir(parents=True, exist_ok=True)
             capture_path.write_text(
                 json.dumps(
@@ -599,7 +598,7 @@ def _oracle_hg(
             print("SKIPPED: Mercurial ownership probe (not selected)", flush=True)
             continue
         result = _run(
-            [sys.executable, str(runner), "--hg", executable, "--output", str(capture_path)],
+            [sys.executable, "-m", runner, "--hg", executable, "--output", str(capture_path)],
             label=label,
         )
         if result:
@@ -609,10 +608,9 @@ def _oracle_hg(
 
 def _oracle_svn(executable: str, svnadmin: str, output: Path) -> int:
     """Capture Subversion ignore rules and working-copy status transitions."""
-    oracle_dir = project_root() / "tests" / "oracles" / "svn"
     common = ["--svn", executable, "--svnadmin", svnadmin]
     result = _run(
-        [sys.executable, str(oracle_dir / "run.py"), *common, "--output", str(output)],
+        [sys.executable, "-m", "tests.oracles.svn.run", *common, "--output", str(output)],
         label="Capture native Subversion ignore observations",
     )
     if result:
@@ -621,7 +619,8 @@ def _oracle_svn(executable: str, svnadmin: str, output: Path) -> int:
     return _run(
         [
             sys.executable,
-            str(oracle_dir / "transitions.py"),
+            "-m",
+            "tests.oracles.svn.transitions",
             *common,
             "--output",
             str(transition_output),
@@ -639,11 +638,12 @@ def _oracle_svn_config(output: Path) -> int:
     output.parent.mkdir(parents=True, exist_ok=True)
     script = (
         "set -eu; apt-get update -qq; "
-        "DEBIAN_FRONTEND=noninteractive apt-get install -y -qq subversion python3 >/dev/null; "
+        "DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "
+        "subversion python3 python3-pydantic >/dev/null; "
         "mkdir -p /etc/subversion; "
         "printf '[miscellany]\\nglobal-ignores = *.system-only-hide\\n' "
         "> /etc/subversion/config; "
-        "PYTHONPATH=src python3 tests/oracles/svn/ambient_precedence.py "
+        "PYTHONPATH=src python3 -m tests.oracles.svn.ambient_precedence "
         f"--output {shlex.quote('/output/' + output.name)}"
     )
     return _run(
@@ -670,18 +670,25 @@ def _oracle_svn_config(output: Path) -> int:
 
 def _oracle_fossil(executable: str, output: Path, membership_output: Path) -> int:
     """Capture Fossil ignore behavior and membership transitions in isolated checkouts."""
-    runner = project_root() / "tests" / "oracles" / "fossil" / "run.py"
     result = _run(
-        [sys.executable, str(runner), "--fossil", executable, "--output", str(output)],
+        [
+            sys.executable,
+            "-m",
+            "tests.oracles.fossil.run",
+            "--fossil",
+            executable,
+            "--output",
+            str(output),
+        ],
         label="Capture native Fossil ignore-glob observations",
     )
     if result != 0:
         return result
-    membership_runner = project_root() / "tests" / "oracles" / "fossil" / "membership.py"
     return _run(
         [
             sys.executable,
-            str(membership_runner),
+            "-m",
+            "tests.oracles.fossil.membership",
             "--fossil",
             executable,
             "--output",
@@ -693,36 +700,68 @@ def _oracle_fossil(executable: str, output: Path, membership_output: Path) -> in
 
 def _oracle_brz(executable: str, output: Path) -> int:
     """Delegate Breezy behavior capture to its isolated, scheme-specific oracle runner."""
-    runner = project_root() / "tests" / "oracles" / "breezy" / "run.py"
     return _run(
-        [sys.executable, str(runner), "--brz", executable, "--output", str(output)],
+        [
+            sys.executable,
+            "-m",
+            "tests.oracles.breezy.run",
+            "--brz",
+            executable,
+            "--output",
+            str(output),
+        ],
         label="Capture native Breezy ignore observations",
     )
 
 
 def _oracle_darcs(executable: str, output: Path) -> int:
     """Delegate Darcs boring-file capture to its isolated native oracle runner."""
-    runner = project_root() / "tests" / "oracles" / "darcs" / "run.py"
     return _run(
-        [sys.executable, str(runner), "--darcs", executable, "--output", str(output)],
+        [
+            sys.executable,
+            "-m",
+            "tests.oracles.darcs.run",
+            "--darcs",
+            executable,
+            "--output",
+            str(output),
+        ],
         label="Capture native Darcs boring-file observations",
     )
 
 
 def _oracle_compat(sapling: str, jj: str, output: Path) -> int:
     """Delegate Git-compatible Sapling/Jujutsu probes to their disposable oracle runner."""
-    runner = project_root() / "tests" / "oracles" / "compat" / "run.py"
     return _run(
-        [sys.executable, str(runner), "--sl", sapling, "--jj", jj, "--output", str(output)],
+        [
+            sys.executable,
+            "-m",
+            "tests.oracles.compat.run",
+            "--sl",
+            sapling,
+            "--jj",
+            jj,
+            "--output",
+            str(output),
+        ],
         label="Capture Sapling/Jujutsu ignore compatibility modes",
     )
 
 
 def _oracle_p4(p4: str, p4d: str, output: Path) -> int:
     """Delegate P4IGNORE capture to its isolated, server-backed oracle runner."""
-    runner = project_root() / "tests" / "oracles" / "perforce" / "run.py"
     return _run(
-        [sys.executable, str(runner), "--p4", p4, "--p4d", p4d, "--output", str(output)],
+        [
+            sys.executable,
+            "-m",
+            "tests.oracles.perforce.run",
+            "--p4",
+            p4,
+            "--p4d",
+            p4d,
+            "--output",
+            str(output),
+        ],
         label="Capture native Perforce ignore observations",
     )
 

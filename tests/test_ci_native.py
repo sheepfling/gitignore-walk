@@ -463,7 +463,8 @@ def test_skipping_trust_records_skip_without_launching_probe(
     runners: list[str] = []
 
     def run(command: list[str], **_kwargs: object) -> int:
-        runners.append(Path(command[1]).name)
+        assert command[1] == "-m"
+        runners.append(command[2])
         return 0
 
     monkeypatch.setattr(ci, "_run", run)
@@ -480,7 +481,11 @@ def test_skipping_trust_records_skip_without_launching_probe(
         )
         == 0
     )
-    assert runners == ["run.py", "walk.py", "sparse_refresh.py"]
+    assert runners == [
+        "tests.oracles.hg.run",
+        "tests.oracles.hg.walk",
+        "tests.oracles.hg.sparse_refresh",
+    ]
     assert json.loads(trust.read_text())["status"] == "skipped"
 
 

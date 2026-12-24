@@ -227,7 +227,8 @@ The implementation is compared with captured Mercurial 7.2.4/macOS arm64, 7.0.1/
 x86_64, and 7.1.2/Windows Server 2025 x86_64 profiles for path matching and ignored-file walking.
 The Windows capture has five path skips and one symlink-dependent walk skip; those cases are not
 claimed as conformance. The four-profile corpus is still limited evidence, not full cross-platform
-certification. See the [oracle notes](../tests/oracles/hg/README.md) for exact results and limitations.
+certification. See the [reviewed profiles](../tests/oracles/hg/expected.json) and
+[reproduction steps](../tests/oracles/hg/README.md).
 
 ## Subversion
 
@@ -560,8 +561,7 @@ Conditional include support follows the configured Git executable's version. Git
 `.git` mode honors both; Jujutsu 0.47.1 does not honor either natively in colocated mode. With
 `read_git_config=True` and Git 2.56 or newer, the Jujutsu policy follows Git's resolved
 `core.excludesFile`, so those cases can differ from native Jujutsu. See the
-[compatibility oracle notes](../tests/oracles/compat/README.md) for versioned captures and exact
-results.
+[reviewed results by client version](../tests/oracles/compat/expected.json).
 
 The captured pattern matrix also covers directory-level negation barriers, child re-inclusion,
 workspace-root anchoring, and recursive `**`; both policy decisions and walker selections match the
@@ -572,8 +572,8 @@ Jujutsu changed how it reads in-tree `.gitignore` symlinks in version 0.46.0. Ca
 to the 0.46.0+ behavior. To match Jujutsu 0.45.1, set
 `follow_symlinked_gitignore=True` in `JujutsuPolicyConfig`; the read-only policy does not invoke
 `jj` to detect the client's version. The release change is documented in the
-[Jujutsu 0.46.0 notes](https://github.com/jj-vcs/jj/releases/tag/v0.46.0); the versioned native
-captures and reproduction command are in the [compatibility oracle notes](../tests/oracles/compat/README.md).
+[Jujutsu 0.46.0 notes](https://github.com/jj-vcs/jj/releases/tag/v0.46.0); see the
+[compatibility checks](../tests/oracles/compat/README.md) to reproduce the comparison.
 
 Enable Git system/user config discovery when you need the configured `core.excludesFile`:
 
@@ -595,8 +595,7 @@ read Git config. Both can query membership with `membership_aware=True`; Jujutsu
 without invoking the snapshotting status command. Git config discovery requires
 `read_git_config=True` and Git. The captured behavior covers Sapling 0.2.20261103 and
 Jujutsu 0.47.1 on macOS arm64 and Debian 13 Linux arm64/x86_64.
-The full native capture and limitations are in the
-[compatibility oracle notes](../tests/oracles/compat/README.md).
+See the [compatibility checks](../tests/oracles/compat/README.md) for the capture command.
 
 ## References
 

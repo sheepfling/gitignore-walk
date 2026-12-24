@@ -44,7 +44,7 @@ jobs:
             --output "$client_dir/$asset"
           echo "$digest  $client_dir/$asset" | shasum -a 256 --check
           tar -xzf "$client_dir/$asset" -C "$client_dir"
-          python tests/oracles/compat/run.py --jj "$client_dir/jj" --jj-only \
+          python -m tests.oracles.compat.run --jj "$client_dir/jj" --jj-only \
             --expect-jj-follows-symlink --output "$capture"
           python - "$capture" <<'PY'
           import json
@@ -120,7 +120,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/native"
           hg --version
-          python tests/oracles/hg/trust.py --hg "$(command -v hg)" \
+          python -m tests.oracles.hg.trust --hg "$(command -v hg)" \
             --output "$RUNNER_TEMP/native/hg-trust-6.7.2-ubuntu-24.04-x86_64.json"
           python - <<'PY'
           import json
@@ -150,7 +150,7 @@ jobs:
             --volume "$RUNNER_TEMP/native:/output" \
             --workdir /workspace \
             debian:13-slim \
-            bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq darcs python3 && python3 tests/oracles/darcs/run.py --output /output/darcs-oracle.json'
+            bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq darcs python3 && python3 -m tests.oracles.darcs.run --output /output/darcs-oracle.json'
           python -c "from pathlib import Path; from scripts.ci_native import inspect_capture; path = Path(r'$RUNNER_TEMP/native/darcs-oracle.json'); result = inspect_capture(path); print(result); raise SystemExit(not result['passed'])"
       - name: Enable ARM64 emulation for native oracles
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
@@ -171,7 +171,7 @@ jobs:
               --volume "$RUNNER_TEMP/native:/output" \
               --workdir /workspace \
               debian:13-slim \
-              bash -lc "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq subversion python3 && python3 tests/oracles/svn/transitions.py --svn /usr/bin/svn --svnadmin /usr/bin/svnadmin --output /output/svn-status-transitions-1.14.5-debian13-$profile.json"
+              bash -lc "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq subversion python3 && python3 -m tests.oracles.svn.transitions --svn /usr/bin/svn --svnadmin /usr/bin/svnadmin --output /output/svn-status-transitions-1.14.5-debian13-$profile.json"
           done
           python - <<'PY'
           import hashlib
@@ -207,11 +207,11 @@ jobs:
               set -e
               apt-get update -qq
               DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mercurial python3 python3-pydantic util-linux
-              su -s /bin/sh nobody -c "python3 tests/oracles/hg/run.py --output /tmp/hg-7.0.1-linux-x86_64.json"
+              su -s /bin/sh nobody -c "python3 -m tests.oracles.hg.run --output /tmp/hg-7.0.1-linux-x86_64.json"
               cp /tmp/hg-7.0.1-linux-x86_64.json /output/hg-7.0.1-linux-x86_64.json
-              PYTHONPATH=/workspace/src python3 tests/oracles/hg/trust.py --hg /usr/bin/hg \
+              PYTHONPATH=/workspace/src python3 -m tests.oracles.hg.trust --hg /usr/bin/hg \
                 --output /output/hg-trust-7.0.1-linux-x86_64.json
-              PYTHONPATH=/workspace/src python3 tests/oracles/hg/sparse_refresh.py --hg /usr/bin/hg \
+              PYTHONPATH=/workspace/src python3 -m tests.oracles.hg.sparse_refresh --hg /usr/bin/hg \
                 --output /output/hg-sparse-refresh-7.0.1-linux-x86_64.json
             '
           docker run --rm --platform linux/arm64 \
@@ -219,7 +219,7 @@ jobs:
             --volume "$RUNNER_TEMP/native:/output" \
             --workdir /workspace \
             debian:13-slim \
-            bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mercurial python3 util-linux && su -s /bin/sh nobody -c "python3 tests/oracles/hg/run.py --output /tmp/hg-7.0.1-linux-aarch64.json" && cp /tmp/hg-7.0.1-linux-aarch64.json /output/hg-7.0.1-linux-aarch64.json && PYTHONPATH=/workspace/src python3 tests/oracles/hg/trust.py --hg /usr/bin/hg --output /output/hg-trust-7.0.1-linux-aarch64.json && PYTHONPATH=/workspace/src python3 tests/oracles/hg/sparse_refresh.py --hg /usr/bin/hg --output /output/hg-sparse-refresh-7.0.1-linux-aarch64.json'
+            bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mercurial python3 util-linux && su -s /bin/sh nobody -c "python3 -m tests.oracles.hg.run --output /tmp/hg-7.0.1-linux-aarch64.json" && cp /tmp/hg-7.0.1-linux-aarch64.json /output/hg-7.0.1-linux-aarch64.json && PYTHONPATH=/workspace/src python3 -m tests.oracles.hg.trust --hg /usr/bin/hg --output /output/hg-trust-7.0.1-linux-aarch64.json && PYTHONPATH=/workspace/src python3 -m tests.oracles.hg.sparse_refresh --hg /usr/bin/hg --output /output/hg-sparse-refresh-7.0.1-linux-aarch64.json'
           python - <<'PY'
           import json
           import os
@@ -350,7 +350,7 @@ jobs:
             --volume "$RUNNER_TEMP/native:/output" \
             --workdir /workspace \
             debian:13-slim \
-            bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq darcs python3 && python3 tests/oracles/darcs/run.py --output /output/darcs-debian13-arm64.json'
+            bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq darcs python3 && python3 -m tests.oracles.darcs.run --output /output/darcs-debian13-arm64.json'
           python -c "from pathlib import Path; from scripts.ci_native import inspect_capture; path = Path(r'$RUNNER_TEMP/native/darcs-debian13-arm64.json'); result = inspect_capture(path); print(result); raise SystemExit(not result['passed'])"
       - name: Capture current Darcs 2.18.5 on Debian Sid
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
@@ -374,7 +374,7 @@ jobs:
                   arm64) arch=aarch64 ;;
                   *) exit 2 ;;
                 esac
-                python3 tests/oracles/darcs/run.py --output "/output/darcs-2.18.5-debian-sid-${arch}.json"
+                python3 -m tests.oracles.darcs.run --output "/output/darcs-2.18.5-debian-sid-${arch}.json"
                 PYTHONPATH=/workspace/src python3 -m tests.oracles.darcs.nested_repository_walk \
                   --output "/output/darcs-nested-repository-walk-2.18.5-debian-sid-${arch}.json" \
                   --container-image "$IMAGE"
@@ -449,7 +449,7 @@ jobs:
             --volume "$RUNNER_TEMP/native:/output" \
             --workdir /workspace \
             debian:13-slim \
-            bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git python3 xz-utils && mkdir -p /tmp/sapling /tmp/sapling-old /tmp/sapling-fix /tmp/jj && tar -xJf /clients/sapling-linux-arm64.tar.xz -C /tmp/sapling && tar -xJf /clients/sapling-0.2.20261028-linux-arm64.tar.xz -C /tmp/sapling-old && tar -xJf /clients/sapling-0.2.20261102-linux-arm64.tar.xz -C /tmp/sapling-fix && tar -xzf /clients/jj-linux-arm64.tar.gz -C /tmp/jj && python3 tests/oracles/compat/run.py --sl /tmp/sapling/sl --jj /tmp/jj/jj --output /output/sapling-0.2.20261103-jj-0.47.1-debian13-arm64.json && python3 tests/oracles/compat/run.py --sl /tmp/sapling-fix/sl --jj /tmp/jj/jj --output /output/sapling-0.2.20261102-jj-0.47.1-debian13-arm64.json && python3 tests/oracles/compat/run.py --sl /tmp/sapling-old/sl --jj /tmp/jj/jj --skip-sapling-pattern-mode sl --output /output/sapling-0.2.20261028-jj-0.47.1-debian13-arm64.json && python3 tests/oracles/compat/sapling_pattern_profile.py --sl /tmp/sapling-old/sl --output /output/sapling-0.2.20261028-sl-patterns-debian13-arm64.json && python3 tests/oracles/compat/run.py --workspace-boundary-only --sl /tmp/sapling/sl --jj /tmp/jj/jj --output /output/workspace-boundaries-sapling-0.2.20261103-jj-0.47.1-debian13-arm64.json && python3 tests/oracles/compat/run.py --linked-worktree-only --sl /tmp/sapling/sl --jj /tmp/jj/jj --output /output/linked-worktree-sapling-0.2.20261103-jj-0.47.1-debian13-arm64.json && python3 tests/oracles/compat/sapling_release_profiles.py --sl /tmp/sapling-old/sl --profile-version 0.2.20261028 --output /output/sapling-0.2.20261028-behavior-debian13-arm64.json && python3 tests/oracles/compat/sapling_release_profiles.py --sl /tmp/sapling-fix/sl --profile-version 0.2.20261102 --output /output/sapling-0.2.20261102-behavior-debian13-arm64.json && python3 tests/oracles/compat/sapling_release_profiles.py --sl /tmp/sapling/sl --profile-version 0.2.20261103 --output /output/sapling-0.2.20261103-behavior-debian13-arm64.json'
+            bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git python3 xz-utils && mkdir -p /tmp/sapling /tmp/sapling-old /tmp/sapling-fix /tmp/jj && tar -xJf /clients/sapling-linux-arm64.tar.xz -C /tmp/sapling && tar -xJf /clients/sapling-0.2.20261028-linux-arm64.tar.xz -C /tmp/sapling-old && tar -xJf /clients/sapling-0.2.20261102-linux-arm64.tar.xz -C /tmp/sapling-fix && tar -xzf /clients/jj-linux-arm64.tar.gz -C /tmp/jj && python3 -m tests.oracles.compat.run --sl /tmp/sapling/sl --jj /tmp/jj/jj --output /output/sapling-0.2.20261103-jj-0.47.1-debian13-arm64.json && python3 -m tests.oracles.compat.run --sl /tmp/sapling-fix/sl --jj /tmp/jj/jj --output /output/sapling-0.2.20261102-jj-0.47.1-debian13-arm64.json && python3 -m tests.oracles.compat.run --sl /tmp/sapling-old/sl --jj /tmp/jj/jj --skip-sapling-pattern-mode sl --output /output/sapling-0.2.20261028-jj-0.47.1-debian13-arm64.json && python3 -m tests.oracles.compat.sapling_pattern_profile --sl /tmp/sapling-old/sl --output /output/sapling-0.2.20261028-sl-patterns-debian13-arm64.json && python3 -m tests.oracles.compat.run --workspace-boundary-only --sl /tmp/sapling/sl --jj /tmp/jj/jj --output /output/workspace-boundaries-sapling-0.2.20261103-jj-0.47.1-debian13-arm64.json && python3 -m tests.oracles.compat.run --linked-worktree-only --sl /tmp/sapling/sl --jj /tmp/jj/jj --output /output/linked-worktree-sapling-0.2.20261103-jj-0.47.1-debian13-arm64.json && python3 -m tests.oracles.compat.sapling_release_profiles --sl /tmp/sapling-old/sl --profile-version 0.2.20261028 --output /output/sapling-0.2.20261028-behavior-debian13-arm64.json && python3 -m tests.oracles.compat.sapling_release_profiles --sl /tmp/sapling-fix/sl --profile-version 0.2.20261102 --output /output/sapling-0.2.20261102-behavior-debian13-arm64.json && python3 -m tests.oracles.compat.sapling_release_profiles --sl /tmp/sapling/sl --profile-version 0.2.20261103 --output /output/sapling-0.2.20261103-behavior-debian13-arm64.json'
           python - <<'PY'
           import json
           import os
@@ -619,7 +619,7 @@ jobs:
             --volume "$RUNNER_TEMP/native:/output" \
             --workdir /workspace \
             debian:13-slim \
-            bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git python3 xz-utils && mkdir -p /tmp/sapling /tmp/sapling-old /tmp/sapling-fix /tmp/jj /tmp/jj046 && tar -xJf /clients/sapling-linux-x64.tar.xz -C /tmp/sapling && tar -xJf /clients/sapling-0.2.20261028-linux-x64.tar.xz -C /tmp/sapling-old && tar -xJf /clients/sapling-0.2.20261102-linux-x64.tar.xz -C /tmp/sapling-fix && tar -xzf /clients/jj-linux-x64.tar.gz -C /tmp/jj && tar -xzf /clients/jj-0.46.0-linux-x64.tar.gz -C /tmp/jj046 && python3 tests/oracles/compat/run.py --sl /tmp/sapling/sl --jj /tmp/jj/jj --output /output/sapling-0.2.20261103-jj-0.47.1-debian13-x86_64.json && python3 tests/oracles/compat/run.py --sl /tmp/sapling-fix/sl --jj /tmp/jj/jj --output /output/sapling-0.2.20261102-jj-0.47.1-debian13-x86_64.json && python3 tests/oracles/compat/run.py --sl /tmp/sapling-old/sl --jj /tmp/jj/jj --skip-sapling-pattern-mode sl --output /output/sapling-0.2.20261028-jj-0.47.1-debian13-x86_64.json && python3 tests/oracles/compat/sapling_pattern_profile.py --sl /tmp/sapling-old/sl --output /output/sapling-0.2.20261028-sl-patterns-debian13-x86_64.json && python3 tests/oracles/compat/run.py --workspace-boundary-only --sl /tmp/sapling/sl --jj /tmp/jj/jj --output /output/workspace-boundaries-sapling-0.2.20261103-jj-0.47.1-debian13-x86_64.json && python3 tests/oracles/compat/run.py --jj /tmp/jj046/jj --jj-only --workspace-boundary-only --output /output/workspace-boundaries-jj-0.46.0-debian13-x86_64.json && python3 tests/oracles/compat/run.py --jj /tmp/jj046/jj --jj-only --output /output/jj-0.46.0-debian13-x86_64.json && python3 tests/oracles/compat/run.py --linked-worktree-only --sl /tmp/sapling/sl --jj /tmp/jj/jj --output /output/linked-worktree-sapling-0.2.20261103-jj-0.47.1-debian13-x86_64.json'
+            bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git python3 xz-utils && mkdir -p /tmp/sapling /tmp/sapling-old /tmp/sapling-fix /tmp/jj /tmp/jj046 && tar -xJf /clients/sapling-linux-x64.tar.xz -C /tmp/sapling && tar -xJf /clients/sapling-0.2.20261028-linux-x64.tar.xz -C /tmp/sapling-old && tar -xJf /clients/sapling-0.2.20261102-linux-x64.tar.xz -C /tmp/sapling-fix && tar -xzf /clients/jj-linux-x64.tar.gz -C /tmp/jj && tar -xzf /clients/jj-0.46.0-linux-x64.tar.gz -C /tmp/jj046 && python3 -m tests.oracles.compat.run --sl /tmp/sapling/sl --jj /tmp/jj/jj --output /output/sapling-0.2.20261103-jj-0.47.1-debian13-x86_64.json && python3 -m tests.oracles.compat.run --sl /tmp/sapling-fix/sl --jj /tmp/jj/jj --output /output/sapling-0.2.20261102-jj-0.47.1-debian13-x86_64.json && python3 -m tests.oracles.compat.run --sl /tmp/sapling-old/sl --jj /tmp/jj/jj --skip-sapling-pattern-mode sl --output /output/sapling-0.2.20261028-jj-0.47.1-debian13-x86_64.json && python3 -m tests.oracles.compat.sapling_pattern_profile --sl /tmp/sapling-old/sl --output /output/sapling-0.2.20261028-sl-patterns-debian13-x86_64.json && python3 -m tests.oracles.compat.run --workspace-boundary-only --sl /tmp/sapling/sl --jj /tmp/jj/jj --output /output/workspace-boundaries-sapling-0.2.20261103-jj-0.47.1-debian13-x86_64.json && python3 -m tests.oracles.compat.run --jj /tmp/jj046/jj --jj-only --workspace-boundary-only --output /output/workspace-boundaries-jj-0.46.0-debian13-x86_64.json && python3 -m tests.oracles.compat.run --jj /tmp/jj046/jj --jj-only --output /output/jj-0.46.0-debian13-x86_64.json && python3 -m tests.oracles.compat.run --linked-worktree-only --sl /tmp/sapling/sl --jj /tmp/jj/jj --output /output/linked-worktree-sapling-0.2.20261103-jj-0.47.1-debian13-x86_64.json'
           python - <<'PY'
           import json
           import os
@@ -740,7 +740,7 @@ jobs:
             --volume "$RUNNER_TEMP/native:/output" \
             --workdir /workspace \
             debian:13-slim \
-            bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git python3 >/dev/null && mkdir -p /tmp/jj-0.45.1 /tmp/jj-0.46.0 && tar -xzf /clients/jj-0.45.1-linux-x64.tar.gz -C /tmp/jj-0.45.1 && tar -xzf /clients/jj-0.46.0-linux-x64.tar.gz -C /tmp/jj-0.46.0 && python3 tests/oracles/compat/run.py --jj /tmp/jj-0.45.1/jj --jj-only --expect-jj-follows-symlink --output /output/jj-0.45.1-debian13-x86_64.json && python3 tests/oracles/compat/run.py --jj /tmp/jj-0.45.1/jj --symlink-only --expect-jj-follows-symlink --output /output/jj-0.45.1-debian13-x86_64-symlink.json && python3 tests/oracles/compat/run.py --jj /tmp/jj-0.46.0/jj --symlink-only --output /output/jj-0.46.0-debian13-x86_64-symlink.json'
+            bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git python3 >/dev/null && mkdir -p /tmp/jj-0.45.1 /tmp/jj-0.46.0 && tar -xzf /clients/jj-0.45.1-linux-x64.tar.gz -C /tmp/jj-0.45.1 && tar -xzf /clients/jj-0.46.0-linux-x64.tar.gz -C /tmp/jj-0.46.0 && python3 -m tests.oracles.compat.run --jj /tmp/jj-0.45.1/jj --jj-only --expect-jj-follows-symlink --output /output/jj-0.45.1-debian13-x86_64.json && python3 -m tests.oracles.compat.run --jj /tmp/jj-0.45.1/jj --symlink-only --expect-jj-follows-symlink --output /output/jj-0.45.1-debian13-x86_64-symlink.json && python3 -m tests.oracles.compat.run --jj /tmp/jj-0.46.0/jj --symlink-only --output /output/jj-0.46.0-debian13-x86_64-symlink.json'
           python - <<'PY'
           import json
           import os
@@ -792,7 +792,7 @@ jobs:
             NO_CURL=YesPlease NO_EXPAT=YesPlease NO_GETTEXT=YesPlease NO_TCLTK=YesPlease git
           tar -xJf "$client_dir/sapling-linux-x64.tar.xz" -C "$client_dir/sapling"
           tar -xzf "$client_dir/jj-linux-x64.tar.gz" -C "$client_dir/jj"
-          PATH="$source_dir:$PATH" python3 tests/oracles/compat/run.py \
+          PATH="$source_dir:$PATH" python3 -m tests.oracles.compat.run \
             --sl "$client_dir/sapling/sl" --jj "$client_dir/jj/jj" \
             --output "$RUNNER_TEMP/native/sapling-0.2.20261103-jj-0.47.1-git-2.56.0-debian13-x86_64.json"
           python - <<'PY'
@@ -873,7 +873,7 @@ jobs:
       - name: Capture Breezy source precedence on Linux x86_64
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: >-
-          python tests/oracles/breezy/source_precedence.py
+          python -m tests.oracles.breezy.source_precedence
           --output "$RUNNER_TEMP/native/brz-source-precedence-linux-x86_64-py312.json"
       - name: Check Breezy 3.3.11 on Debian 13
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
@@ -883,7 +883,7 @@ jobs:
             --volume "$RUNNER_TEMP/native:/output" \
             --workdir /workspace \
             debian@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 \
-            bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq brz=3.3.11-1 python3 && python3 tests/oracles/breezy/run.py --brz brz --output /output/brz-3.3.11-linux-x86_64-py313.json'
+            bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq brz=3.3.11-1 python3 && python3 -m tests.oracles.breezy.run --brz brz --output /output/brz-3.3.11-linux-x86_64-py313.json'
           python - <<'PY'
           import json
           import os
@@ -992,7 +992,7 @@ jobs:
           & $p4 -V
           if ($LASTEXITCODE -ne 0) { throw "Perforce p4 -V failed: $LASTEXITCODE" }
           $output = Join-Path $nativeDir 'p4-2026.1-windows-x86_64.json'
-          python tests/oracles/perforce/run.py --p4 $p4 --p4d $p4d --output $output
+          python -m tests.oracles.perforce.run --p4 $p4 --p4d $p4d --output $output
           if ($LASTEXITCODE -ne 0) {
             throw "Perforce 2026.1 Windows P4IGNORE capture found a mismatch: $LASTEXITCODE"
           }
@@ -1020,13 +1020,13 @@ jobs:
           & $hg --version
           if ($LASTEXITCODE -ne 0) { throw "Mercurial 7.2.4 --version failed: $LASTEXITCODE" }
           $policyOutput = Join-Path $nativeDir 'hg-7.2.4-windows-x86_64.json'
-          python tests/oracles/hg/run.py --hg $hg --output $policyOutput
+          python -m tests.oracles.hg.run --hg $hg --output $policyOutput
           if ($LASTEXITCODE -ne 0) { throw "Mercurial 7.2.4 policy capture failed: $LASTEXITCODE" }
           $walkOutput = Join-Path $nativeDir 'hg-walk-7.2.4-windows-x86_64.json'
-          python tests/oracles/hg/walk.py --hg $hg --output $walkOutput
+          python -m tests.oracles.hg.walk --hg $hg --output $walkOutput
           if ($LASTEXITCODE -ne 0) { throw "Mercurial 7.2.4 walk capture failed: $LASTEXITCODE" }
           $sparseOutput = Join-Path $nativeDir 'hg-sparse-refresh-7.2.4-windows-x86_64.json'
-          python tests/oracles/hg/sparse_refresh.py --hg $hg --output $sparseOutput
+          python -m tests.oracles.hg.sparse_refresh --hg $hg --output $sparseOutput
           if ($LASTEXITCODE -ne 0) { throw "Mercurial 7.2.4 sparse-refresh capture failed: $LASTEXITCODE" }
           @'
           import json
@@ -1113,7 +1113,7 @@ jobs:
           & $darcs --version
           if ($LASTEXITCODE -ne 0) { throw "Darcs --version failed: $LASTEXITCODE" }
           $output = Join-Path $nativeDir 'darcs-2.16.3-windows-x64.json'
-          python tests/oracles/darcs/run.py --darcs $darcs --output $output
+          python -m tests.oracles.darcs.run --darcs $darcs --output $output
           $captureExit = $LASTEXITCODE
           if ($captureExit -notin @(0, 1)) { throw "Darcs capture failed: $captureExit" }
           @'
@@ -1149,7 +1149,7 @@ jobs:
       - name: Capture Breezy source precedence on Windows x86_64
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: >-
-          python tests/oracles/breezy/source_precedence.py
+          python -m tests.oracles.breezy.source_precedence
           --output "$env:RUNNER_TEMP/native/brz-source-precedence-windows-x86_64-py312.json"
       - name: Capture Jujutsu on Windows
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
@@ -1207,22 +1207,22 @@ jobs:
           $jj045 = Join-Path $jj045Dir 'jj.exe'
           if (-not (Test-Path $jj045)) { throw "Jujutsu 0.45.1 executable was not found: $jj045" }
           $output = Join-Path $nativeDir 'jj-0.47.1-windows-x64.json'
-          python tests/oracles/compat/run.py --jj $jj --jj-only --output $output
+          python -m tests.oracles.compat.run --jj $jj --jj-only --output $output
           if ($LASTEXITCODE -ne 0) { throw "Jujutsu capture failed: $LASTEXITCODE" }
           $jj047Output = Join-Path $nativeDir 'jj-0.47.0-windows-x64.json'
-          python tests/oracles/compat/run.py --jj $jj047 --jj-only --output $jj047Output
+          python -m tests.oracles.compat.run --jj $jj047 --jj-only --output $jj047Output
           if ($LASTEXITCODE -ne 0) { throw "Jujutsu 0.47.0 capture failed: $LASTEXITCODE" }
           $middleOutput = Join-Path $nativeDir 'jj-0.46.0-windows-x64.json'
-          python tests/oracles/compat/run.py --jj $jj046 --jj-only --output $middleOutput
+          python -m tests.oracles.compat.run --jj $jj046 --jj-only --output $middleOutput
           if ($LASTEXITCODE -ne 0) { throw "Jujutsu 0.46.0 capture failed: $LASTEXITCODE" }
           $olderOutput = Join-Path $nativeDir 'jj-0.45.1-windows-x64.json'
-          python tests/oracles/compat/run.py --jj $jj045 --jj-only --expect-jj-follows-symlink --output $olderOutput
+          python -m tests.oracles.compat.run --jj $jj045 --jj-only --expect-jj-follows-symlink --output $olderOutput
           if ($LASTEXITCODE -ne 0) { throw "Jujutsu 0.45.1 capture failed: $LASTEXITCODE" }
           $boundaryOutput = Join-Path $nativeDir 'workspace-boundaries-jj-0.47.1-windows-x64.json'
-          python tests/oracles/compat/run.py --jj $jj --jj-only --workspace-boundary-only --output $boundaryOutput
+          python -m tests.oracles.compat.run --jj $jj --jj-only --workspace-boundary-only --output $boundaryOutput
           if ($LASTEXITCODE -ne 0) { throw "Jujutsu workspace-boundary capture failed: $LASTEXITCODE" }
           $linkedOutput = Join-Path $nativeDir 'linked-worktree-jj-0.47.1-windows-x64.json'
-          python tests/oracles/compat/run.py --jj $jj --jj-only --linked-worktree-only --output $linkedOutput
+          python -m tests.oracles.compat.run --jj $jj --jj-only --linked-worktree-only --output $linkedOutput
           if ($LASTEXITCODE -ne 0) { throw "Jujutsu linked-worktree capture failed: $LASTEXITCODE" }
           @'
           import json
@@ -1347,7 +1347,7 @@ jobs:
           $jj = Join-Path (Join-Path $clientDir 'jj') 'jj.exe'
           if (-not (Test-Path $jj)) { throw "Jujutsu executable was not found: $jj" }
           $output = Join-Path $nativeDir 'sapling-0.2.20261103-windows-x64.json'
-          python tests/oracles/compat/run.py --sl $sl --jj $jj --output $output
+          python -m tests.oracles.compat.run --sl $sl --jj $jj --output $output
           if ($LASTEXITCODE -ne 0) { throw "Sapling capture failed: $LASTEXITCODE" }
           @'
           import json
@@ -1411,7 +1411,7 @@ jobs:
           $jj = Join-Path (Join-Path $clientDir 'jj') 'jj.exe'
           if (-not (Test-Path $jj)) { throw "Jujutsu executable was not found: $jj" }
           $output = Join-Path $nativeDir 'sapling-0.2.20261028-jj-0.47.1-windows-x64.json'
-          python tests/oracles/compat/run.py --sl $sl --jj $jj --skip-sapling-pattern-mode sl --output $output
+          python -m tests.oracles.compat.run --sl $sl --jj $jj --skip-sapling-pattern-mode sl --output $output
           if ($LASTEXITCODE -ne 0) { throw "Sapling 0.2.20261028 capture failed: $LASTEXITCODE" }
           @'
           import json
@@ -1434,7 +1434,7 @@ jobs:
               print(case["id"], "candidate_matches=", case["candidate_matches"])
           '@ | python -
           $patternOutput = Join-Path $nativeDir 'sapling-0.2.20261028-sl-patterns-windows-x64.json'
-          python tests/oracles/compat/sapling_pattern_profile.py --sl $sl --output $patternOutput
+          python -m tests.oracles.compat.sapling_pattern_profile --sl $sl --output $patternOutput
           if ($LASTEXITCODE -ne 0) { throw "Sapling legacy .sl pattern probe failed to capture: $LASTEXITCODE" }
           @'
           import json
@@ -1477,13 +1477,13 @@ jobs:
           $sl = Join-Path $saplingDir 'Sapling\sl.exe'
           if (-not (Test-Path $sl)) { throw "Sapling executable was not found: $sl" }
           $output = Join-Path $nativeDir 'sapling-0.2.20261102-behavior-windows-x64.json'
-          python tests/oracles/compat/sapling_release_profiles.py `
+          python -m tests.oracles.compat.sapling_release_profiles `
             --sl $sl --profile-version 0.2.20261102 --output $output
           if ($LASTEXITCODE -ne 0) { throw "Sapling fix-release capture failed: $LASTEXITCODE" }
           $jj = Join-Path (Join-Path $clientDir 'jj') 'jj.exe'
           if (-not (Test-Path $jj)) { throw "Jujutsu executable was not found: $jj" }
           $fullOutput = Join-Path $nativeDir 'sapling-0.2.20261102-jj-0.47.1-windows-x64.json'
-          python tests/oracles/compat/run.py --sl $sl --jj $jj --output $fullOutput
+          python -m tests.oracles.compat.run --sl $sl --jj $jj --output $fullOutput
           if ($LASTEXITCODE -ne 0) { throw "Sapling/Jujutsu fix-release capture failed: $LASTEXITCODE" }
           @'
           import json
@@ -1521,7 +1521,7 @@ jobs:
       - name: Check Windows Registry and INI precedence
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: >-
-          python tests/oracles/svn/windows_registry.py
+          python -m tests.oracles.svn.windows_registry
           --allow-registry-mutation
           --output "$env:RUNNER_TEMP/native/svn-windows-registry.json"
       - name: Probe Breezy default Windows ignore-file location
@@ -1529,7 +1529,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP/native" | Out-Null
-          python tests/oracles/breezy/windows_default_config.py `
+          python -m tests.oracles.breezy.windows_default_config `
             --allow-user-config-mutation `
             --output "$env:RUNNER_TEMP/native/brz-windows-default-config.json"
       - uses: actions/upload-artifact@v4

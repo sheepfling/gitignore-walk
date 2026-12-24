@@ -11,28 +11,16 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-try:
-    from .run import (
-        _expand_ignored_paths,
-        _prepare_sapling_oracle_home,
-        _run,
-        _sapling_status_paths,
-        _version,
-        _write_extended_pattern_probes,
-        _write_files,
-        _write_pattern_probes,
-    )
-except ImportError:  # pragma: no cover - direct script execution from the repository root
-    from run import (
-        _expand_ignored_paths,
-        _prepare_sapling_oracle_home,
-        _run,
-        _sapling_status_paths,
-        _version,
-        _write_extended_pattern_probes,
-        _write_files,
-        _write_pattern_probes,
-    )
+from .run import (
+    _expand_ignored_paths,
+    _prepare_sapling_oracle_home,
+    _run,
+    _sapling_status_paths,
+    _version,
+    _write_extended_pattern_probes,
+    _write_files,
+    _write_pattern_probes,
+)
 
 
 def _capture_probe(

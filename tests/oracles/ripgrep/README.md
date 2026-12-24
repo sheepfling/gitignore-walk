@@ -1,17 +1,16 @@
-# ripgrep scanner research
+# Ripgrep scanner checks
 
-The profile names below are keys in [expected.json](expected.json).
-Native CI stores full captures as run artifacts.
+Compare the [research inventory](research_cases.json) with
+[reviewed scanner results](expected.json). This is an offline comparison.
 
-`research_cases.json` imports the 16 scanner cases from the implementation research handoff. It
-classifies source precedence, repository discovery, hidden-file selection, parent pruning, and scan
-root boundaries. Every case is explicitly scoped to ripgrep's scanner behavior; these rules are not
-part of Git-ignore policy or the VCS selection API.
+Run from the repository root.
 
-The pinned native capture is `rg-14.1.1-linux-x86_64.json`: ripgrep 14.1.1 on Linux x86_64,
-with all 16 assertions passing. `tests/schemes/git/test_ripgrep_research.py` checks that the
-imported inventory matches the captured expected and observed paths. The package does
-not implement ripgrep's scanning policy.
+```sh
+python -m pytest -q tests/schemes/git/test_ripgrep_research.py
+```
 
-A scanner policy remains a separate, opt-in product feature. The current project only records this
-research evidence; no scanner API, command-line behavior, or Git policy fallback is added here.
+Hidden-file selection, scan roots and repository discovery belong to the
+scanner. Keep these observations separate from Git ignore-rule expectations.
+
+See the [fixture workflow](../../../docs/validation.md#native-fixtures-and-generated-output)
+for capture locations and review steps.

@@ -17,10 +17,26 @@ discovery and native client costs are outside the measurement.
 ## Native fixtures and generated output
 
 Keep reviewed case inputs and regression expectations in `tests/oracles/<scheme>/`.
-Each `expected.json` maps historical profile names to the observations the tests check.
+The shared [Expectations model](../tests/oracles/expectations.py) validates each
+`expected.json`. It maps profile names to the observations the tests check.
 The names identify the client, release and platform. In a profile’s `cases` list, a string
 references an identical observation in `shared_cases`. Keep differing observations inline.
-`tests/oracles/expectations.py` resolves IDs in order and fails on a missing reference.
+The model rejects unknown references and duplicate case IDs within a profile.
+Scheme tests check the meaning of backend-specific fields.
+
+```python
+from tests.oracles.expectations import ORACLES, Expectations
+
+source = ORACLES / "darcs" / "expected.json"
+fixtures = Expectations.from_json(source.read_bytes())
+profiles = fixtures.expanded()
+compact_json = fixtures.to_json()
+```
+
+Use `expanded()` for comparisons and `to_json()` for serialization. These helpers
+preserve escaped bytes in Unix filenames. Run `python -m pytest -q tests/test_expectations.py`
+to check every reviewed profile without a native client.
+
 For a new regression, add its input and the relevant observed fields, including any
 platform-specific skips. Run the affected tests offline and compare against a fresh
 native capture before accepting a change in behavior.

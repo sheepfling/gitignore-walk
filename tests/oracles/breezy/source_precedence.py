@@ -10,10 +10,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-try:
-    from .run import _capture_profile_name, _invoke, capture
-except ImportError:  # pragma: no cover - direct script execution from the repository root
-    from run import _capture_profile_name, _invoke, capture
+from .run import _capture_profile_name, _invoke, capture
 
 SOURCE_PRECEDENCE_CASES = {
     "brz.global-ignore-over-local-ignore": "*.tmp",

@@ -15,7 +15,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from run import _config_text, _query_skip_reason, _symlink_is_directory, _write_files
+from .run import _config_text, _query_skip_reason, _symlink_is_directory, _write_files
 
 
 def _expected_paths(case: Mapping[str, Any], field: str) -> list[str]:

@@ -5,14 +5,12 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from tests.oracles.expectations import ORACLES
+from tests.oracles.expectations import ORACLES, load_profiles
 
 INVENTORY_PATH = ORACLES / "ripgrep" / "research_cases.json"
 INVENTORY: dict[str, Any] = json.loads(INVENTORY_PATH.read_text(encoding="utf-8"))
 CASES: list[dict[str, Any]] = INVENTORY["cases"]
-CAPTURE: dict[str, Any] = json.loads(
-    INVENTORY_PATH.with_name("expected.json").read_text(encoding="utf-8")
-)["rg-14.1.1-linux-x86_64.json"]
+CAPTURE = load_profiles(INVENTORY_PATH.parent)["rg-14.1.1-linux-x86_64.json"]
 
 
 def test_ripgrep_research_inventory_matches_native_capture() -> None:
