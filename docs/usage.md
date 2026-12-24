@@ -113,6 +113,13 @@ The `selection` parameter accepts these `WalkSelection` values:
 | `"ignored"`  | Select ignored entries             |
 | `"all"`      | Traverse without ignore filtering  |
 
+On a stable tree with the same starting directory, no manual pruning and no scan errors,
+every regular file in `all` belongs to exactly one of `included` and `ignored`. A file under
+a safely pruned directory belongs to `ignored` even when its own name matches no rule.
+For example, a Breezy rule for `cache` can hide `cache/notes.txt`. A Breezy exception that
+reopens the directory allows the walker to evaluate its children individually.
+Use `policy.explain(path)` to inspect the direct decision and `iter_files()` for file selection.
+
 For top-down unfiltered or unignored walks, modify `dir_names` to prevent descent:
 
 ```python

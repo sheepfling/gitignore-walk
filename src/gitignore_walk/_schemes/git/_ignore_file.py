@@ -24,14 +24,16 @@ class RegexMatcher:
     """The bundled, supported Python-regex matcher and portable default.
 
     Attributes:
+        case_sensitive: Require exact ASCII case when matching path bytes.
         name: Stable identifier reported for this matcher backend.
     """
 
     name: str = "regex"
+    case_sensitive: bool = True
 
     def parse(self, lines: Iterable[str], *, source: str) -> GitIgnoreSpec:
         """Parse ignore-file lines into the bundled `GitIgnoreSpec`."""
-        return parse_gitignore(lines, source=source)
+        return parse_gitignore(lines, source=source, case_sensitive=self.case_sensitive)
 
     def match(
         self,
@@ -60,10 +62,13 @@ def _as_match(pattern: GitIgnorePattern | None, source: str) -> GitIgnoreMatch |
 DEFAULT_MATCHER: Final = RegexMatcher()
 
 
-def parse_gitignore(lines: Iterable[str], *, source: str) -> GitIgnoreSpec:
+def parse_gitignore(
+    lines: Iterable[str], *, source: str, case_sensitive: bool = True
+) -> GitIgnoreSpec:
     """Compile ignore lines in order, preserving one-based line numbers.
 
     Args:
+        case_sensitive: Require exact ASCII case when matching path bytes.
         lines: Individual rules, including any comments and blank lines.
         source: A label identifying the input in diagnostics.
 
@@ -77,7 +82,9 @@ def parse_gitignore(lines: Iterable[str], *, source: str) -> GitIgnoreSpec:
     for source_line, line in enumerate(lines, start=1):
         if source_line == 1:
             line = line.removeprefix("\ufeff")
-        pattern = parse_pattern_line(line, source=source, source_line=source_line)
+        pattern = parse_pattern_line(
+            line, source=source, source_line=source_line, case_sensitive=case_sensitive
+        )
         if pattern is not None:
             patterns.append(pattern)
     return GitIgnoreSpec(tuple(patterns))

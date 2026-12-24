@@ -496,8 +496,8 @@ def test_subversion_ignored_directory_keeps_descendant_rules_and_membership_dist
         for path in walker.iter_files(selection="included", topdown=topdown)
         if ".svn" not in path.relative_to(root).parts
     }
-    assert ignored == set()
-    assert included == {"cache/a.tmp", "cache/nested/b.txt", "visible.txt"}
+    assert ignored == {"cache/a.tmp", "cache/nested/b.txt"}
+    assert included == {"visible.txt"}
 
 
 @pytest.mark.parametrize("topdown", [True, False])
@@ -1489,7 +1489,7 @@ def test_subversion_explicit_config_dir_replaces_ambient_user_config(
 
 
 @pytest.mark.parametrize("topdown", [True, False])
-def test_subversion_walk_keeps_membership_separate_and_does_not_prune(
+def test_subversion_walk_prunes_native_ignored_directories(
     subversion_policy: SubversionIgnorePolicy, topdown: bool
 ) -> None:
     root = subversion_policy.root
@@ -1512,7 +1512,6 @@ def test_subversion_walk_keeps_membership_separate_and_does_not_prune(
     included = {
         "visible.txt",
         "case.only",
-        "ignored.tmp/child.txt",
         "pkg/child.tmp",
         "pkg/keep.tmp",
         "pkg/visible.txt",

@@ -35,6 +35,10 @@ for runnable Git and Mercurial examples.
 
 ### Added
 
+- Portable Git supports explicit ASCII case-insensitive matching with `case_sensitive=False`.
+  Perforce and Sapling follow workspace case behavior.
+- Ignored walks include files beneath safely pruned directories. Subversion uses native status
+  to distinguish ignored directories from versioned directories with matching names.
 - Scheme-neutral policy and traversal contracts with typed, explicit selection for Git, Mercurial,
   Subversion, Perforce, Fossil, Breezy, Darcs, Sapling, and Jujutsu.
 - Initial portable Mercurial `.hgignore` evaluation for regexp, glob, rootglob, `include`, and

@@ -23,7 +23,7 @@ from ..._policy import (
     validate_batch_size,
 )
 from ..._util import is_windows
-from ._ignore_file import DEFAULT_MATCHER, match_ignore_entry
+from ._ignore_file import DEFAULT_MATCHER, RegexMatcher, match_ignore_entry
 from ._ignore_file import match_gitignore_file as _match_loaded_ignore
 from ._ignore_loader import load_gitignore as _load_gitignore
 from ._ignore_protocols import GitIgnoreMatch, GitIgnoreMatcher
@@ -104,8 +104,13 @@ class GitPortablePolicy(_GitIgnorePolicyBase):
         initial_excludes: Iterable[str] = DEFAULT_INITIAL_EXCLUDES,
         matcher: GitIgnoreMatcher[Any] | None = None,
         environment: Mapping[str, str] | None = None,
+        case_sensitive: bool = True,
     ) -> None:
-        """Create a portable policy rooted at ``root`` with optional baseline rules and matcher."""
+        """Match ASCII case exactly by default. A custom matcher owns its case behavior."""
+        if not case_sensitive:
+            if matcher is not None:
+                raise ValueError("configure case sensitivity on the custom matcher instead")
+            matcher = RegexMatcher(case_sensitive=False)
         super().__init__(root, initial_excludes=initial_excludes, matcher=matcher)
         metadata = _find_repository_metadata(self.root)
         self._repository_root = self.root if metadata is None else metadata.root
@@ -429,6 +434,8 @@ def _ancestor_directories(*, root: Path, target: Path) -> tuple[Path, ...]:
 def is_gitignored(
     root: PathInput,
     target: PathInput,
+    *,
+    case_sensitive: bool = True,
 ) -> bool:
     """Return whether ``target`` is ignored by the portable policy rooted at ``root``.
 
@@ -440,7 +447,7 @@ def is_gitignored(
     Ignore-file read and parse failures raise :class:`GitIgnoreError`.
     """
 
-    return GitPortablePolicy(root).is_ignored(target)
+    return GitPortablePolicy(root, case_sensitive=case_sensitive).is_ignored(target)
 
 
 def _gitignore_path_decision(

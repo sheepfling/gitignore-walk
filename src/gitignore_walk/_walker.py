@@ -61,8 +61,8 @@ class IgnoreWalker:
 
         Select included entries by default, ignored entries with ``selection="ignored"``, or both
         with ``selection="all"``. Symlinks and special files are always omitted. An ignored-only
-        walk still traverses unignored directories to find ignored descendants. For included walks,
-        ``dir_names`` may include ignored directories when the policy cannot safely prune them.
+        walk includes files under safely pruned directories and searches unignored parents.
+        Included walks retain ignored directories when the policy cannot prune them safely.
         If a policy reports membership, known versioned entries are selected as included even when
         their ignore rules match. The policy decision itself remains unchanged.
 
@@ -87,12 +87,23 @@ class IgnoreWalker:
                 raise
             onerror(error)
             return
-        if ignored is False and top_path != self.root:
-            top_decision = session.explain_many((top_path,))[0]
-            if top_decision.ignored_for_walk and session.can_prune_ignored_directory(
-                top_path, top_decision
+        # If inclusion can skip a whole subtree, its files belong to the ignored
+        # selection even when individual basenames do not match a rule.
+        excluded_subtrees: set[Path] = set()
+        if ignored is not None and top_path != self.root:
+            ancestors = [top_path]
+            for parent in top_path.parents:
+                if parent == self.root:
+                    break
+                ancestors.append(parent)
+            if any(
+                decision.ignored_for_walk
+                and session.can_prune_ignored_directory(decision.path, decision)
+                for decision in session.explain_many(reversed(ancestors))
             ):
-                return
+                if not ignored:
+                    return
+                excluded_subtrees.add(top_path)
 
         # A pending path needs scanning. A completed row is emitted after its children.
         stack: list[Path | IgnoreWalkEntry] = [top_path]
@@ -121,7 +132,10 @@ class IgnoreWalker:
                 onerror(error)
                 continue
 
-            if ignored is None:
+            if ignored is None or current in excluded_subtrees:
+                if ignored:
+                    excluded_subtrees.remove(current)
+                    excluded_subtrees.update(directories.values())
                 row = IgnoreWalkEntry(current, list(directories), list(files))
             else:
                 batch = session.explain_many([*directories.values(), *files.values()])
@@ -131,13 +145,15 @@ class IgnoreWalker:
                 selected_dirs: list[str] = []
                 for name in list(directories):
                     decision = next(decisions)
-                    if decision.ignored_for_walk is ignored or (
-                        not ignored
-                        and not session.can_prune_ignored_directory(directories[name], decision)
+                    if decision.ignored_for_walk and session.can_prune_ignored_directory(
+                        directories[name], decision
                     ):
+                        if not ignored:
+                            del directories[name]
+                            continue
+                        excluded_subtrees.add(directories[name])
+                    if not ignored or decision.ignored_for_walk:
                         selected_dirs.append(name)
-                    elif not ignored:
-                        del directories[name]
                 selected_files = [
                     name
                     for name, decision in zip(files, decisions, strict=True)

@@ -49,7 +49,7 @@ class GitIgnorePattern:
 
     def __post_init__(self) -> None:
         validate_line(self.source_line)
-        rule = _compile_rule(self.pattern)
+        rule = _compile_rule(self.pattern, not (self.expression.flags & re.IGNORECASE))
         if rule is None or (
             self.include is not rule.include
             or self.directory_only is not rule.directory_only
@@ -95,11 +95,13 @@ class _CharacterClass:
     end_index: int
 
 
-def parse_pattern_line(line: str, *, source: str, source_line: int) -> GitIgnorePattern | None:
+def parse_pattern_line(
+    line: str, *, source: str, source_line: int, case_sensitive: bool = True
+) -> GitIgnorePattern | None:
     """Parse one nonempty source line into a compiled pattern, if it is active."""
     source_pattern = _strip_unescaped_trailing_spaces(line.rstrip("\r\n"))
     try:
-        rule = _compile_rule(source_pattern)
+        rule = _compile_rule(source_pattern, case_sensitive)
     except re.error as error:
         raise GitIgnoreParseError(
             f"invalid Git-ignore pattern in {source}: line {source_line}: {error}",
@@ -133,7 +135,7 @@ class _CompiledRule:
 # Parsing and constructor validation request the same immutable metadata back to back.
 # Retain only the most recent rule so validation need not compile it twice.
 @lru_cache(maxsize=1)
-def _compile_rule(pattern: str) -> _CompiledRule | None:
+def _compile_rule(pattern: str, case_sensitive: bool) -> _CompiledRule | None:
     if pattern.startswith(_PatternSyntax.COMMENT):
         return None
     negated = pattern.startswith(_PatternSyntax.NEGATION)
@@ -151,7 +153,10 @@ def _compile_rule(pattern: str) -> _CompiledRule | None:
         include=not negated,
         directory_only=directory_only,
         basename_only=not anchored and _PatternSyntax.SEPARATOR not in value,
-        expression=re.compile(_glob_to_regex(value).encode("utf-8", errors="surrogateescape")),
+        expression=re.compile(
+            _glob_to_regex(value).encode("utf-8", errors="surrogateescape"),
+            0 if case_sensitive else re.IGNORECASE,
+        ),
         first_literal=_first_literal(value),
     )
 

@@ -213,3 +213,90 @@ def test_invalid_membership(
 def test_missing_workspace(tmp_path: Path, config: PolicyConfig) -> None:
     with pytest.raises(ValueError, match=r"no .* found"):
         config.select(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("config", "marker"),
+    [
+        (PerforcePolicyConfig(environment={}), ".p4ignore"),
+        (SaplingPolicyConfig(environment={}), ".gitignore"),
+    ],
+)
+def test_workspace_case_matching(tmp_path: Path, config: PolicyConfig, marker: str) -> None:
+    if isinstance(config, SaplingPolicyConfig):
+        (tmp_path / ".sl").mkdir()
+    (tmp_path / marker).write_text("*.tmp\ncache/\n", encoding="utf-8")
+    (tmp_path / "UPPER.TMP").touch()
+    (tmp_path / "CACHE").mkdir()
+    insensitive = (tmp_path / "upper.tmp").exists()
+    policy = config.select(tmp_path).policy
+    assert policy.is_ignored("UPPER.TMP") is insensitive
+    assert policy.is_ignored("CACHE/file") is insensitive
+    assert policy.is_ignored("missing.tmp")
+    assert not policy.is_ignored("other.txt")
+
+
+@pytest.mark.parametrize(
+    ("config", "marker"),
+    [
+        (BreezyPolicyConfig(environment={}), ".bzr"),
+        (DarcsPolicyConfig(), "_darcs"),
+        (FossilPolicyConfig(), ".fslckout"),
+        (JujutsuPolicyConfig(environment={}), ".jj"),
+        (MercurialPolicyConfig(), ".hg"),
+        (PerforcePolicyConfig(environment={}), None),
+        (SaplingPolicyConfig(environment={}), ".sl"),
+        (SubversionPolicyConfig(), ".svn"),
+    ],
+)
+def test_file_selections_partition_walk(
+    tmp_path: Path, config: PolicyConfig, marker: str | None
+) -> None:
+    if marker:
+        (tmp_path / marker).mkdir()
+    child = tmp_path / "cache" / "inside.txt"
+    child.parent.mkdir()
+    child.touch()
+    visible = tmp_path / "visible.txt"
+    visible.touch()
+    # Exercise real local rules. Supply only the native client observations.
+    for name in (".gitignore", ".bzrignore", ".p4ignore"):
+        (tmp_path / name).write_text("cache\n", encoding="utf-8")
+    (tmp_path / ".hgignore").write_text("syntax: glob\ncache\n", encoding="utf-8")
+
+    def run(
+        command: list[str], **kwargs: object
+    ) -> CompletedProcess[bytes] | CompletedProcess[str]:
+        if command[0] == "darcs":
+            return CompletedProcess(
+                command, 0, "a ./visible.txt" if "whatsnew" in command else "", ""
+            )
+        if command[0] == "svn":
+            if "info" in command:
+                output = (
+                    f"<info><entry><wc-info><wcroot-abspath>{tmp_path}"
+                    "</wcroot-abspath></wc-info></entry></info>"
+                ).encode()
+            elif "status" in command:
+                output = (
+                    b'<status><target><entry path="cache">'
+                    b'<wc-status item="ignored"/></entry></target></status>'
+                )
+            else:
+                output = (
+                    b'<properties><target path=".">'
+                    b'<property name="svn:ignore">cache</property></target></properties>'
+                )
+        else:
+            assert command[0] in ("fossil", "brz")
+            output = b"cache"
+        return CompletedProcess(command, 0, output, b"")
+
+    with patch("subprocess.run", run):
+        walker = IgnoreWalker(config.select(tmp_path).policy)
+        for topdown in (True, False):
+            included = set(walker.iter_files(topdown=topdown))
+            ignored = set(walker.iter_files(topdown=topdown, selection="ignored"))
+            assert visible in included and child in ignored
+            assert included.isdisjoint(ignored)
+            assert included | ignored == set(walker.iter_files(topdown=topdown, selection="all"))

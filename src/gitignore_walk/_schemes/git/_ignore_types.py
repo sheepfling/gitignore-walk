@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from re import IGNORECASE
 from types import MappingProxyType
 from typing import Generic, TypeVar
 
@@ -39,7 +40,14 @@ class GitIgnoreSpec:
             if pattern.first_literal is None:
                 fallback.append(pattern)
             else:
-                groups.setdefault(pattern.first_literal, []).append(pattern)
+                initial = pattern.first_literal
+                groups.setdefault(initial, []).append(pattern)
+                if (
+                    pattern.expression.flags & IGNORECASE
+                    and initial.isascii()
+                    and initial.isalpha()
+                ):
+                    groups.setdefault(initial.swapcase(), []).append(pattern)
         object.__setattr__(
             self,
             "_first_character_groups",

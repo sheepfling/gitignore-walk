@@ -577,3 +577,17 @@ def test_breezy_policy_matches_captured_candidate(
     assert policy.explain(query).ignored is case["expected_candidate"]
     if "expected_winning_pattern" in case:
         assert policy.trace(query).decision.pattern == case["expected_winning_pattern"]
+
+
+@pytest.mark.parametrize("topdown", [True, False])
+def test_pruned_descendants_belong_to_ignored_walk(breezy_root: Path, topdown: bool) -> None:
+    (breezy_root / ".bzrignore").write_text("cache\n", encoding="utf-8")
+    child = breezy_root / "cache" / "deep" / "plain.txt"
+    child.parent.mkdir(parents=True)
+    child.touch()
+    policy = BreezyIgnorePolicy(breezy_root, environment={})
+    assert not policy.explain(child).ignored
+    walker = IgnoreWalker(policy)
+    for top in (breezy_root, child.parent.parent, child.parent):
+        assert child not in walker.iter_files(top, topdown=topdown)
+        assert child in walker.iter_files(top, topdown=topdown, selection="ignored")

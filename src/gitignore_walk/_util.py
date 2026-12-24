@@ -11,6 +11,29 @@ def is_windows() -> bool:
     return os.name == "nt"
 
 
+def is_case_sensitive(root: Path) -> bool:
+    """Probe an existing entry without creating files or changing workspace metadata."""
+    try:
+        with os.scandir(root) as entries:
+            for entry in entries:
+                alternate = entry.name.swapcase()
+                if alternate != entry.name and entry.name.isascii():
+                    return not os.path.samestat(
+                        (root / entry.name).lstat(), (root / alternate).lstat()
+                    )
+    except FileNotFoundError:
+        return True
+    except OSError:
+        pass
+    # Empty or unreadable roots have no usable child name.
+    try:
+        if root.name and root.name.swapcase() != root.name:
+            return not root.samefile(root.with_name(root.name.swapcase()))
+    except OSError:
+        return True
+    return not is_windows()
+
+
 def lexical_target_path(root: Path, target: str | os.PathLike[str]) -> Path:
     """Return a normalized absolute target path without following symbolic links."""
     target_path = Path(target).expanduser()

@@ -24,6 +24,7 @@ from ..._policy import (
     iter_targets,
     validate_batch_size,
 )
+from ..._util import is_case_sensitive
 from .errors import PerforceIgnoreError
 
 _DEFAULT_IGNORE_FILES = (".p4ignore", "p4ignore.txt")
@@ -282,6 +283,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
                 f"caller root {self.root} is outside Perforce client root {self.workspace_root}",
                 operation="workspace",
             )
+        self._case_sensitive = is_case_sensitive(self.workspace_root)
         self._read_client_config = read_client_config and p4ignore is None
         if client_view_aware and not discover_client_workspace:
             raise ValueError("client_view_aware requires discover_client_workspace=True")
@@ -727,7 +729,9 @@ class PerforceIgnorePolicy(IgnorePolicy):
                 pattern = pattern[1:]
             basename_only = not root_anchored and "/" not in pattern and "**" not in pattern
             try:
-                expression = re.compile(_glob_to_regex(pattern))
+                expression = re.compile(
+                    _glob_to_regex(pattern), 0 if self._case_sensitive else re.IGNORECASE | re.ASCII
+                )
             except re.error as error:
                 raise PerforceIgnoreError(
                     f"Invalid Perforce pattern at {source}:{line_number}: {error}",

@@ -72,6 +72,7 @@ class _SvnPropertySnapshot:
     versioned_paths: frozenset[Path] = frozenset()
     unversioned_paths: frozenset[Path] = frozenset()
     excluded_roots: frozenset[Path] = frozenset()
+    ignored_paths: frozenset[Path] = frozenset()
     discovery_complete: bool = True
     diagnostics: tuple[IgnoreDiagnostic, ...] = ()
 
@@ -109,7 +110,16 @@ class _SubversionWalkSession:
         return self._policy.should_select_file(target)
 
     def can_prune_ignored_directory(self, target: Path, decision: IgnoreDecision) -> bool:
-        return self._policy.can_prune_ignored_directory(target, decision)
+        # A property match alone cannot distinguish an ignored unversioned
+        # directory from a versioned directory whose children remain visible.
+        return (
+            decision.ignored_for_walk
+            and any(
+                target in snapshot.ignored_paths
+                for snapshot in (self._snapshot, *self._external_snapshots)
+            )
+            and not any(root.is_relative_to(target) for root in self._external_roots)
+        )
 
 
 class SubversionIgnorePolicy(IgnorePolicy):
@@ -321,9 +331,8 @@ class SubversionIgnorePolicy(IgnorePolicy):
         return tuple(dict.fromkeys(rules))
 
     def can_prune_ignored_directory(self, target: Path, decision: IgnoreDecision) -> bool:
-        """Keep descending because rule matches do not establish versioned membership."""
-        del target, decision
-        return False
+        """Confirm pruning with native status, preserving listed externals."""
+        return self._open_walk().can_prune_ignored_directory(target, decision)
 
     def should_descend_directory(self, target: Path) -> bool:
         """Descend into native-listed externals but stop at unrelated nested working copies."""
@@ -496,18 +505,25 @@ class SubversionIgnorePolicy(IgnorePolicy):
                 operation="status",
                 path=str(query_root),
             ) from error
+        ignored_paths: set[Path] = set()
         for entry in status_document.findall("./target/entry"):
             status = entry.find("wc-status")
-            if status is None or status.attrib.get("switched") != "true":
+            if status is None:
+                continue
+            switched = status.get("switched") == "true"
+            if not switched and status.get("item") != "ignored":
                 continue
             relative = entry.attrib.get("path", ".").replace("\\", "/")
             relative_path = Path(relative)
-            if relative_path.is_absolute() or ".." in relative_path.parts:
+            if relative_path.is_absolute() or relative_path.drive or ".." in relative_path.parts:
                 raise SubversionIgnoreError(
-                    "Subversion returned a switched path outside the working copy.",
+                    "Subversion returned a status path outside the working copy.",
                     operation="status",
                     path=relative,
                 )
+            if not switched:
+                ignored_paths.add(query_root / relative_path)
+                continue
             switched_path = relative_path.as_posix() if relative not in ("", ".") else "."
             inherited_output = self._run(
                 ("proplist", "--xml", "--verbose", "--show-inherited-props", switched_path),
@@ -570,6 +586,7 @@ class SubversionIgnorePolicy(IgnorePolicy):
             versioned_paths=versioned_paths,
             unversioned_paths=unversioned_paths,
             excluded_roots=frozenset(excluded_roots),
+            ignored_paths=frozenset(ignored_paths),
             discovery_complete=runtime_ignores.discovery_complete,
             diagnostics=runtime_ignores.diagnostics,
         )

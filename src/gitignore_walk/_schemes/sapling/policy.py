@@ -21,7 +21,7 @@ from ..._policy import (
     iter_targets,
     validate_batch_size,
 )
-from ..._util import lexical_target_path
+from ..._util import is_case_sensitive, lexical_target_path
 from ..git._configuration import resolve_core_excludes_file
 from ..git.portable import (
     GitPortablePolicy,
@@ -92,7 +92,12 @@ class SaplingIgnorePolicy(GitPortablePolicy):
             if initial_excludes is None
             else initial_excludes
         )
-        super().__init__(caller_root, environment=environment, initial_excludes=excludes)
+        super().__init__(
+            caller_root,
+            environment=environment,
+            initial_excludes=excludes,
+            case_sensitive=is_case_sensitive(workspace_root),
+        )
         self._allow_symlinked_gitignore = storage == "sl"
         self._workspace_marker = ".sl" if storage == "sl" else ".git"
         self.workspace_root: Path = workspace_root

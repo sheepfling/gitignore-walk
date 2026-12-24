@@ -692,6 +692,8 @@ class TestPortable(RepositoryCase):
         assert {metadata, nested_marker} <= ignored
         all_files = set(walker.iter_files(selection="all", topdown=topdown))
         assert {metadata, nested_marker, normal} <= all_files
+        assert selected.isdisjoint(ignored)
+        assert selected | ignored == all_files
         assert list(walker.iter_files(self.root / ".git")) == []
         assert metadata in set(walker.iter_files(self.root / ".git", selection="all"))
 
@@ -1394,7 +1396,9 @@ class TestPolicySelection(RepositoryCase):
 
     def test_selection_config_repr_withholds_environment(self) -> None:
         for config in (GitPortablePolicyConfig, GitNativePolicyConfig, GitPreferNativePolicyConfig):
-            assert "sensitive" not in repr(config(environment={"TOKEN": "sensitive"}))
+            assert "secret-test-token" not in repr(
+                config(environment={"TOKEN": "secret-test-token"})
+            )
 
     def test_explicit_home_precedes_windows_userprofile(self):
         profile = self.base / "different-profile"
@@ -1473,3 +1477,21 @@ def test_walk_rejects_missing_decisions(tmp_path: Path, monkeypatch: pytest.Monk
     monkeypatch.setattr(NonPruningPolicy, "explain_many", lambda self, targets: [])
     with pytest.raises(ValueError, match="exactly one decision per target"):
         list(IgnoreWalker(NonPruningPolicy(tmp_path)).walk())
+
+
+def test_portable_case_matching_preserves_rule_order_and_spelling(tmp_path: Path) -> None:
+    (tmp_path / ".gitignore").write_text(
+        "cache/\n*.TMP\n!Keep.tmp\nkEEP.TMP\n[ab].dat\n", encoding="utf-8"
+    )
+    assert not GitPortablePolicy(tmp_path, environment={}).is_ignored("CACHE/file")
+    config = GitPortablePolicyConfig(environment={}, case_sensitive=False)
+    policy = config.select(tmp_path).policy
+    assert policy.is_ignored("CACHE/file")
+    assert policy.is_ignored("A.DAT")
+    assert policy.is_ignored(".GIT/config")
+    decision = policy.explain("Keep.tmp")
+    assert (decision.ignored, decision.pattern, decision.line) == (True, "kEEP.TMP", 4)
+    assert policy.trace("Keep.tmp").decision == decision
+    assert is_gitignored(tmp_path, "CACHE/child", case_sensitive=False)
+    with pytest.raises(ValueError, match="custom matcher"):
+        GitPortablePolicy(tmp_path, matcher=policy.matcher, case_sensitive=False)

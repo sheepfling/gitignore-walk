@@ -11,6 +11,23 @@ Import individual policy modules to load only the implementation you use.
 Git is the primary backend. All other schemes are experimental. Their examples describe
 the tested client versions and known limitations.
 
+## Who evaluates the rules?
+
+Only Git offers a choice of two independent matchers. Other clients supply different pieces of
+the decision. Enabling membership checks does not switch matchers.
+
+| Policy              | Rule evaluation                     | Native client role                                            |
+| ------------------- | ----------------------------------- | ------------------------------------------------------------- |
+| Git portable        | Local Git patterns                  | None                                                          |
+| Git native          | Git                                 | Runs `git check-ignore` after baseline exclusions             |
+| Mercurial           | Local glob and regex rules          | Optional configuration and membership                         |
+| Subversion          | Local property and runtime globs    | Reads properties, working-copy status and externals           |
+| Perforce            | Local P4IGNORE patterns             | Optional configuration, workspace, client view and membership |
+| Fossil              | SQLite GLOB                         | Reads effective settings and optional membership              |
+| Breezy              | Local globs, exceptions and regexes | Supplies defaults, regex version and optional membership      |
+| Darcs               | Darcs                               | Reports managed files and add candidates                      |
+| Sapling and Jujutsu | Local Git-compatible patterns       | Optional membership and Git configuration discovery           |
+
 ## Git
 
 Use the same policy for decisions and traversal. Configure `initial_excludes` and any
@@ -28,6 +45,13 @@ not require a repository.
 
 The matcher evaluates the patterns itself without launching Git. It intentionally does not
 interpret Git configuration such as custom `core.excludesFile` paths or conditional includes.
+
+Portable matching is case-sensitive by default. For example, `*.tmp` leaves `REPORT.TMP`
+visible. Use `GitPortablePolicy(".", case_sensitive=False)` to match ASCII letters in either
+case, including directory names and baseline exclusions. The same option works on
+`GitPortablePolicyConfig`, `is_gitignored`, `parse_gitignore` and `RegexMatcher`. A custom
+matcher controls its own case handling. Choose `GitNativePolicy` to honor Git's
+`core.ignoreCase` setting automatically.
 
 ### Git-native matching
 
@@ -193,7 +217,11 @@ and ignored entries are treated as unversioned. The live status-transition test 
 A file below an obstructed directory can still be reached by filesystem traversal even though native
 status omits it; its membership stays unknown. In sparse working copies, a tracked file omitted at
 `depth=empty` stays unknown, while a local unversioned file listed by `svn status` remains walkable.
-The walker keeps ignored directories traversable, excludes `.svn` metadata by default, and stops at
+When both a rule and native status identify an ignored directory, the walker skips its
+subtree for included walks and returns its files for ignored walks. For example, a rule for
+`cache` can exclude `cache/readme.txt` from traversal even though the file itself matches
+no rule. Versioned directories stay traversable. The walker excludes `.svn` metadata by
+default and stops at
 nested `.svn` working copies. It follows externals
 that native `svn status` identifies and loads versioned ignore
 properties within each listed external working copy, including nested externals; properties from an
@@ -232,6 +260,12 @@ is used; an explicit empty value disables that list. The `global_ignores` field 
 effective configured or built-in set.
 
 ## Perforce
+
+Perforce and Sapling check workspace case sensitivity once at construction, without writing
+probe files. On a case-insensitive workspace, `*.tmp` also matches `REPORT.TMP`. This covers
+ASCII case differences. The check assumes one case behavior across the workspace. Native
+comparisons covered case-insensitive macOS and case-sensitive Linux. Windows client behavior
+for this scenario remains unverified.
 
 `PerforcePolicyConfig` explicitly selects the local P4IGNORE evaluator. The caller supplies the
 traversal root; no P4 server is required for local rule matching. It reads `P4IGNORE` from the
@@ -387,6 +421,7 @@ ignore behavior. Both reuse the Git ignore matcher while resolving each system's
 and supported sources separately. Ignore-only queries are client-independent; each scheme can
 optionally query native data for version-control membership:
 
+- Sapling follows workspace case sensitivity. Jujutsu retains case-sensitive matching.
 - Sapling discovers the nearest `.sl` or `.git` workspace. `.sl` mode reads workspace `.gitignore`
   files only. `.git` mode also reads XDG Git ignores and `.git/info/exclude`.
 - `SaplingPolicyConfig(membership_aware=True)` runs read-only `sl status --all --print0`. It

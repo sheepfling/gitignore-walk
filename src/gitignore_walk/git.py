@@ -52,6 +52,7 @@ class GitPortablePolicyConfig:
     """Request portable ignore evaluation.
 
     Attributes:
+        case_sensitive: Match ASCII letter case exactly in portable rules.
         initial_excludes: Hard baseline rules replacing the default ``(".git",)`` baseline.
         environment: Optional complete environment replacing the process environment. In portable
             mode, HOME/USERPROFILE and XDG_CONFIG_HOME locate the conventional global ignore file;
@@ -61,6 +62,7 @@ class GitPortablePolicyConfig:
     mode: Literal["git-portable"] = field(default="git-portable", init=False)
     initial_excludes: Sequence[str] = DEFAULT_INITIAL_EXCLUDES
     environment: Mapping[str, str] | None = field(default=None, repr=False)
+    case_sensitive: bool = True
 
     def select(self, root: PathInput) -> GitPortablePolicySelection:
         """Resolve the policy once for this working tree."""
@@ -70,6 +72,7 @@ class GitPortablePolicyConfig:
                 root,
                 initial_excludes=self.initial_excludes,
                 environment=self.environment,
+                case_sensitive=self.case_sensitive,
             ),
         )
 
