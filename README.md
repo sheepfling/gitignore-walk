@@ -374,8 +374,8 @@ Batch inputs can mix these types. Patterns and source labels are strings.
 Policy roots, resolved targets, decision paths, walk directories and file paths are
 `pathlib.Path` objects. The names inside a walk row remain strings. Direct construction of
 `GitIgnoreDecision` and `GitIgnoreWalkEntry` converts paths without resolving relative inputs.
-`GitIgnoreError.path` is now a `Path` when available. Use `os.fspath(error.path)` after
-checking for `None` if you need text. The Git executable accepts `PathInput` and retains its
+`GitIgnoreError.path` retains the supplied spelling as text when available.
+The Git executable accepts `PathInput` and retains its
 text spelling so a command name such as `git` still uses the executable search path.
 
 Custom implementations of `GitIgnoreMatcher.match` should annotate `relative` as `PathInput`
@@ -440,7 +440,7 @@ The library is not a filesystem security boundary.
   Pass `onerror=errors.append` to collect filesystem errors and continue where possible.
 - Check `decision.ignored` for the outcome. An included file can have a winning `!` rule.
 - Use `policy.explain(path)` in place of the removed `decision()` hook. If your code reads
-  `GitIgnoreError.path`, expect a `Path` or `None`. Treat diagnostic fields as read-only.
+  `GitIgnoreError.path`, expect a string or `None`. Treat diagnostic fields as read-only.
 
 ## Development
 

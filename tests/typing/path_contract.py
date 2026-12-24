@@ -64,7 +64,7 @@ def check_inputs(
         assert_type(
             backend.match(spec, path, source="fixture", is_directory=False), GitIgnoreMatch | None
         )
-    assert_type(GitIgnoreError("read", path=path).path, Path | None)
+    assert_type(GitIgnoreError("read", path=path).path, str | None)
     assert_type(GitIgnoreError("read").source, str | None)
     assert_type(GitIgnoreDecision(path, False).path, Path)
     row = GitIgnoreWalkEntry(path, [], [])

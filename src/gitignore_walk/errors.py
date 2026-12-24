@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from functools import partial
-from pathlib import Path
+from os import fspath
 from typing import Final
 
-from ._paths import PathInput, as_path
+from ._paths import PathInput
 from ._validation import validate_line
 
 __all__ = ["GitIgnoreError", "GitIgnoreParseError"]
@@ -18,7 +18,7 @@ class GitIgnoreError(RuntimeError):
 
     Attributes:
         operation: Operation that failed, such as ``"read"`` or ``"parse"``.
-        path: Filesystem path involved in the failure, when available.
+        path: Text spelling of the filesystem path involved in the failure, when available.
         source: Human-readable ignore source involved in the failure, when available.
     """
 
@@ -33,7 +33,7 @@ class GitIgnoreError(RuntimeError):
         """Create an error with optional operation, path, and source context."""
         super().__init__(message)
         self.operation: Final[str | None] = operation
-        self.path: Final[Path | None] = None if path is None else as_path(path)
+        self.path: Final[str | None] = None if path is None else fspath(path)
         self._source: Final[str | None] = source
 
     @property

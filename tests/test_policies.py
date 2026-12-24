@@ -136,7 +136,7 @@ class TextPath:
 def test_public_path_inputs(value: PathInput) -> None:
     expected = Path("src/file.log")
     assert GitIgnoreDecision(value, True).path == expected
-    assert GitIgnoreError("read", path=value).path == expected
+    assert GitIgnoreError("read", path=value).path == str(expected)
     names = ["child"]
     entry = GitIgnoreWalkEntry(directory=value, dir_names=names, file_names=[])
     assert entry.directory == expected
@@ -266,7 +266,8 @@ def test_records_reuse_paths_and_keep_pruning_lists_live(tmp_path: Path) -> None
     assert row.dir_names is directories
     assert row.file_names is files
     assert GitIgnoreDecision(tmp_path, False).path is tmp_path
-    assert GitIgnoreError("read failed", path=tmp_path).path is tmp_path
+    assert GitIgnoreError("read failed", path=tmp_path).path == str(tmp_path)
+    assert GitIgnoreError("read", path="./a").path == "./a"
 
 
 def test_snapshots_reuse_immutable_rules_and_matches() -> None:
@@ -403,7 +404,7 @@ class TestPolicyContract(RepositoryCase):
             errors: list[OSError] = []
             assert list(walker.iter_files(selection="all", onerror=errors.append)) == []
         assert caught.value.operation == "inspect"
-        assert caught.value.path == target
+        assert caught.value.path == str(target)
         assert isinstance(caught.value.__cause__, PermissionError)
         assert len(errors) == 1 and isinstance(errors[0], PermissionError)
 
@@ -993,7 +994,7 @@ class TestPortable(RepositoryCase):
         ):
             GitIgnorePolicy(self.root).is_ignored("drop.tmp")
         assert caught.value.operation == "read"
-        assert caught.value.path == self.root / ".gitignore"
+        assert caught.value.path == str(self.root / ".gitignore")
         assert isinstance(caught.value.__cause__, PermissionError)
 
 
@@ -1276,12 +1277,12 @@ class TestNative(RepositoryCase):
         ):
             policy.is_ignored("x")
         assert caught.value.operation == "check-ignore"
-        assert caught.value.path == self.root
+        assert caught.value.path == str(self.root)
         assert isinstance(caught.value.__cause__, TimeoutExpired)
         with pytest.raises(GitIgnoreError) as missing:
             self.native(git_executable=str(self.base / "missing-git"))
         assert missing.value.operation == "rev-parse"
-        assert missing.value.path == self.root
+        assert missing.value.path == str(self.root)
         assert isinstance(missing.value.__cause__, OSError)
         with pytest.raises(ValueError):
             self.native(timeout=0)
