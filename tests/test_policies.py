@@ -1290,6 +1290,25 @@ class TestPolicySelection(RepositoryCase):
         assert stderr.decode() not in str(caught.value)
         assert caught.value.operation == "rev-parse"
 
+    @pytest.mark.parametrize("explicit", [False, True])
+    def test_global_ignore_path_is_bound_at_construction(
+        self, monkeypatch: pytest.MonkeyPatch, explicit: bool
+    ) -> None:
+        config = self.home / "xdg" / "git"
+        config.mkdir(parents=True)
+        monkeypatch.chdir(self.home)
+        monkeypatch.setenv(EnvVar.XDG_CONFIG_HOME, "xdg")
+        environment = {EnvVar.XDG_CONFIG_HOME: "xdg"} if explicit else None
+        policy = GitIgnorePolicy(self.root, environment=environment)
+        monkeypatch.chdir(self.root)
+        (config / "ignore").write_text("*.tmp\n", encoding="utf-8")
+        assert policy.is_ignored("output.tmp")
+        assert not GitIgnorePolicy(self.root, environment=environment).is_ignored("output.tmp")
+
+    def test_selection_config_repr_withholds_environment(self) -> None:
+        for config in (PortablePolicyConfig, GitPolicyConfig, PreferGitPolicyConfig):
+            assert "sensitive" not in repr(config(environment={"TOKEN": "sensitive"}))
+
     def test_explicit_home_precedes_windows_userprofile(self):
         profile = self.base / "different-profile"
         with patch("gitignore_walk._util.is_windows", return_value=True):
