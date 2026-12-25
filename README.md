@@ -121,9 +121,26 @@ decision = GitPortablePolicy(".").explain("build/output.log")
 print(decision.ignored, decision.pattern, decision.source, decision.line)
 ```
 
-An ignore rule can match a tracked file. When a policy reports known versioned membership,
-the walker includes that file even if the rule matches. See the [worked example](docs/usage.md#understand-why-a-path-is-ignored)
-for nested rules and negation.
+### Keep tracked files that match ignore rules
+
+By default, Git policies check rules without consulting the index. If you add
+`build/` to `.gitignore` after committing `build/guide.md`, a rule-only walk
+skips that file. To keep it and still skip untracked files in `build/`, run
+this at the worktree root.
+
+```python
+from ignore_walk import IgnoreWalker
+from ignore_walk.git import GitNativePolicy
+
+policy = GitNativePolicy(".", membership_aware=True)
+for path in IgnoreWalker(policy).iter_files():
+    print(path.relative_to(policy.root))
+```
+
+For that tracked guide, `policy.explain("build/guide.md")` reports
+`ignored=True`, `membership="versioned"` and `ignored_for_walk=False`.
+See [tracked files across backends](docs/policies.md#tracked-files-and-ignore-rules)
+and the [worked example](docs/usage.md#understand-why-a-path-is-ignored).
 
 ### Switch backends
 

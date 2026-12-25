@@ -284,7 +284,8 @@ class DarcsBoringPolicy(IgnorePolicy):
                 discovery_complete=True,
                 diagnostics=inventory.diagnostics,
             )
-        if normalized in inventory.managed_paths:
+        managed = normalized in inventory.managed_paths
+        if managed:
             ignored = False
             source = "darcs show files"
             reason = "managed-path"
@@ -312,6 +313,7 @@ class DarcsBoringPolicy(IgnorePolicy):
             source=source,
             scope=".",
             reason=reason,
+            membership="versioned" if managed else "unversioned",
             discovery_complete=True,
             diagnostics=inventory.diagnostics,
         )

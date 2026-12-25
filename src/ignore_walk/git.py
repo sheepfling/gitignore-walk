@@ -9,7 +9,7 @@ from typing import Annotated, ClassVar, Literal
 
 from pydantic import Field
 
-from ._config import InitialExcludes, PolicyModel, Timeout
+from ._config import InitialExcludes, MembershipAware, PolicyModel, Timeout
 from ._paths import PathInput, executable_missing
 from ._schemes.git import (
     GitIgnoreMatch,
@@ -23,7 +23,7 @@ from ._schemes.git import (
     parse_gitignore,
 )
 from ._schemes.git.errors import GitIgnoreError, GitIgnoreParseError
-from ._schemes.git.portable import DEFAULT_INITIAL_EXCLUDES
+from ._schemes.git.portable import DEFAULT_INITIAL_EXCLUDES, GitIndex
 from .capabilities import BackendCapabilities
 from .runtime import DEFAULT_RUNTIME, PolicyRuntime
 
@@ -34,6 +34,7 @@ __all__ = [
     "GitIgnoreParseError",
     "GitIgnorePattern",
     "GitIgnoreSpec",
+    "GitIndex",
     "GitNativePolicy",
     "GitNativePolicyConfig",
     "GitNativePolicySelection",
@@ -74,6 +75,7 @@ class GitPortablePolicyConfig(PolicyModel):
 
 
 class _GitClientConfig(PolicyModel):
+    membership_aware: MembershipAware = False
     allow_subdirectory: Annotated[
         bool, Field(description="Allow a scan inside the Git worktree.")
     ] = False
@@ -88,6 +90,7 @@ class _GitClientConfig(PolicyModel):
             root,
             initial_excludes=self.initial_excludes,
             allow_subdirectory=self.allow_subdirectory,
+            membership_aware=self.membership_aware,
             git_executable=runtime.git_executable,
             environment=environment,
             timeout=self.timeout,

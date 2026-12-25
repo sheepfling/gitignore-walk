@@ -315,8 +315,9 @@ def test_native_darcs_walker_matches_membership_aware_boring_behavior(
         all_workspace_files
         == {path.relative_to(root).as_posix() for path in expected_files} | ignored_files
     )
-    assert policy.explain("tracked.tmp").ignored is False
-    assert policy.explain("cache/ignored.txt").ignored is True
+    managed, untracked = policy.explain_many(["tracked.tmp", "cache/ignored.txt"])
+    assert managed.membership == "versioned" and not managed.ignored
+    assert untracked.membership == "unversioned" and untracked.ignored
 
 
 def test_native_darcs_policy_combines_local_global_and_configured_sources(

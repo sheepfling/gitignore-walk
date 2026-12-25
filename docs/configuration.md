@@ -93,6 +93,18 @@ With `subversion-prefer-native` these settings apply only to the portable fallba
 The same rule applies to Fossil's `ignore-glob`. Strict native modes use client
 settings. Keep executable paths and the environment in the trusted runtime.
 
+### Retain tracked Git files
+
+```toml
+[ignore]
+mode = "git-native"
+membership-aware = true
+```
+
+Use `git-prefer-native` to allow rule-only fallback when Git is missing.
+The fallback has no index information. See the
+[membership modes for all backends](policies.md#tracked-files-and-ignore-rules).
+
 ## Embed in an application model
 
 A documentation tool can own its include patterns and reuse the library's

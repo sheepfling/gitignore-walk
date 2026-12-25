@@ -108,6 +108,30 @@ text protocols reject line breaks in names when a result would be ambiguous.
   Unrecognized responses raise a scheme error. **Perforce** native mode reads the
   client's P4IGNORE configuration. Use `perforce` for server-backed view filtering.
 
+## Tracked files and ignore rules
+
+Use `decision.ignored` to inspect a rule and `decision.ignored_for_walk` to
+check whether the walker filters the file. With known versioned membership,
+included walks retain the file and ignored-only walks omit it. A missing
+membership value means unknown. It does not mean untracked.
+
+| Backend    | Configuration mode for membership | Membership source                                            |
+| ---------- | --------------------------------- | ------------------------------------------------------------ |
+| Git        | `git-native`                      | Git index, including staged additions                        |
+| Mercurial  | `mercurial`                       | Working copy status                                          |
+| Subversion | `subversion`                      | Working copy status and properties                           |
+| Perforce   | `perforce`                        | Client view, have list and opened files, with network access |
+| Fossil     | `fossil`                          | Fossil JSON status                                           |
+| Breezy     | `breezy`                          | Versioned listing                                            |
+| Darcs      | `darcs` or `darcs-native`         | Managed paths and add candidates                             |
+| Sapling    | `sapling`                         | Working copy status                                          |
+| Jujutsu    | `jujutsu`                         | Saved working-copy tree                                      |
+
+Set `membership-aware = true` with the modes above except Darcs, which
+already includes managed paths in its native result. Other native execution
+modes can be rule queries or inventories with different semantics. Explicit
+walker exclusions and workspace boundaries still apply.
+
 ## Git
 
 ```python
@@ -182,6 +206,17 @@ It honors Git configuration, including `core.excludesFile`, linked worktrees, an
 
 Because matching uses `--no-index`, tracked files can still match ignore rules. **Ignore-rule
 evaluation is not the same as Git status.**
+
+With `GitNativePolicy(".", membership_aware=True)`, each walk, explanation
+batch or lazy explanation stream reads one fresh `git ls-files --cached -z`
+snapshot. Tracked descendants keep ignored parents traversable. Files removed
+from the index stop being tracked on the next operation, even if still on disk.
+Missing files and symlinks are never added to a walk from the index.
+
+To keep local rule parsing and reuse an index snapshot, pass
+`index=GitNativePolicy(".").read_index()` to `GitPortablePolicy(".")` at the
+same root. Only reading the snapshot needs Git. Capture it again after index
+changes. Caller-supplied `initial_excludes` remain hard exclusions.
 
 ### Prefer Git with an explicit fallback
 

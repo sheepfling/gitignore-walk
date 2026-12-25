@@ -7,7 +7,7 @@ from __future__ import annotations
 import os
 from abc import abstractmethod
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, ClassVar, Final, Generic, NamedTuple, TypeVar
 
@@ -35,6 +35,46 @@ from .errors import GitIgnoreError
 
 DEFAULT_INITIAL_EXCLUDES: Final = (".git",)
 _Membership = TypeVar("_Membership")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class GitIndex:
+    """Snapshot of Git index entries beneath a resolved scan root.
+
+    Obtain one with GitNativePolicy.read_index(). Paths are absolute. The
+    snapshot records index membership, not file existence or commit history.
+    """
+
+    root: Path
+    paths: frozenset[Path]
+    _parents: frozenset[Path] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if not self.root.is_absolute() or ".." in self.root.parts:
+            raise ValueError("Git index requires an absolute scan root")
+        parents: set[Path] = set()
+        for path in self.paths:
+            if not path.is_relative_to(self.root) or ".." in path.parts or path == self.root:
+                raise ValueError(f"Index entry outside scan root: {path}")
+            parent = path.parent
+            while parent != self.root and parent not in parents:
+                parents.add(parent)
+                parent = parent.parent
+        object.__setattr__(self, "_parents", frozenset(parents))
+
+    def _annotate(self, decision: IgnoreDecision) -> IgnoreDecision:
+        if decision.reason == "baseline-exclusion":
+            return decision
+        if decision.path in self.paths:
+            return replace(decision, membership="versioned")
+        if decision.path.is_file():
+            return replace(decision, membership="unversioned")
+        return decision
+
+    def _can_prune(self, decision: IgnoreDecision) -> bool:
+        return decision.ignored and (
+            decision.reason == "baseline-exclusion" or decision.path not in self._parents
+        )
 
 
 class _RepositoryMetadata(NamedTuple):
@@ -82,6 +122,7 @@ class _GitIgnorePolicyBase(IgnorePolicy):
 class GitPortablePolicy(_GitIgnorePolicyBase):
     """Evaluate repository ignore policy without invoking Git.
 
+    Supply an optional fixed ``index`` snapshot to retain tracked files during walks.
     The policy reads the conventional user-global ignore file when present, a discoverable
     repository ``info/exclude`` file, and applicable repository ``.gitignore`` files. It discovers
     a Git worktree by walking upward from ``root``; it does not need to invoke Git. Git config
@@ -112,6 +153,7 @@ class GitPortablePolicy(_GitIgnorePolicyBase):
         matcher: GitIgnoreMatcher[Any] | None = None,
         environment: Mapping[str, str] | None = None,
         case_sensitive: bool = True,
+        index: GitIndex | None = None,
     ) -> None:
         """Match ASCII case exactly by default. A custom matcher owns its case behavior."""
         if not case_sensitive:
@@ -119,6 +161,9 @@ class GitPortablePolicy(_GitIgnorePolicyBase):
                 raise ValueError("configure case sensitivity on the custom matcher instead")
             matcher = RegexMatcher(case_sensitive=False)
         super().__init__(root, initial_excludes=initial_excludes, matcher=matcher)
+        if index is not None and index.root != self.root:
+            raise ValueError("Git index and portable policy must use the same root")
+        self._index = index
         metadata = _find_repository_metadata(self.root)
         self._repository_root = self.root if metadata is None else metadata.root
         self._repository_excludes = (
@@ -127,6 +172,12 @@ class GitPortablePolicy(_GitIgnorePolicyBase):
         global_excludes = _default_global_excludes_path(environment)
         self._global_excludes = global_excludes.absolute() if global_excludes is not None else None
         self._allow_symlinked_gitignore = False
+
+    def can_prune_ignored_directory(self, target: Path, decision: IgnoreDecision) -> bool:
+        """Keep ignored parents of indexed paths open during traversal."""
+        if self._index is not None:
+            return self._index._can_prune(decision)
+        return super().can_prune_ignored_directory(target, decision)
 
     def explain(self, target: PathInput) -> IgnoreDecision:
         """Return the effective decision and matching policy source for one target."""
@@ -192,6 +243,8 @@ class GitPortablePolicy(_GitIgnorePolicyBase):
             )
             for index, match in enumerate(matches)
         )
+        if self._index is not None:
+            decision = self._index._annotate(decision)
         return IgnoreTrace(decision, trace_matches)
 
     def iter_explain(
@@ -206,6 +259,10 @@ class GitPortablePolicy(_GitIgnorePolicyBase):
         )
 
     def _decision(self, *, target: Path, snapshot: _IgnoreSnapshot) -> IgnoreDecision:
+        decision = self._match_target(target, snapshot)
+        return decision if self._index is None else self._index._annotate(decision)
+
+    def _match_target(self, target: Path, snapshot: _IgnoreSnapshot) -> IgnoreDecision:
         """Evaluate a resolved target using an existing per-operation ignore snapshot."""
         relative = target.relative_to(self.root).as_posix()
         initial_match = _match_loaded_ignore(
@@ -373,8 +430,9 @@ class _IgnoreSnapshot:
 class _GitIgnoreWalkSession:
     """Bind one walk to a Git-policy snapshot and pruning semantics."""
 
-    def __init__(self, policy: _GitIgnorePolicyBase) -> None:
+    def __init__(self, policy: _GitIgnorePolicyBase, index: GitIndex | None = None) -> None:
         self._policy = policy
+        self._index = index
         self._snapshot = _IgnoreSnapshot()
 
     def resolve_target(self, target: PathInput) -> Path:
@@ -385,7 +443,10 @@ class _GitIgnoreWalkSession:
 
     def explain_many(self, targets: Iterable[PathInput]) -> list[IgnoreDecision]:
         resolved = tuple(self.resolve_target(target) for target in targets)
-        return list(self._policy._decisions(resolved, self._snapshot))
+        decisions = self._policy._decisions(resolved, self._snapshot)
+        if self._index is not None:
+            return [self._index._annotate(decision) for decision in decisions]
+        return list(decisions)
 
     def should_descend_directory(self, target: Path) -> bool:
         return self._policy.should_descend_directory(target)
@@ -394,6 +455,8 @@ class _GitIgnoreWalkSession:
         return self._policy.should_select_file(target)
 
     def can_prune_ignored_directory(self, target: Path, decision: IgnoreDecision) -> bool:
+        if self._index is not None:
+            return self._index._can_prune(decision)
         return self._policy.can_prune_ignored_directory(target, decision)
 
 

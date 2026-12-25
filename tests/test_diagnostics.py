@@ -67,7 +67,17 @@ def test_inspection_is_offline_and_distinguishes_optional_clients(tmp_path: Path
     }
     assert backends["git-native"].scheme == "git"
     assert backends["subversion"].diagnostics[0].source == "svn"
-    assert backends["mercurial"].membership == "optional"
+    for mode in (
+        "git-native",
+        "mercurial",
+        "subversion",
+        "fossil",
+        "breezy",
+        "perforce",
+        "sapling",
+        "jujutsu",
+    ):
+        assert backends[mode].membership == "optional"
     assert backends["darcs"].membership == "intrinsic"
 
 

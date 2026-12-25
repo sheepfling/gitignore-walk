@@ -997,6 +997,86 @@ class TestNative(RepositoryCase):
         )
         assert result.returncode == 1
 
+    @pytest.mark.parametrize("topdown", [True, False])
+    def test_git_membership_preserves_rules_and_keeps_tracked_descendants(
+        self, topdown: bool
+    ) -> None:
+        tracked = self.write("cache/deep/kept.md")
+        staged = self.write("staged space.tmp")
+        visible = self.write("new.md")
+        hidden = self.write("cache/deep/new.md")
+        self.git("add", "cache/deep/kept.md")
+        self.git("commit", "-qm", "Track guide")
+        self.git("add", "staged space.tmp")
+        rules = self.write(".gitignore", "cache/\n*.tmp\n")
+        native = GitNativePolicyConfig(membership_aware=True).select(self.root).policy
+        portable = GitPortablePolicy(self.root, index=native.read_index())
+        for policy in (native, portable):
+            match = policy.trace(tracked).decision
+            assert match.ignored and match.pattern == "cache/"
+            assert match.membership == "versioned" and not match.ignored_for_walk
+            assert policy.explain(hidden).membership == "unversioned"
+            assert policy.is_ignored_many([tracked, staged, hidden]) == [True] * 3
+            walker = IgnoreWalker(policy)
+            assert set(walker.iter_files(topdown=topdown)) == {tracked, staged, visible, rules}
+            assert list(walker.iter_files("cache", topdown=topdown)) == [tracked]
+            assert list(walker.iter_files("cache", selection="ignored", topdown=topdown)) == [
+                hidden
+            ]
+            assert set(walker.iter_files("cache", selection="all")) == {tracked, hidden}
+        assert GitPortablePolicy(self.root).explain(tracked).membership is None
+        assert self.native().explain(tracked).membership is None
+
+    def test_git_index_snapshot_refresh_and_subdirectory_scope(self) -> None:
+        tracked = self.write("docs/output/renamed.tmp")
+        self.write("outside.tmp")
+        self.git("add", ".")
+        self.write(".gitignore", "*.tmp\n")
+        policy = (
+            GitPreferNativePolicyConfig(membership_aware=True, allow_subdirectory=True)
+            .select(self.root / "docs")
+            .policy
+        )
+        assert isinstance(policy, GitNativePolicy)
+        index = policy.read_index()
+        assert index.paths == {tracked}
+        with pytest.raises(ValueError):
+            GitPortablePolicy(self.root, index=index)
+        portable = GitPortablePolicy(policy.root, index=index)
+        with patch.object(policy, "read_index", wraps=policy.read_index) as read:
+            assert list(IgnoreWalker(policy).iter_files()) == [tracked]
+            read.assert_called_once_with()
+            read.reset_mock()
+            stream = policy.iter_explain([tracked, tracked], batch_size=1)
+            assert next(stream).membership == "versioned"
+            self.git("rm", "--cached", "docs/output/renamed.tmp")
+            assert next(stream).membership == "versioned"
+            read.assert_called_once_with()
+        assert not list(IgnoreWalker(policy).iter_files())
+        assert policy.explain(tracked).membership == "unversioned"
+        assert list(IgnoreWalker(portable).iter_files()) == [tracked]
+
+    def test_git_membership_respects_hard_exclusions(self) -> None:
+        tracked = self.write("private/secret.md")
+        self.git("add", "private/secret.md")
+        native = self.native(membership_aware=True, initial_excludes=["private/", ".git"])
+        portable = GitPortablePolicy(
+            self.root, index=native.read_index(), initial_excludes=["private/", ".git"]
+        )
+        for policy in (native, portable):
+            assert policy.explain(tracked).ignored_for_walk
+            assert not list(IgnoreWalker(policy).iter_files())
+
+    @pytest.mark.parametrize("output", [b"partial", b"../outside\0", b"/absolute\0", b"\0"])
+    def test_invalid_git_index_response_is_an_error(self, output: bytes) -> None:
+        policy = self.native(membership_aware=True)
+        with (
+            patch.object(policy, "_run", return_value=subprocess.CompletedProcess([], 0, output)),
+            pytest.raises(GitIgnoreError) as caught,
+        ):
+            policy.read_index()
+        assert caught.value.operation == "ls-files"
+
     def test_hard_baseline_and_batched_walker(self) -> None:
         self.global_excludes("*.tmp\n")
         self.write(".gitignore", "!keep.tmp\n")
@@ -1024,7 +1104,11 @@ class TestNative(RepositoryCase):
         worktree = self.base / "linked"
         self.git("worktree", "add", "--quiet", "--detach", str(worktree))
         self.write(".git/info/exclude", "*.tmp\n")
-        assert GitNativePolicy(worktree, environment=self.environment).is_ignored("x.tmp")
+        linked = GitNativePolicy(worktree, environment=self.environment, membership_aware=True)
+        assert linked.is_ignored("x.tmp")
+        self.git("rm", "--cached", "tracked")
+        assert linked.explain("tracked").membership == "versioned"
+        assert self.native(membership_aware=True).explain("tracked").membership == "unversioned"
 
     def test_repository_selection_env_cannot_redirect_root(self) -> None:
         self.global_excludes("*.tmp\n")

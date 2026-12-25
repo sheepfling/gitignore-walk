@@ -23,8 +23,10 @@ from ...runtime import DEFAULT_RUNTIME
 from .errors import GitIgnoreError
 from .portable import (
     DEFAULT_INITIAL_EXCLUDES,
+    GitIndex,
     _decision_from_match,
     _GitIgnorePolicyBase,
+    _GitIgnoreWalkSession,
     _IgnoreSnapshot,
     _match_loaded_ignore,
 )
@@ -90,6 +92,7 @@ class GitNativePolicy(_GitIgnorePolicyBase):
 
     Attributes:
         git_executable: Executable name or path used to invoke Git.
+        membership_aware: Retain tracked files when walking, even under ignored parents.
         timeout: Maximum duration in seconds for each Git subprocess.
     """
 
@@ -101,7 +104,7 @@ class GitNativePolicy(_GitIgnorePolicyBase):
         provenance="line",
         workspace_required=True,
         client=GIT_CLIENT,
-        membership="none",
+        membership="optional",
         matching="native",
     )
 
@@ -113,6 +116,7 @@ class GitNativePolicy(_GitIgnorePolicyBase):
         git_executable: PathInput = GIT_CLIENT.command,
         environment: Mapping[str, str] | None = None,
         allow_subdirectory: bool = False,
+        membership_aware: bool = False,
         timeout: float = 30.0,
     ) -> None:
         """Create a Git-backed policy with explicit subprocess and timeout settings."""
@@ -121,6 +125,7 @@ class GitNativePolicy(_GitIgnorePolicyBase):
             raise ValueError("timeout must be finite and positive")
         self.git_executable: str = executable_path(git_executable, GIT_CLIENT.option)
         self.timeout = timeout
+        self.membership_aware: bool = membership_aware
         values = os.environ if environment is None else environment
         self._environment = {
             name: value
@@ -134,6 +139,30 @@ class GitNativePolicy(_GitIgnorePolicyBase):
             allow_subdirectory and self.root.is_relative_to(worktree)
         ):
             raise ValueError("GitNativePolicy root must be the Git worktree root")
+
+    def read_index(self) -> GitIndex:
+        """Read a fresh, scan-relative snapshot, including staged and conflicted files."""
+        data = self._run(("ls-files", "--cached", "-z", "--", "."), accepted=(0,)).stdout
+        if data and not data.endswith(b"\0"):
+            raise GitIgnoreError(
+                "Incomplete Git index response", operation="ls-files", path=self.root
+            )
+        paths: set[Path] = set()
+        for name in data.split(b"\0")[:-1]:
+            relative = Path(_decode_git_output(name))
+            if not name or relative.anchor or ".." in relative.parts or not relative.parts:
+                raise GitIgnoreError("Invalid Git index path", operation="ls-files", path=self.root)
+            paths.add(self.root / relative)
+        return GitIndex(root=self.root, paths=frozenset(paths))
+
+    def _open_walk(self) -> _GitIgnoreWalkSession:
+        return _GitIgnoreWalkSession(self, self.read_index() if self.membership_aware else None)
+
+    def can_prune_ignored_directory(self, target: Path, decision: IgnoreDecision) -> bool:
+        """Defer index-aware pruning to the walk's snapshot."""
+        return decision.ignored and (
+            not self.membership_aware or decision.reason == "baseline-exclusion"
+        )
 
     def resolve_target(self, target: PathInput) -> Path:
         """Keep Git's pathname identity; never traverse an intermediate symlink."""
@@ -158,7 +187,7 @@ class GitNativePolicy(_GitIgnorePolicyBase):
         return path
 
     def explain(self, target: PathInput) -> IgnoreDecision:
-        """Explain one path using a fresh Git process."""
+        """Explain one path using current Git rules and optional index membership."""
 
         return self.explain_many((target,))[0]
 
@@ -166,12 +195,14 @@ class GitNativePolicy(_GitIgnorePolicyBase):
         self,
         targets: Iterable[PathInput],
     ) -> list[IgnoreDecision]:
-        """Explain an ordered batch in one Git process using NUL-safe input/output.
+        """Match rules and optionally annotate the batch from one fresh index snapshot."""
+        decisions = self._match_many(targets)
+        if not self.membership_aware or not decisions:
+            return decisions
+        index = self.read_index()
+        return [index._annotate(decision) for decision in decisions]
 
-        This does not freeze the filesystem. A later batch sees changed ignore files.
-        Caller baseline exclusions remain authoritative.
-        """
-
+    def _match_many(self, targets: Iterable[PathInput]) -> list[IgnoreDecision]:
         decisions: dict[int, IgnoreDecision] = {}
         pending: list[_PendingQuery] = []
         for index, target in enumerate(iter_targets(targets)):
@@ -254,23 +285,27 @@ class GitNativePolicy(_GitIgnorePolicyBase):
     def iter_explain(
         self, targets: Iterable[PathInput], *, batch_size: int = DEFAULT_BATCH_SIZE
     ) -> Iterator[IgnoreDecision]:
-        """Query bounded batches lazily; each batch observes Git's current rules."""
+        """Read the index once if enabled and query current rules in bounded batches."""
         validate_batch_size(batch_size)
         iterator = iter_targets(targets)
+        index = None
         while batch := list(islice(iterator, batch_size)):
-            yield from self.explain_many(batch)
+            if self.membership_aware and index is None:
+                index = self.read_index()
+            for decision in self._match_many(batch):
+                yield decision if index is None else index._annotate(decision)
 
     def is_ignored_many(
         self,
         targets: Iterable[PathInput],
     ) -> list[bool]:
         """Return rule decisions in input order using one Git process."""
-        return [decision.ignored for decision in self.explain_many(targets)]
+        return [decision.ignored for decision in self._match_many(targets)]
 
     def _decisions(
         self, targets: Sequence[Path], snapshot: _IgnoreSnapshot
     ) -> list[IgnoreDecision]:
-        return self.explain_many(targets)
+        return self._match_many(targets)
 
     def _run(
         self,

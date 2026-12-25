@@ -7,6 +7,10 @@ Notable user-facing changes are recorded here.
 Use `ignore_walk.selection.discover_policy()` or `mode = "auto"` to detect
 a workspace from the scan directory. Portable matching is the default.
 
+For [tracked files that match ignore rules](docs/policies.md#tracked-files-and-ignore-rules),
+use `GitNativePolicy(".", membership_aware=True)` or supply an index snapshot
+to `GitPortablePolicy`. Native Darcs decisions now expose managed membership.
+
 ### Moving from 0.0.2 to 0.0.3
 
 Replace the `gitignore-walk` dependency with `ignore-walk==0.0.3` and change the
