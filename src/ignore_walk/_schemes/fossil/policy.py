@@ -4,13 +4,12 @@ from __future__ import annotations
 
 # Private walk-session hooks are shared by the built-in policies.
 # pyright: reportPrivateUsage=false
-import json
 import math
 import os
 import subprocess
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
-from typing import ClassVar, Final, TypeGuard, cast
+from typing import ClassVar, Final
 
 from ..._paths import PathInput, executable_path
 from ..._policy import (
@@ -20,7 +19,6 @@ from ..._policy import (
     IgnoreTrace,
     IgnoreTraceMatch,
     _IgnoreWalkSession,
-    iter_targets,
     nonempty_targets,
     validate_batch_size,
 )
@@ -52,7 +50,6 @@ SQLITE_REMEDY: Final[str] = "Use a Python build with sqlite3 for Fossil."
 
 _WORKSPACE_MARKERS: Final = _MARKERS["fossil"]
 DEFAULT_INITIAL_EXCLUDES: Final = _WORKSPACE_MARKERS
-_EMPTY_PATHS: Final[frozenset[Path]] = frozenset()
 
 
 class _FossilWalkSession:
@@ -61,9 +58,7 @@ class _FossilWalkSession:
     def __init__(self, policy: FossilIgnorePolicy) -> None:
         self._policy = policy
         self._patterns = policy._load_patterns()
-        self._status_paths = (
-            policy._load_status_membership() if policy.membership_aware else _EMPTY_PATHS
-        )
+        self._versioned = policy._load_membership()
 
     def resolve_target(self, target: PathInput) -> Path:
         return self._policy.resolve_target(target)
@@ -72,15 +67,9 @@ class _FossilWalkSession:
         return self.resolve_target(target)
 
     def explain_many(self, targets: Iterable[PathInput]) -> list[IgnoreDecision]:
-        paths = tuple(targets)
-        versioned_paths = (
-            self._policy._load_membership(paths, self._status_paths)
-            if self._policy.membership_aware
-            else None
-        )
         return [
-            self._policy._explain_with_patterns(target, self._patterns, versioned_paths)
-            for target in paths
+            self._policy._explain_with_patterns(target, self._patterns, self._versioned)
+            for target in targets
         ]
 
     def should_descend_directory(self, target: Path) -> bool:
@@ -104,7 +93,7 @@ class FossilIgnorePolicy(IgnorePolicy):
     baseline omits the Fossil checkout marker files by default, and nested Fossil checkouts are
     traversal boundaries matching parent ``fossil extras`` behavior.
 
-    Set ``membership_aware=True`` to query Fossil's structured checkout JSON and report known file
+    Set ``membership_aware=True`` to query checkout and check-in listings and report known file
     membership independently from ignore decisions. Directory membership remains unknown because
     Fossil versions files, not directories.
 
@@ -139,7 +128,7 @@ class FossilIgnorePolicy(IgnorePolicy):
         ``initial_excludes`` defaults to the Fossil workspace markers so they are not yielded as
         ordinary included files. Pass an empty sequence to disable this walker baseline.
 
-        ``membership_aware`` enables read-only membership queries through Fossil's JSON interface;
+        ``membership_aware`` enables membership queries through ``fossil ls`` and ``ls -r current``;
         directories and paths absent from native inventory and the local filesystem stay unknown.
         """
         try:
@@ -180,20 +169,8 @@ class FossilIgnorePolicy(IgnorePolicy):
 
     def explain(self, target: PathInput) -> IgnoreDecision:
         """Explain whether Fossil's effective ignore setting matches one path."""
-        versioned_paths = self._load_membership((target,)) if self.membership_aware else None
+        versioned_paths = self._load_membership()
         return self._explain_with_patterns(target, self._load_patterns(), versioned_paths)
-
-    def explain_many(self, targets: Iterable[PathInput]) -> list[IgnoreDecision]:
-        """Explain an ordered set of paths using one effective-setting snapshot."""
-        paths = tuple(iter_targets(targets))
-        if not paths:
-            return []
-        patterns = self._load_patterns()
-        status_paths = self._load_status_membership() if self.membership_aware else _EMPTY_PATHS
-        versioned_paths = (
-            self._load_membership(paths, status_paths) if self.membership_aware else None
-        )
-        return [self._explain_with_patterns(target, patterns, versioned_paths) for target in paths]
 
     def iter_explain(
         self, targets: Iterable[PathInput], *, batch_size: int = DEFAULT_BATCH_SIZE
@@ -204,21 +181,15 @@ class FossilIgnorePolicy(IgnorePolicy):
         if iterator is None:
             return
         patterns = self._load_patterns()
-        status_paths = self._load_status_membership() if self.membership_aware else _EMPTY_PATHS
+        versioned_paths = self._load_membership()
         for target in iterator:
-            versioned_paths = (
-                self._load_membership((target,), status_paths) if self.membership_aware else None
-            )
             yield self._explain_with_patterns(target, patterns, versioned_paths)
 
     def trace(self, target: PathInput) -> IgnoreTrace:
         """Return all Fossil glob matches in setting order."""
         path = self.resolve_target(target)
         patterns = self._load_patterns()
-        status_paths = self._load_status_membership() if self.membership_aware else _EMPTY_PATHS
-        versioned_paths = (
-            self._load_membership((path,), status_paths) if self.membership_aware else None
-        )
+        versioned_paths = self._load_membership()
         matches = self._matching_patterns(path, patterns)
         decision = self._decision(path, matches[0] if matches else None, versioned_paths)
         trace = tuple(
@@ -247,10 +218,14 @@ class FossilIgnorePolicy(IgnorePolicy):
         return _FossilWalkSession(self)
 
     def _load_patterns(self) -> tuple[str, ...]:
-        """Ask Fossil for its effective setting and split its documented pattern list."""
+        data = self._run("settings", "ignore-glob", "--value")
+        return parse_glob_list(data.decode("utf-8", errors="replace"))
+
+    def _run(self, *args: str) -> bytes:
+        operation = "membership" if args[0] == "ls" else "settings"
         try:
             result = subprocess.run(
-                [self.fossil_executable, "settings", "ignore-glob", "--value"],
+                [self.fossil_executable, *args],
                 cwd=self.workspace_root,
                 env=self._environment,
                 capture_output=True,
@@ -259,157 +234,45 @@ class FossilIgnorePolicy(IgnorePolicy):
             )
         except OSError as error:
             raise FossilIgnoreError(
-                f"Unable to run Fossil settings command: {error}",
+                f"Unable to run Fossil {operation} command: {error}",
                 client=FOSSIL_CLIENT,
-                operation="settings",
+                operation=operation,
                 path=str(self.workspace_root),
             ) from error
         except subprocess.TimeoutExpired as error:
             raise FossilIgnoreError(
-                f"Fossil settings command timed out after {self.timeout:g} seconds.",
+                f"Fossil {operation} command timed out after {self.timeout:g} seconds.",
                 client=FOSSIL_CLIENT,
-                operation="settings",
+                operation=operation,
                 path=str(self.workspace_root),
             ) from error
         if result.returncode != 0:
             detail = result.stderr.decode("utf-8", errors="replace").strip()
             raise FossilIgnoreError(
-                f"Fossil settings command failed with exit code {result.returncode}: {detail}",
-                operation="settings",
+                f"Fossil {operation} command failed with exit code {result.returncode}: {detail}",
+                operation=operation,
                 path=str(self.workspace_root),
             )
-        return parse_glob_list(result.stdout.decode("utf-8", errors="replace"))
+        return result.stdout
 
-    def _load_membership(
-        self,
-        targets: Iterable[PathInput],
-        status_paths: frozenset[Path] | None = None,
-    ) -> frozenset[Path]:
-        """Read requested file membership from Fossil's structured checkout JSON commands."""
-        versioned: set[Path] = set(status_paths or ())
-        directories: set[str] = set()
-        for target in targets:
-            path = self.resolve_target(target)
-            if path.is_dir():
-                continue
-            parent = path.parent
-            if parent.is_dir():
-                directories.add(parent.relative_to(self.workspace_root).as_posix())
-        for directory in sorted(directories):
-            payload = self._run_json(
-                ["dir", "--checkin", "current", "--name", "/" if directory == "." else directory],
-                operation="membership-directory",
-            )
-            entries_value = payload.get("entries")
-            if entries_value is None:
-                continue
-            if not isinstance(entries_value, list):
-                raise FossilIgnoreError(
-                    "Fossil directory JSON did not contain an entries list.",
-                    operation="membership-directory",
-                    path=directory or ".",
-                )
-            entries = cast(list[object], entries_value)
-            for entry in entries:
-                if not _is_json_object(entry) or not isinstance(name := entry.get("name"), str):
-                    raise FossilIgnoreError(
-                        "Fossil directory JSON contained an invalid entry.",
-                        operation="membership-directory",
-                        path=directory or ".",
-                    )
-                relative = f"{directory}/{name}" if directory else name
-                entry_path = self._membership_path(relative, operation="membership-directory")
-                if entry.get("isDir") is True:
-                    continue
-                versioned.add(entry_path)
-
-        if status_paths is None:
-            versioned.update(self._load_status_membership())
-        return frozenset(versioned)
-
-    def _load_status_membership(self) -> frozenset[Path]:
-        """Read staged, missing, and otherwise changed paths from Fossil checkout status."""
+    def _load_membership(self) -> frozenset[Path] | None:
+        """Include both sides of pending renames and additions since the last check-in."""
+        if not self.membership_aware:
+            return None
         versioned: set[Path] = set()
-        status = self._run_json(["status"], operation="membership-status")
-        files_value = status.get("files", [])
-        if not isinstance(files_value, list):
-            raise FossilIgnoreError(
-                "Fossil status JSON did not contain a files list.", operation="membership-status"
-            )
-        files = cast(list[object], files_value)
-        for item in files:
-            if not _is_json_object(item) or not isinstance(relative := item.get("name"), str):
-                raise FossilIgnoreError(
-                    "Fossil status JSON contained an invalid file entry.",
-                    operation="membership-status",
-                )
-            versioned.add(self._membership_path(relative, operation="membership-status"))
+        for args in (("ls",), ("ls", "-r", "current")):
+            data = self._run(*args)
+            if data and not data.endswith(b"\n"):
+                raise FossilIgnoreError("Incomplete Fossil listing", operation="membership")
+            for line in data.split(b"\n")[:-1]:
+                name = os.fsdecode(line.removesuffix(b"\r"))
+                relative = Path(name)
+                if not relative.parts or relative.anchor or ".." in relative.parts or "\0" in name:
+                    raise FossilIgnoreError(
+                        "Invalid Fossil listing path", operation="membership", path=name
+                    )
+                versioned.add(self.workspace_root / relative)
         return frozenset(versioned)
-
-    def _membership_path(self, relative: str, *, operation: str) -> Path:
-        """Resolve a client-reported relative path and reject checkout escapes."""
-        relative_path = Path(relative)
-        candidate = self.workspace_root / relative_path
-        if (
-            relative_path.is_absolute()
-            or ".." in relative_path.parts
-            or not candidate.is_relative_to(self.workspace_root)
-        ):
-            raise FossilIgnoreError(
-                "Fossil returned a membership path outside the checkout.",
-                operation=operation,
-                path=relative,
-            )
-        return candidate
-
-    def _run_json(self, arguments: Sequence[str], *, operation: str) -> dict[str, object]:
-        """Run a read-only Fossil JSON command and validate its response envelope."""
-        try:
-            result = subprocess.run(
-                [self.fossil_executable, "json", *arguments],
-                cwd=self.workspace_root,
-                env=self._environment,
-                capture_output=True,
-                timeout=self.timeout,
-                check=False,
-            )
-        except OSError as error:
-            raise FossilIgnoreError(
-                f"Unable to run Fossil {operation} query: {error}",
-                client=FOSSIL_CLIENT,
-                operation=operation,
-                path=str(self.workspace_root),
-            ) from error
-        except subprocess.TimeoutExpired as error:
-            raise FossilIgnoreError(
-                f"Fossil {operation} query timed out after {self.timeout:g} seconds.",
-                client=FOSSIL_CLIENT,
-                operation=operation,
-                path=str(self.workspace_root),
-            ) from error
-        if result.returncode != 0:
-            detail = result.stderr.decode("utf-8", errors="replace").strip()
-            raise FossilIgnoreError(
-                f"Fossil {operation} query failed with exit code {result.returncode}: {detail}",
-                operation=operation,
-                path=str(self.workspace_root),
-            )
-        try:
-            document: object = json.loads(result.stdout)
-        except (UnicodeDecodeError, json.JSONDecodeError) as error:
-            raise FossilIgnoreError(
-                f"Fossil {operation} query returned invalid JSON: {error}",
-                operation=operation,
-                path=str(self.workspace_root),
-            ) from error
-        payload = document.get("payload") if _is_json_object(document) else None
-        if not _is_json_object(payload):
-            raise FossilIgnoreError(
-                f"Fossil {operation} JSON did not contain a payload object.",
-                operation=operation,
-                path=str(self.workspace_root),
-            )
-        return payload
 
     def _explain_with_patterns(
         self,
@@ -450,7 +313,13 @@ class FossilIgnorePolicy(IgnorePolicy):
                 discovery_complete=True,
             )
         membership = None
-        if self.membership_aware and versioned_paths is not None and not path.is_dir():
+        if versioned_paths is not None and not path.is_dir():
+            if "\n" in relative or "\r" in relative:
+                raise FossilIgnoreError(
+                    "Fossil ls cannot delimit line breaks in paths",
+                    operation="membership",
+                    path=path,
+                )
             if path in versioned_paths:
                 membership = "versioned"
             elif path.exists():
@@ -468,11 +337,6 @@ class FossilIgnorePolicy(IgnorePolicy):
             discovery_complete=True,
             membership=membership,
         )
-
-
-def _is_json_object(value: object) -> TypeGuard[dict[str, object]]:
-    """JSON decoding guarantees string keys for every object."""
-    return isinstance(value, dict)
 
 
 def _find_workspace_root(root: Path) -> Path:

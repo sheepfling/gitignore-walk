@@ -1,7 +1,8 @@
 # Fossil ignore checks
 
 Compare [ignore-glob cases](cases.json) with `fossil extras` in disposable
-checkouts. Membership checks require a Fossil build with JSON support.
+checkouts. The independent membership capture requires a Fossil build
+with JSON support. The walker and its pytest cases use standard `fossil ls` commands.
 
 Run from the repository root.
 

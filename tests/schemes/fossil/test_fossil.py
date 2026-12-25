@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import shutil
 import subprocess
@@ -210,7 +209,7 @@ def test_fossil_walk_stops_at_nested_checkout(tmp_path: Path, topdown: bool) -> 
 
 
 @pytest.mark.parametrize("topdown", [True, False], ids=["topdown", "bottomup"])
-def test_fossil_membership_uses_native_json_without_changing_ignore_decisions(
+def test_fossil_membership_uses_native_listings_without_changing_ignore_decisions(
     tmp_path: Path, topdown: bool
 ) -> None:
     fossil = shutil.which("fossil")
@@ -271,32 +270,10 @@ def test_fossil_membership_uses_native_json_without_changing_ignore_decisions(
         "nested unversioned and ignored\n", encoding="utf-8"
     )
 
-    root_entries = json.loads(
-        run("json", "dir", "--checkin", "current", "--name", "/", cwd=checkout).stdout
-    )["payload"]["entries"]
-    nested_entries = json.loads(
-        run("json", "dir", "--checkin", "current", "--name", "nested", cwd=checkout).stdout
-    )["payload"]["entries"]
-    status_files = json.loads(run("json", "status", cwd=checkout).stdout)["payload"]["files"]
-    assert {entry["name"] for entry in root_entries} == {
-        "nested",
-        "tracked.tmp",
-        "deleted.tmp",
-        "modified.tmp",
-        "moved.tmp",
-    }
-    assert {entry["name"] for entry in nested_entries} == {"versioned.txt"}
-    assert {entry["name"] for entry in status_files} == {
-        "added.tmp",
-        "deleted.tmp",
-        "modified.tmp",
-        "renamed.tmp",
-    }
-    statuses = {item["name"]: item["status"] for item in status_files}
-    assert statuses["added.tmp"] == "new"
-    assert statuses["deleted.tmp"] == "missing"
-    assert statuses["modified.tmp"] == "edited"
-    assert statuses["renamed.tmp"] == ["missing", "renamed"]
+    committed = run("ls", "-r", "current", cwd=checkout).stdout.splitlines()
+    pending = run("ls", cwd=checkout).stdout.splitlines()
+    assert b"moved.tmp" in committed and b"renamed.tmp" in pending
+    assert b"added.tmp" in pending and b"added.tmp" not in committed
 
     policy = FossilIgnorePolicy(
         checkout,
@@ -415,10 +392,7 @@ def test_fossil_membership_walk_descends_into_ignored_directory(
     run("add", "--force", "cache.tmp/tracked.txt", cwd=checkout)
     run("commit", "--no-warnings", "-m", "track a file below an ignored directory", cwd=checkout)
 
-    nested_entries = json.loads(
-        run("json", "dir", "--checkin", "current", "--name", "cache.tmp", cwd=checkout).stdout
-    )["payload"]["entries"]
-    assert {entry["name"] for entry in nested_entries} == {"tracked.txt"}
+    assert b"cache.tmp/tracked.txt" in run("ls", cwd=checkout).stdout.splitlines()
     extras = run("extras", "--rel-paths", cwd=checkout).stdout.decode(errors="replace")
     assert "cache.tmp/untracked.txt" not in extras
 
@@ -451,24 +425,19 @@ def test_fossil_membership_walk_descends_into_ignored_directory(
 
 
 @pytest.mark.parametrize(
-    ("query", "response"),
+    "response",
     [
-        ("directory", b'{"payload":{"entries":false}}'),
-        ("directory", b'{"payload":{"entries":[null]}}'),
-        ("directory", b'{"payload":{"entries":[{"name":"../escape"}]}}'),
-        ("status", b'{"payload":{"files":{}}}'),
-        ("status", b'{"payload":{"files":[1]}}'),
-        ("status", b'{"payload":{"files":[{}]}}'),
-        ("status", b'{"payload":null}'),
-        ("status", b"invalid"),
-        ("status", FileNotFoundError()),
-        ("status", subprocess.TimeoutExpired("fossil", 1)),
-        ("status", None),
+        b"../escape\n",
+        b"/absolute\n",
+        b"\n",
+        b"truncated",
+        b"invalid\0name\n",
+        FileNotFoundError(),
+        subprocess.TimeoutExpired("fossil", 1),
+        None,
     ],
 )
-def test_membership_query_errors(
-    tmp_path: Path, query: str, response: bytes | Exception | None
-) -> None:
+def test_membership_query_errors(tmp_path: Path, response: bytes | Exception | None) -> None:
     (tmp_path / ".fslckout").touch()
     with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, b"*.tmp")) as run:
         policy = FossilIgnorePolicy(tmp_path, membership_aware=True)
@@ -478,12 +447,18 @@ def test_membership_query_errors(
             else subprocess.CompletedProcess([], int(response is None), response, b"failed")
         )
         with pytest.raises(FossilIgnoreError) as caught:
-            if query == "directory":
-                run.side_effect = [failure]
-                policy.explain("item.tmp")
-            else:
-                run.side_effect = [subprocess.CompletedProcess([], 0, b"*.tmp"), failure]
-                list(policy.iter_explain(["item.tmp"]))
-    assert caught.value.operation == f"membership-{query}"
+            run.side_effect = [failure]
+            policy.explain("item.tmp")
+    assert caught.value.operation == "membership"
     if isinstance(response, Exception):
         assert caught.value.__cause__ is response
+
+
+@pytest.mark.parametrize("ending", ["\n", "\r"])
+def test_membership_rejects_ambiguous_line_breaks(tmp_path: Path, ending: str) -> None:
+    (tmp_path / ".fslckout").touch()
+    with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, b"")):
+        policy = FossilIgnorePolicy(tmp_path, membership_aware=True)
+        with pytest.raises(FossilIgnoreError) as caught:
+            policy.explain(f"first{ending}second.tmp")
+    assert caught.value.operation == "membership"
