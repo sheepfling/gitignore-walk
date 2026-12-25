@@ -2,6 +2,12 @@
 
 Notable user-facing changes are recorded here.
 
+## 0.0.4 (unreleased)
+
+The [command-line interface](docs/cli.md) adds `igw`, `ignore-walk` and
+`python -m ignore_walk` for file discovery, pipeline filtering, rule
+explanations and workspace diagnostics.
+
 ## 0.0.3
 
 Use `ignore_walk.selection.discover_policy()` or `mode = "auto"` to detect

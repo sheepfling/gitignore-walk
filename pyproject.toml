@@ -22,6 +22,10 @@ classifiers = [
     "Typing :: Typed",
 ]
 
+[project.scripts]
+igw = "ignore_walk._cli:main"
+ignore-walk = "ignore_walk._cli:main"
+
 [project.urls]
 Repository = "https://github.com/sheepfling/ignore-walk"
 Issues = "https://github.com/sheepfling/ignore-walk/issues"
