@@ -2,19 +2,19 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from gitignore_walk.darcs import DarcsPortablePolicy
+from tests.oracles.cases import load_inventory
 from tests.oracles.darcs.run import _global_boring_path, _paths_from_annotated_lines
 from tests.oracles.expectations import ORACLES, load_profiles
 
 ORACLE_ROOT = ORACLES / "darcs"
 EXPECTED = load_profiles(ORACLE_ROOT)
-CASES = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))["cases"]
+CASES = load_inventory(ORACLE_ROOT / "cases.json")["cases"]
 CAPTURE_FILES = (
     "darcs-2.18.5-macos-arm64.json",
     "darcs-2.18.5-debian-sid-x86_64.json",

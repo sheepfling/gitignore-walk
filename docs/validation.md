@@ -21,6 +21,10 @@ The shared [Expectations model](../tests/oracles/expectations.py) validates each
 `expected.json`. It maps profile names to the observations the tests check.
 The names identify the client, release and platform. In a profile’s `cases` list, a string
 references an identical observation in `shared_cases`. Keep differing observations inline.
+Use `load_inventory` from `tests.oracles.cases` for input files with
+`case_defaults`. Defaults apply to inline cases in the same object.
+In expectation files, `shared_defaults` applies only to `shared_cases`.
+An explicit field, including `null`, overrides its default. Each case supplies its own ID.
 The model rejects unknown references and duplicate case IDs within a profile.
 Scheme tests check the meaning of backend-specific fields.
 

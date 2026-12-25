@@ -4,24 +4,23 @@
   "native_profile": "ripgrep 14.1.1 on Linux x86_64 (handoff)",
   "case_count": 16,
   "scope": "Optional scanner behavior; separate from Git-ignore policy and VCS selection.",
+  "case_defaults": {
+    "evidence_status": "native-observed; Git-ignore precedence is ripgrep-specific",
+    "target_suite": "tests/schemes/git/test_ripgrep_research.py::test_ripgrep_research_inventory_matches_native_capture",
+    "coverage_status": "native capture imported; no scanner policy is implemented"
+  },
   "cases": [
     {
       "id": "rg.baseline",
       "files": [{"path": "x.probe", "content": "x"}],
       "expected_files": ["x.probe"],
-      "evidence_status": "native-observed; Git-ignore precedence is ripgrep-specific",
-      "target_area": "walk-baseline",
-      "target_suite": "tests/schemes/git/test_ripgrep_research.py::test_ripgrep_research_inventory_matches_native_capture",
-      "coverage_status": "native capture imported; no scanner policy is implemented"
+      "target_area": "walk-baseline"
     },
     {
       "id": "rg.gitignore",
       "files": [{"path": "x.probe", "content": "x"}, {"path": ".gitignore", "content": "*.probe\n"}],
       "expected_files": [],
-      "evidence_status": "native-observed; Git-ignore precedence is ripgrep-specific",
-      "target_area": "source-precedence",
-      "target_suite": "tests/schemes/git/test_ripgrep_research.py::test_ripgrep_research_inventory_matches_native_capture",
-      "coverage_status": "native capture imported; no scanner policy is implemented"
+      "target_area": "source-precedence"
     },
     {
       "id": "rg.ignore_over_git",
@@ -31,10 +30,7 @@
         {"path": ".ignore", "content": "!x.probe\n"}
       ],
       "expected_files": ["x.probe"],
-      "evidence_status": "native-observed; Git-ignore precedence is ripgrep-specific",
-      "target_area": "source-precedence",
-      "target_suite": "tests/schemes/git/test_ripgrep_research.py::test_ripgrep_research_inventory_matches_native_capture",
-      "coverage_status": "native capture imported; no scanner policy is implemented"
+      "target_area": "source-precedence"
     },
     {
       "id": "rg.rgignore_over_ignore",
@@ -44,10 +40,7 @@
         {"path": ".rgignore", "content": "!x.probe\n"}
       ],
       "expected_files": ["x.probe"],
-      "evidence_status": "native-observed; Git-ignore precedence is ripgrep-specific",
-      "target_area": "source-precedence",
-      "target_suite": "tests/schemes/git/test_ripgrep_research.py::test_ripgrep_research_inventory_matches_native_capture",
-      "coverage_status": "native capture imported; no scanner policy is implemented"
+      "target_area": "source-precedence"
     },
     {
       "id": "rg.rgignore_exclude_over_ignore_exception",
@@ -57,10 +50,7 @@
         {"path": ".rgignore", "content": "*.probe\n"}
       ],
       "expected_files": [],
-      "evidence_status": "native-observed; Git-ignore precedence is ripgrep-specific",
-      "target_area": "source-precedence",
-      "target_suite": "tests/schemes/git/test_ripgrep_research.py::test_ripgrep_research_inventory_matches_native_capture",
-      "coverage_status": "native capture imported; no scanner policy is implemented"
+      "target_area": "source-precedence"
     },
     {
       "id": "rg.parent_higher_class_over_child_git",
@@ -70,10 +60,7 @@
         {"path": "sub/.gitignore", "content": "!x.probe\n"}
       ],
       "expected_files": [],
-      "evidence_status": "native-observed; Git-ignore precedence is ripgrep-specific",
-      "target_area": "source-precedence",
-      "target_suite": "tests/schemes/git/test_ripgrep_research.py::test_ripgrep_research_inventory_matches_native_capture",
-      "coverage_status": "native capture imported; no scanner policy is implemented"
+      "target_area": "source-precedence"
     },
     {
       "id": "rg.parent_rg_over_child_ignore",
@@ -83,10 +70,7 @@
         {"path": "sub/.ignore", "content": "*.probe\n"}
       ],
       "expected_files": ["sub/x.probe"],
-      "evidence_status": "native-observed; Git-ignore precedence is ripgrep-specific",
-      "target_area": "source-precedence",
-      "target_suite": "tests/schemes/git/test_ripgrep_research.py::test_ripgrep_research_inventory_matches_native_capture",
-      "coverage_status": "native capture imported; no scanner policy is implemented"
+      "target_area": "source-precedence"
     },
     {
       "id": "rg.deeper_same_class",
@@ -96,20 +80,14 @@
         {"path": "sub/.ignore", "content": "!x.probe\n"}
       ],
       "expected_files": ["sub/x.probe"],
-      "evidence_status": "native-observed; Git-ignore precedence is ripgrep-specific",
-      "target_area": "source-precedence",
-      "target_suite": "tests/schemes/git/test_ripgrep_research.py::test_ripgrep_research_inventory_matches_native_capture",
-      "coverage_status": "native capture imported; no scanner policy is implemented"
+      "target_area": "source-precedence"
     },
     {
       "id": "rg.gitignore_requires_repo",
       "files": [{"path": "x.probe", "content": "x"}, {"path": ".gitignore", "content": "*.probe\n"}],
       "expected_files": ["x.probe"],
       "git_repository": false,
-      "evidence_status": "native-observed; Git-ignore precedence is ripgrep-specific",
-      "target_area": "repository-discovery",
-      "target_suite": "tests/schemes/git/test_ripgrep_research.py::test_ripgrep_research_inventory_matches_native_capture",
-      "coverage_status": "native capture imported; no scanner policy is implemented"
+      "target_area": "repository-discovery"
     },
     {
       "id": "rg.gitignore_no_require_git",
@@ -117,57 +95,39 @@
       "expected_files": [],
       "git_repository": false,
       "flags": ["--hidden", "--no-require-git"],
-      "evidence_status": "native-observed; Git-ignore precedence is ripgrep-specific",
-      "target_area": "repository-discovery",
-      "target_suite": "tests/schemes/git/test_ripgrep_research.py::test_ripgrep_research_inventory_matches_native_capture",
-      "coverage_status": "native capture imported; no scanner policy is implemented"
+      "target_area": "repository-discovery"
     },
     {
       "id": "rg.ignore_outside_repo",
       "files": [{"path": "x.probe", "content": "x"}, {"path": ".ignore", "content": "*.probe\n"}],
       "expected_files": [],
       "git_repository": false,
-      "evidence_status": "native-observed; Git-ignore precedence is ripgrep-specific",
-      "target_area": "repository-discovery",
-      "target_suite": "tests/schemes/git/test_ripgrep_research.py::test_ripgrep_research_inventory_matches_native_capture",
-      "coverage_status": "native capture imported; no scanner policy is implemented"
+      "target_area": "repository-discovery"
     },
     {
       "id": "rg.hidden_default_separate",
       "files": [{"path": ".hidden.probe", "content": "x"}, {"path": "visible.probe", "content": "x"}],
       "expected_files": ["visible.probe"],
       "flags": [],
-      "evidence_status": "native-observed; Git-ignore precedence is ripgrep-specific",
-      "target_area": "hidden-file-selection",
-      "target_suite": "tests/schemes/git/test_ripgrep_research.py::test_ripgrep_research_inventory_matches_native_capture",
-      "coverage_status": "native capture imported; no scanner policy is implemented"
+      "target_area": "hidden-file-selection"
     },
     {
       "id": "rg.hidden_flag_separate",
       "files": [{"path": ".hidden.probe", "content": "x"}, {"path": "visible.probe", "content": "x"}],
       "expected_files": [".hidden.probe", "visible.probe"],
-      "evidence_status": "native-observed; Git-ignore precedence is ripgrep-specific",
-      "target_area": "hidden-file-selection",
-      "target_suite": "tests/schemes/git/test_ripgrep_research.py::test_ripgrep_research_inventory_matches_native_capture",
-      "coverage_status": "native capture imported; no scanner policy is implemented"
+      "target_area": "hidden-file-selection"
     },
     {
       "id": "rg.parent_directory_blocks",
       "files": [{"path": "sub/x.probe", "content": "x"}, {"path": ".ignore", "content": "sub/\n!sub/x.probe\n"}],
       "expected_files": [],
-      "evidence_status": "native-observed; Git-ignore precedence is ripgrep-specific",
-      "target_area": "parent-pruning-and-exceptions",
-      "target_suite": "tests/schemes/git/test_ripgrep_research.py::test_ripgrep_research_inventory_matches_native_capture",
-      "coverage_status": "native capture imported; no scanner policy is implemented"
+      "target_area": "parent-pruning-and-exceptions"
     },
     {
       "id": "rg.parent_contents_exception",
       "files": [{"path": "sub/x.probe", "content": "x"}, {"path": ".ignore", "content": "sub/*\n!sub/x.probe\n"}],
       "expected_files": ["sub/x.probe"],
-      "evidence_status": "native-observed; Git-ignore precedence is ripgrep-specific",
-      "target_area": "parent-pruning-and-exceptions",
-      "target_suite": "tests/schemes/git/test_ripgrep_research.py::test_ripgrep_research_inventory_matches_native_capture",
-      "coverage_status": "native capture imported; no scanner policy is implemented"
+      "target_area": "parent-pruning-and-exceptions"
     },
     {
       "id": "rg.ancestor_ignore_above_scan_root",
@@ -175,10 +135,7 @@
       "expected_files": [],
       "cwd": "sub",
       "git_repository": false,
-      "evidence_status": "native-observed; Git-ignore precedence is ripgrep-specific",
-      "target_area": "scan-root-boundary",
-      "target_suite": "tests/schemes/git/test_ripgrep_research.py::test_ripgrep_research_inventory_matches_native_capture",
-      "coverage_status": "native capture imported; no scanner policy is implemented"
+      "target_area": "scan-root-boundary"
     }
   ]
 }

@@ -20,13 +20,12 @@ from gitignore_walk.perforce import (
     PerforcePolicySelection,
 )
 from gitignore_walk.runtime import PolicyRuntime
+from tests.oracles.cases import load_inventory
 from tests.oracles.expectations import ORACLES, load_profiles
 
 ORACLE_ROOT = ORACLES / "perforce"
 EXPECTED = load_profiles(ORACLE_ROOT)
-CASES: list[dict[str, Any]] = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))[
-    "cases"
-]
+CASES: list[dict[str, Any]] = load_inventory(ORACLE_ROOT / "cases.json")["cases"]
 CAPTURE_FILES = (
     "p4-2026.1-macos-arm64.json",
     "p4-2026.1-linux-x86_64.json",

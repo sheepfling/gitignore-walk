@@ -15,6 +15,8 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from tests.oracles.cases import load_inventory
+
 
 def _invoke(
     command: Sequence[str], *, cwd: Path, environment: Mapping[str, str]
@@ -179,7 +181,7 @@ def _capture_case(case: Mapping[str, Any], fossil: str) -> dict[str, Any]:
 
 
 def capture(cases_path: Path, output_path: Path, fossil_name: str) -> int:
-    cases_data = json.loads(cases_path.read_text(encoding="utf-8"))
+    cases_data = load_inventory(cases_path)
     fossil = shutil.which(fossil_name)
     if fossil is None:
         result: dict[str, Any] = {

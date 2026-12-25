@@ -1,256 +1,195 @@
 {
   "schema_version": 1,
   "source": "vcs-ignore-implementation-research.zip:fixtures/non_git_contract.json",
+  "case_defaults": {"profile": "breezy", "evidence_status": "native-observed", "native_status": "captured"},
   "cases": [
     {
       "id": "brz.exception-priority",
-      "profile": "breezy",
       "dimension": "reducer",
       "setup": {"files": {".bzrignore": "!keep.tmp\n*.tmp\n"}},
       "query": "keep.tmp",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE"],
       "release_gate": "Captured against Breezy 3.3.24 on macOS arm64, Linux aarch64/x86_64, and Windows Server 2025 x86_64; see results."
     },
     {
       "id": "brz.strong-exclude",
-      "profile": "breezy",
       "dimension": "reducer",
       "setup": {"files": {".bzrignore": "!!keep.tmp\n!keep.tmp\n"}},
       "query": "keep.tmp",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE"],
       "release_gate": "Captured against Breezy 3.3.24 on macOS arm64, Linux aarch64/x86_64, and Windows Server 2025 x86_64; see results."
     },
     {
       "id": "brz.trailing-slash-not-directory-only",
-      "profile": "breezy",
       "dimension": "normalization",
       "setup": {"files": {".bzrignore": "cache/\n"}, "kind": "regular-file"},
       "query": "cache",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-PATTERNS"],
       "release_gate": "Captured against Breezy 3.3.24 on macOS arm64, Linux aarch64/x86_64, and Windows Server 2025 x86_64; see results."
     },
     {
       "id": "brz.basename-depth",
-      "profile": "breezy",
       "dimension": "scope",
       "setup": {"files": {".bzrignore": "*.tmp\n"}},
       "query": "a/b.tmp",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-PATTERNS"],
       "release_gate": "Captured against Breezy 3.3.24 on macOS arm64, Linux aarch64/x86_64, and Windows Server 2025 x86_64; see results."
     },
     {
       "id": "brz.slash-rooted",
-      "profile": "breezy",
       "dimension": "scope",
       "setup": {"files": {".bzrignore": "a/*.tmp\n"}},
       "query": "b/a/x.tmp",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-PATTERNS"],
       "release_gate": "Captured against Breezy 3.3.24 on macOS arm64, Linux aarch64/x86_64, and Windows Server 2025 x86_64; see results."
     },
     {
       "id": "brz.spaces-preserved",
-      "profile": "breezy",
       "dimension": "lexing",
       "setup": {"files": {".bzrignore": "foo \n"}},
       "query": "foo",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-LOAD-SOURCE"],
       "release_gate": "Captured against Breezy 3.3.24 on macOS arm64, Linux aarch64/x86_64, and Windows Server 2025 x86_64; see results."
     },
     {
       "id": "brz.nested-not-autoload",
-      "profile": "breezy",
       "dimension": "discovery",
       "setup": {"files": {".bzrignore": "", "sub/.bzrignore": "*.tmp\n"}},
       "query": "sub/a.tmp",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE"],
       "release_gate": "Captured against Breezy 3.3.24 on macOS arm64, Linux aarch64/x86_64, and Windows Server 2025 x86_64; see results."
     },
     {
       "id": "brz.parent-exception-traversal",
-      "profile": "breezy",
       "dimension": "traversal",
       "setup": {"files": {"cache/drop.tmp": "still ignored\n"}},
       "query": "cache/keep.tmp",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE"],
       "release_gate": "Captured against Breezy 3.3.24 on macOS arm64, Linux aarch64/x86_64, and Windows Server 2025 x86_64; see results."
     },
     {
       "id": "brz.regex-path-match",
-      "profile": "breezy",
       "dimension": "regex",
       "setup": {"patterns": ["RE:^cache/.*\\.tmp$"]},
       "query": "cache/a.tmp",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-PATTERNS"],
       "release_gate": "Captured path-scoped RE matching on Breezy 3.3.24 macOS arm64, Linux aarch64/x86_64, and Windows Server 2025 x86_64."
     },
     {
       "id": "brz.regex-path-anchor-miss",
-      "profile": "breezy",
       "dimension": "regex",
       "setup": {"patterns": ["RE:^cache/.*\\.tmp$"]},
       "query": "a.tmp",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-PATTERNS"],
       "release_gate": "Captured anchored RE non-matches on Breezy 3.3.24 macOS arm64, Linux aarch64/x86_64, and Windows Server 2025 x86_64."
     },
     {
       "id": "brz.regex-full-path-match",
-      "profile": "breezy",
       "dimension": "regex",
       "setup": {"patterns": ["RE:cache"]},
       "query": "cache",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-PATTERNS"],
       "release_gate": "Captured exact regex full-path match on Breezy 3.3.24."
     },
     {
       "id": "brz.regex-full-match-not-search",
-      "profile": "breezy",
       "dimension": "regex",
       "setup": {"patterns": ["RE:cache"]},
       "query": "cache.tmp",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-PATTERNS"],
       "release_gate": "Captured that RE patterns match the complete path rather than using re.search, on Breezy 3.3.24."
     },
     {
       "id": "brz.regex-named-capture-match",
-      "profile": "breezy",
       "dimension": "regex",
       "setup": {"patterns": ["RE:(?P<name>foo)\\.tmp"]},
       "query": "foo.tmp",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-PATTERNS"],
       "release_gate": "Captured named-capture normalization and matching on Breezy 3.3.24 macOS arm64, Linux aarch64/x86_64, and Windows Server 2025 x86_64."
     },
     {
       "id": "brz.regex-restrictions",
-      "profile": "breezy",
       "dimension": "regex",
       "setup": {"patterns": ["RE:.*\\.tmp", "RE:(?P<x>a)", "!!RE:.*\\.tmp"]},
       "query": null,
       "expected_candidate": null,
       "evidence_status": "open-question",
-      "native_status": "captured",
       "source_ids": ["BRZ-PATTERNS", "BRZ-GLOB-SOURCE"],
       "release_gate": "Capture remaining regex-version differences beyond the pinned 3.3.24 matching and normalization cases."
     },
     {
       "id": "brz.regex-strong-priority",
-      "profile": "breezy",
       "dimension": "regex",
       "setup": {"patterns": ["!RE:^cache/keep\\.tmp$", "!!RE:^cache/.*.tmp$"]},
       "query": "cache/keep.tmp",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE", "BRZ-PATTERNS"],
       "release_gate": "Captured that !!RE rules override matching RE exceptions on Breezy 3.3.24."
     },
     {
       "id": "brz.regex-strong-path-normalization",
-      "profile": "breezy",
       "dimension": "regex",
       "setup": {"patterns": ["!!RE:^cache/.*\\.tmp$"]},
       "query": "cache/drop.tmp",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE", "BRZ-PATTERNS"],
       "release_gate": "Captured Breezy 3.3.24 path normalization of backslashes in !!RE patterns."
     },
     {
       "id": "brz.missing-user-file-defaults",
-      "profile": "breezy",
       "dimension": "defaults",
       "setup": {"global_ignore_file_exists": false},
       "query": "defaults.pyc",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-LOAD-SOURCE"],
       "release_gate": "Captured against Breezy 3.3.24 on macOS arm64, Linux aarch64/x86_64, and Windows Server 2025 x86_64; see results."
     },
     {
       "id": "brz.regex-named-capture",
-      "profile": "breezy",
       "dimension": "regex",
       "setup": {"patterns": ["RE:(?P<x>a)"]},
       "query": "a",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-PATTERNS"],
       "release_gate": "Captured against Breezy 3.3.24 on macOS arm64, Linux aarch64/x86_64, and Windows Server 2025 x86_64; see results."
     },
     {
       "id": "brz.regex-numbered-capture",
-      "profile": "breezy",
       "dimension": "regex",
       "setup": {"patterns": ["RE:(a)"]},
       "query": "a",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-PATTERNS"],
       "release_gate": "Captured against Breezy 3.3.24 on macOS arm64, Linux aarch64/x86_64, and Windows Server 2025 x86_64; see results."
     },
     {
       "id": "brz.regex-non-capture",
-      "profile": "breezy",
       "dimension": "regex",
       "setup": {"patterns": ["RE:(?:a)"]},
       "query": "a",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-PATTERNS"],
       "release_gate": "Captured against Breezy 3.3.24 on macOS arm64, Linux aarch64/x86_64, and Windows Server 2025 x86_64; see results."
     },
     {
       "id": "brz.regex-python-z-anchor",
-      "profile": "breezy",
       "dimension": "regex-runtime-version",
       "setup": {"patterns": ["RE:^foo\\z"]},
       "query": "foo",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "capture_profiles": ["brz-3.3.24-macos-arm64.json"],
       "capture_python_minimum": [3, 14],
       "source_ids": ["BRZ-PATTERNS", "PY-RE-314"],
@@ -258,31 +197,24 @@
     },
     {
       "id": "brz.regex-invalid-pattern",
-      "profile": "breezy",
       "dimension": "regex",
       "setup": {"patterns": ["RE:("]},
       "query": "a",
       "expected_candidate": null,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-PATTERNS"],
       "release_gate": "Capture exact ignored/status and exit behavior under isolated Breezy 3.3.24."
     },
     {
       "id": "brz.global-ignore-source",
-      "profile": "breezy",
       "dimension": "discovery",
       "setup": {"global_ignore_file_content": "*.global\n"},
       "query": "nested/cache.global",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE"],
       "release_gate": "Captured against Breezy 3.3.24 on macOS arm64, Linux aarch64/x86_64, and Windows Server 2025 x86_64; see results."
     },
     {
       "id": "brz.global-ignore-over-local-ignore",
-      "profile": "breezy",
       "dimension": "source-precedence",
       "setup": {"patterns": ["keep.*"], "global_ignore_file_content": "*.tmp\n"},
       "query": "keep.tmp",
@@ -295,14 +227,11 @@
         "brz-3.3.24-windows-x86_64-py312.json",
         "brz-3.3.11-linux-x86_64-py313.json"
       ],
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE"],
       "release_gate": "Capture which matching regular ignore source Breezy reports when global and branch rules overlap."
     },
     {
       "id": "brz.local-ignore-over-default-ignore",
-      "profile": "breezy",
       "dimension": "source-precedence",
       "setup": {"patterns": ["module.*"]},
       "query": "module.pyc",
@@ -315,14 +244,11 @@
         "brz-3.3.24-windows-x86_64-py312.json",
         "brz-3.3.11-linux-x86_64-py313.json"
       ],
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE"],
       "release_gate": "Capture local versus built-in rule provenance for an overlapping ignore."
     },
     {
       "id": "brz.global-ignore-over-default-ignore",
-      "profile": "breezy",
       "dimension": "source-precedence",
       "setup": {"global_ignore_file_content": "module.*\n"},
       "query": "module.pyc",
@@ -335,62 +261,47 @@
         "brz-3.3.24-windows-x86_64-py312.json",
         "brz-3.3.11-linux-x86_64-py313.json"
       ],
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE"],
       "release_gate": "Capture global versus built-in rule provenance for an overlapping ignore."
     },
     {
       "id": "brz.regex-global-inline-flag-rejected",
-      "profile": "breezy",
       "dimension": "regex",
       "setup": {"patterns": ["RE:(?i)foo"]},
       "query": "foo",
       "expected_candidate": null,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-PATTERNS"],
       "release_gate": "Retain the captured invalid-pattern error for global inline regex flags."
     },
     {
       "id": "brz.global-exception-beats-local-ignore",
-      "profile": "breezy",
       "dimension": "reducer",
       "setup": {"files": {".bzrignore": "*.tmp\n"}, "global_ignore_file_content": "!keep.tmp\n"},
       "query": "keep.tmp",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE"],
       "release_gate": "Captured against Breezy 3.3.24 on macOS arm64, Linux aarch64/x86_64, and Windows Server 2025 x86_64; see results."
     },
     {
       "id": "brz.local-exception-beats-global-ignore",
-      "profile": "breezy",
       "dimension": "reducer",
       "setup": {"files": {".bzrignore": "!keep.tmp\n"}, "global_ignore_file_content": "*.tmp\n"},
       "query": "keep.tmp",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE"],
       "release_gate": "Captured against Breezy 3.3.24 on macOS arm64, Linux aarch64/x86_64, and Windows Server 2025 x86_64; see results."
     },
     {
       "id": "brz.parent-exception-target-absent",
-      "profile": "breezy",
       "dimension": "traversal",
       "setup": {"files": {".bzrignore": "cache\n!cache/keep.tmp\n"}},
       "query": "cache/drop.tmp",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE"],
       "release_gate": "Captured against Breezy 3.3.24 on macOS arm64, Linux aarch64/x86_64, and Windows Server 2025 x86_64; see results."
     },
     {
       "id": "brz.walk-ignored-parent-exception-opens-siblings",
-      "profile": "breezy",
       "dimension": "traversal",
       "setup": {
         "files": {
@@ -401,14 +312,11 @@
       },
       "query": "cache/sibling.tmp",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE"],
       "release_gate": "Verify the native status walk enters an ignored parent for a child exception."
     },
     {
       "id": "brz.walk-deep-exception-opens-ancestor-chain",
-      "profile": "breezy",
       "dimension": "traversal",
       "setup": {
         "patterns": ["cache", "!cache/deep/keep.tmp"],
@@ -421,14 +329,11 @@
       "query": "cache/deep/keep.tmp",
       "expected_candidate": false,
       "capture_profiles": ["brz-3.3.24-macos-arm64.json", "brz-3.3.11-linux-x86_64-py313.json"],
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE", "BRZ-PATTERNS"],
       "release_gate": "Verify Breezy traverses each ignored ancestor for a deeper exception and reports the exception target as unknown."
     },
     {
       "id": "brz.deep-file-exception-unignores-siblings",
-      "profile": "breezy",
       "dimension": "traversal",
       "setup": {
         "patterns": ["cache", "cache/**", "!cache/deep/keep.tmp"],
@@ -441,30 +346,27 @@
       "query": "cache/deep/drop.tmp",
       "expected_candidate": false,
       "capture_profiles": ["brz-3.3.24-macos-arm64.json", "brz-3.3.11-linux-x86_64-py313.json"],
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE", "BRZ-PATTERNS"],
       "release_gate": "Verify a file exception reopens its containing directory so sibling files are not ignored, while sibling paths outside that directory remain ignored."
     },
     {
       "id": "brz.deep-file-exception-unignores-descendants",
-      "profile": "breezy",
       "dimension": "traversal",
       "setup": {
         "patterns": ["cache", "cache/**", "!cache/deep/keep.tmp"],
-        "files": {"cache/deep/keep.tmp": "exception target\n", "cache/deep/sub/nested.tmp": "descendant of reopened directory\n"}
+        "files": {
+          "cache/deep/keep.tmp": "exception target\n",
+          "cache/deep/sub/nested.tmp": "descendant of reopened directory\n"
+        }
       },
       "query": "cache/deep/sub/nested.tmp",
       "expected_candidate": false,
       "capture_profiles": ["brz-3.3.24-macos-arm64.json", "brz-3.3.11-linux-x86_64-py313.json"],
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE", "BRZ-PATTERNS"],
       "release_gate": "Verify the file exception's reopened directory includes deeper descendants, not only same-directory siblings."
     },
     {
       "id": "brz.deep-file-exception-keeps-ancestor-sibling-ignored",
-      "profile": "breezy",
       "dimension": "traversal",
       "setup": {
         "patterns": ["cache", "cache/**", "!cache/deep/keep.tmp"],
@@ -477,14 +379,11 @@
       "query": "cache/drop.tmp",
       "expected_candidate": true,
       "capture_profiles": ["brz-3.3.24-macos-arm64.json", "brz-3.3.11-linux-x86_64-py313.json"],
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE", "BRZ-PATTERNS"],
       "release_gate": "Verify the deep file exception does not unignore a sibling in its ignored ancestor directory."
     },
     {
       "id": "brz.regex-file-exception-unignores-siblings",
-      "profile": "breezy",
       "dimension": "traversal",
       "setup": {
         "patterns": ["cache", "cache/**", "!RE:^cache/deep/keep\\.tmp$"],
@@ -497,30 +396,28 @@
       "query": "cache/deep/drop.tmp",
       "expected_candidate": false,
       "capture_profiles": ["brz-3.3.24-macos-arm64.json", "brz-3.3.11-linux-x86_64-py313.json"],
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE", "BRZ-PATTERNS"],
       "release_gate": "Verify a regex file exception also reopens its containing directory for sibling files."
     },
     {
       "id": "brz.walk-root-anchored-nested-exception",
-      "profile": "breezy",
       "dimension": "traversal",
       "setup": {
         "patterns": ["cache", "cache/**", "!./cache/keep.tmp"],
-        "files": {"cache/keep.tmp": "exception target\n", "cache/drop.tmp": "ignored sibling\n", "cache/sibling.tmp": "ignored sibling\n"}
+        "files": {
+          "cache/keep.tmp": "exception target\n",
+          "cache/drop.tmp": "ignored sibling\n",
+          "cache/sibling.tmp": "ignored sibling\n"
+        }
       },
       "query": "cache/sibling.tmp",
       "expected_candidate": true,
       "capture_profiles": ["brz-3.3.24-macos-arm64.json", "brz-3.3.11-linux-x86_64-py313.json"],
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE", "BRZ-PATTERNS"],
       "release_gate": "Confirm Breezy's ./-anchored nested exception matches its exact workspace path and prevents pruning an ignored parent."
     },
     {
       "id": "brz.walk-root-anchored-unrelated-exception-keeps-parent-prunable",
-      "profile": "breezy",
       "dimension": "traversal",
       "setup": {
         "patterns": ["cache", "cache/**", "!./other/keep.tmp"],
@@ -529,14 +426,11 @@
       "query": "other/keep.tmp",
       "expected_candidate": false,
       "capture_profiles": ["brz-3.3.24-macos-arm64.json", "brz-3.3.11-linux-x86_64-py313.json"],
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE", "BRZ-PATTERNS"],
       "release_gate": "Confirm an unrelated root-anchored exception does not keep an ignored directory traversable."
     },
     {
       "id": "brz.regex-exception-opens-ignored-parent",
-      "profile": "breezy",
       "dimension": "traversal",
       "setup": {
         "files": {
@@ -548,14 +442,11 @@
       },
       "query": "cache/keep.tmp",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE", "BRZ-PATTERNS"],
       "release_gate": "Compare regex exception traversal with an otherwise identical ignored parent."
     },
     {
       "id": "brz.ignored-parent-without-exception",
-      "profile": "breezy",
       "dimension": "traversal",
       "setup": {
         "files": {
@@ -567,198 +458,180 @@
       },
       "query": "cache/keep.tmp",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE"],
       "release_gate": "Confirm the ignored subtree stays pruned when no exception can reopen it."
     },
     {
       "id": "brz.strong-exclusion-exact-path-does-not-match-descendant",
-      "profile": "breezy",
       "dimension": "traversal",
-      "setup": {"files": {".bzrignore": "cache\n!cache/keep.tmp\n!!cache/private\n", "cache/private/secret.tmp": "strongly excluded\n"}},
+      "setup": {
+        "files": {
+          ".bzrignore": "cache\n!cache/keep.tmp\n!!cache/private\n",
+          "cache/private/secret.tmp": "strongly excluded\n"
+        }
+      },
       "query": "cache/private/secret.tmp",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE", "BRZ-PATTERNS"],
       "release_gate": "Captured: the exact strong path pattern does not match a descendant of that path."
     },
     {
       "id": "brz.strong-path-descendant",
-      "profile": "breezy",
       "dimension": "traversal",
-      "setup": {"files": {".bzrignore": "cache\n!!cache/private\n", "cache/private/secret.tmp": "strongly excluded parent candidate\n"}},
+      "setup": {
+        "files": {
+          ".bzrignore": "cache\n!!cache/private\n",
+          "cache/private/secret.tmp": "strongly excluded parent candidate\n"
+        }
+      },
       "query": "cache/private/secret.tmp",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE", "BRZ-PATTERNS"],
       "release_gate": "Captured: an exact strong path pattern does not match its descendants."
     },
     {
       "id": "brz.strong-path-descendant-globstar",
-      "profile": "breezy",
       "dimension": "traversal",
-      "setup": {"files": {".bzrignore": "cache\n!!cache/private/**\n", "cache/private/secret.tmp": "strongly excluded child candidate\n"}},
+      "setup": {
+        "files": {
+          ".bzrignore": "cache\n!!cache/private/**\n",
+          "cache/private/secret.tmp": "strongly excluded child candidate\n"
+        }
+      },
       "query": "cache/private/secret.tmp",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE", "BRZ-PATTERNS"],
       "release_gate": "Captured: an explicit `/**` pattern matches the descendant path."
     },
     {
       "id": "brz.brz-home-global-ignore",
-      "profile": "breezy",
       "dimension": "discovery",
       "setup": {"brz_home": true, "brz_home_ignore_file_content": "*.homeprobe\n"},
       "query": "nested/cache.homeprobe",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-CONFIGURATION", "BRZ-IGNORE"],
       "release_gate": "Capture custom BRZ_HOME global ignore discovery on both native profiles."
     },
     {
       "id": "brz.regex-lookahead-path-match",
-      "profile": "breezy",
       "dimension": "regex",
       "setup": {"patterns": ["RE:^(?!vendor/).*\\.tmp$"]},
       "query": "src/cache.tmp",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-PATTERNS"],
       "release_gate": "Captured positive path lookahead behavior on Breezy 3.3.24 macOS arm64, Linux aarch64/x86_64, and Windows Server 2025 x86_64."
     },
     {
       "id": "brz.regex-lookahead-path-exclusion",
-      "profile": "breezy",
       "dimension": "regex",
       "setup": {"patterns": ["RE:^(?!vendor/).*\\.tmp$"]},
       "query": "vendor/cache.tmp",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-PATTERNS"],
       "release_gate": "Captured negative path lookahead behavior on Breezy 3.3.24 macOS arm64, Linux aarch64/x86_64, and Windows Server 2025 x86_64."
     },
     {
       "id": "brz.regex-scoped-inline-flag",
-      "profile": "breezy",
       "dimension": "regex",
       "setup": {"patterns": ["RE:(?i:cache)\\.tmp"]},
       "query": "CACHE.tmp",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-PATTERNS"],
       "release_gate": "Captured scoped case-insensitive regex behavior on Breezy 3.3.24 macOS arm64, Linux aarch64/x86_64, and Windows Server 2025 x86_64."
     },
     {
       "id": "brz.regex-backreference-invalid-pattern",
-      "profile": "breezy",
       "dimension": "regex",
       "setup": {"patterns": ["RE:^cache/(src)-\\1\\.tmp$"]},
       "query": "cache/src-src.tmp",
       "expected_candidate": null,
       "capture_profiles": ["brz-3.3.24-macos-arm64.json", "brz-3.3.11-linux-x86_64-py313.json"],
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-PATTERNS"],
       "release_gate": "Capture Breezy's invalid-pattern behavior for a backreference to its open regex wrapper on Breezy 3.3.24 macOS arm64 and Linux aarch64."
     },
     {
       "id": "brz.regex-unicode-word-class",
-      "profile": "breezy",
       "dimension": "regex",
       "setup": {"patterns": ["RE:^\\w+\\.tmp$"]},
       "query": "caf\u00e9.tmp",
       "expected_candidate": true,
       "capture_profiles": ["brz-3.3.24-macos-arm64.json"],
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-PATTERNS"],
       "release_gate": "Capture Unicode word-class behavior on Breezy 3.3.24 macOS arm64 and Linux aarch64."
     },
     {
       "id": "brz.regex-unicode-digit-class",
-      "profile": "breezy",
       "dimension": "regex",
       "setup": {"patterns": ["RE:^\\d+\\.tmp$"]},
       "query": "\u0663.tmp",
       "expected_candidate": true,
       "capture_profiles": ["brz-3.3.24-macos-arm64.json"],
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-PATTERNS"],
       "release_gate": "Capture Unicode digit-class behavior on Breezy 3.3.24 macOS arm64 and Linux aarch64."
     },
     {
       "id": "brz.regex-fixed-lookbehind",
-      "profile": "breezy",
       "dimension": "regex",
       "setup": {"patterns": ["RE:^cache/(?<=cache/)keep\\.tmp$"]},
       "query": "cache/keep.tmp",
       "expected_candidate": true,
       "capture_profiles": ["brz-3.3.24-macos-arm64.json", "brz-3.3.11-linux-x86_64-py313.json"],
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-PATTERNS"],
       "release_gate": "Capture fixed-width lookbehind behavior on Breezy 3.3.24 macOS arm64 and Linux aarch64."
     },
     {
       "id": "brz.globbed-file-exception-reopens-scope",
-      "profile": "breezy",
       "dimension": "traversal",
       "setup": {
         "patterns": ["cache", "cache/**", "!cache/*/keep.tmp"],
-        "files": {"cache/deep/keep.tmp": "target\n", "cache/deep/drop.tmp": "sibling\n", "cache/drop.tmp": "ancestor sibling\n"}
+        "files": {
+          "cache/deep/keep.tmp": "target\n",
+          "cache/deep/drop.tmp": "sibling\n",
+          "cache/drop.tmp": "ancestor sibling\n"
+        }
       },
       "query": "cache/deep/drop.tmp",
       "expected_candidate": false,
       "capture_profiles": ["brz-3.3.24-macos-arm64.json", "brz-3.3.11-linux-x86_64-py313.json"],
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE", "BRZ-PATTERNS"],
       "release_gate": "Verify wildcard-derived Breezy exception scopes with a sibling inside and outside the reopened directory."
     },
     {
       "id": "brz.globbed-file-exception-keeps-ancestor-sibling-ignored",
-      "profile": "breezy",
       "dimension": "traversal",
       "setup": {
         "patterns": ["cache", "cache/**", "!cache/*/keep.tmp"],
-        "files": {"cache/deep/keep.tmp": "target\n", "cache/deep/drop.tmp": "sibling\n", "cache/drop.tmp": "ancestor sibling\n"}
+        "files": {
+          "cache/deep/keep.tmp": "target\n",
+          "cache/deep/drop.tmp": "sibling\n",
+          "cache/drop.tmp": "ancestor sibling\n"
+        }
       },
       "query": "cache/drop.tmp",
       "expected_candidate": true,
       "capture_profiles": ["brz-3.3.24-macos-arm64.json", "brz-3.3.11-linux-x86_64-py313.json"],
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE", "BRZ-PATTERNS"],
       "release_gate": "Verify wildcard-derived Breezy exception scopes with a sibling inside and outside the reopened directory."
     },
     {
       "id": "brz.globstar-file-exception-reopens-scope",
-      "profile": "breezy",
       "dimension": "traversal",
       "setup": {
         "patterns": ["cache", "cache/**", "!cache/**/keep.tmp"],
-        "files": {"cache/deep/nested/keep.tmp": "target\n", "cache/deep/nested/drop.tmp": "sibling\n", "cache/deep/drop.tmp": "deeper sibling\n"}
+        "files": {
+          "cache/deep/nested/keep.tmp": "target\n",
+          "cache/deep/nested/drop.tmp": "sibling\n",
+          "cache/deep/drop.tmp": "deeper sibling\n"
+        }
       },
       "query": "cache/deep/nested/drop.tmp",
       "expected_candidate": false,
       "capture_profiles": ["brz-3.3.24-macos-arm64.json", "brz-3.3.11-linux-x86_64-py313.json"],
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE", "BRZ-PATTERNS"],
       "release_gate": "Verify wildcard-derived Breezy exception scopes with a sibling inside and outside the reopened directory."
     },
     {
       "id": "brz.globstar-file-exception-keeps-direct-sibling-ignored",
-      "profile": "breezy",
       "dimension": "traversal",
       "setup": {
         "patterns": ["cache", "cache/**", "!cache/**/keep.tmp"],
@@ -772,40 +645,40 @@
       "query": "cache/drop.tmp",
       "expected_candidate": true,
       "capture_profiles": ["brz-3.3.24-macos-arm64.json", "brz-3.3.11-linux-x86_64-py313.json"],
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE", "BRZ-PATTERNS"],
       "release_gate": "Verify wildcard-derived Breezy exception scopes with a sibling inside and outside the reopened directory."
     },
     {
       "id": "brz.regex-wildcard-parent-exception-reopens-scope",
-      "profile": "breezy",
       "dimension": "traversal",
       "setup": {
         "patterns": ["cache", "cache/**", "!RE:^cache/[^/]+/keep\\.tmp$"],
-        "files": {"cache/deep/keep.tmp": "target\n", "cache/deep/drop.tmp": "sibling\n", "cache/drop.tmp": "ancestor sibling\n"}
+        "files": {
+          "cache/deep/keep.tmp": "target\n",
+          "cache/deep/drop.tmp": "sibling\n",
+          "cache/drop.tmp": "ancestor sibling\n"
+        }
       },
       "query": "cache/deep/drop.tmp",
       "expected_candidate": false,
       "capture_profiles": ["brz-3.3.24-macos-arm64.json", "brz-3.3.11-linux-x86_64-py313.json"],
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE", "BRZ-PATTERNS"],
       "release_gate": "Verify wildcard-derived Breezy exception scopes with a sibling inside and outside the reopened directory."
     },
     {
       "id": "brz.regex-wildcard-parent-exception-keeps-ancestor-sibling-ignored",
-      "profile": "breezy",
       "dimension": "traversal",
       "setup": {
         "patterns": ["cache", "cache/**", "!RE:^cache/[^/]+/keep\\.tmp$"],
-        "files": {"cache/deep/keep.tmp": "target\n", "cache/deep/drop.tmp": "sibling\n", "cache/drop.tmp": "ancestor sibling\n"}
+        "files": {
+          "cache/deep/keep.tmp": "target\n",
+          "cache/deep/drop.tmp": "sibling\n",
+          "cache/drop.tmp": "ancestor sibling\n"
+        }
       },
       "query": "cache/drop.tmp",
       "expected_candidate": true,
       "capture_profiles": ["brz-3.3.24-macos-arm64.json", "brz-3.3.11-linux-x86_64-py313.json"],
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "source_ids": ["BRZ-IGNORE", "BRZ-PATTERNS"],
       "release_gate": "Verify wildcard-derived Breezy exception scopes with a sibling inside and outside the reopened directory."
     }

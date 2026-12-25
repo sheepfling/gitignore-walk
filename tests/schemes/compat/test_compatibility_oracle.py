@@ -748,93 +748,43 @@ def test_current_compatibility_capture_records_system_config_suppression() -> No
 
 @pytest.mark.parametrize("profile", CAPTURE_FILES)
 @pytest.mark.parametrize("case_id", sorted(OBSERVATIONS[CAPTURE_FILES[0]]))
-def test_compatibility_capture_reconciles_conditional_global_ignore(
-    profile: str, case_id: str
-) -> None:
-    conditional_global = OBSERVATIONS[profile][case_id]["conditional_global"]
-    expected_ignored = {
-        "sapling.git-mode": ["conditional.custom"],
-        "sapling.sl-mode": [],
-        "jj.colocated": ["conditional.custom"],
-        "jj.noncolocated": [],
-    }
-
-    assert conditional_global["candidate_matches"] is True
-    assert conditional_global["query_files"] == [
-        "conditional.custom",
-        "conditional.global",
-        "conditional.visible",
-    ]
-    assert conditional_global["ignored"] == expected_ignored[case_id]
+@pytest.mark.parametrize(
+    "probe,filename",
+    [
+        ("conditional_global", "conditional.custom"),
+        ("conditional_gitdir_i", "conditional.casefold"),
+        ("conditional_onbranch", "conditional.branch"),
+        ("conditional_remote_url", "conditional.remote"),
+    ],
+)
+def test_conditional_includes(profile: str, case_id: str, probe: str, filename: str) -> None:
+    observed = OBSERVATIONS[profile][case_id][probe]
+    matches = case_id in {"sapling.git-mode", "jj.colocated"} or (
+        case_id == "jj.noncolocated" and probe in {"conditional_onbranch", "conditional_remote_url"}
+    )
+    assert observed["candidate_matches"] is True
+    assert observed["query_files"] == sorted(
+        [filename, "conditional.global", "conditional.visible"]
+    )
+    assert observed["ignored"] == ([filename] if matches else [])
 
 
 @pytest.mark.parametrize("profile", CAPTURE_FILES)
 @pytest.mark.parametrize("case_id", sorted(OBSERVATIONS[CAPTURE_FILES[0]]))
-def test_compatibility_capture_reconciles_case_insensitive_gitdir_include(
-    profile: str, case_id: str
-) -> None:
-    conditional_gitdir_i = OBSERVATIONS[profile][case_id]["conditional_gitdir_i"]
-    expected_ignored = {
-        "sapling.git-mode": ["conditional.casefold"],
-        "sapling.sl-mode": [],
-        "jj.colocated": ["conditional.casefold"],
-        "jj.noncolocated": [],
-    }
-
-    assert conditional_gitdir_i["candidate_matches"] is True
-    assert conditional_gitdir_i["query_files"] == [
-        "conditional.casefold",
-        "conditional.global",
-        "conditional.visible",
-    ]
-    assert conditional_gitdir_i["ignored"] == expected_ignored[case_id]
-
-
-@pytest.mark.parametrize("profile", CAPTURE_FILES)
-@pytest.mark.parametrize("case_id", sorted(OBSERVATIONS[CAPTURE_FILES[0]]))
-def test_compatibility_capture_reconciles_worktree_conditional_include(
-    profile: str, case_id: str
-) -> None:
-    conditional_worktree = OBSERVATIONS[profile][case_id]["conditional_worktree"]
-    expected_ignored = (
-        ["conditional.worktree"]
-        if case_id == "sapling.git-mode" and conditional_worktree["git_config_matches"]
-        else []
-    )
-
-    assert conditional_worktree["candidate_matches"] is True
-    assert conditional_worktree["query_files"] == [
-        "conditional.visible",
-        "conditional.worktree",
-    ]
-    assert conditional_worktree["ignored"] == expected_ignored
-    assert conditional_worktree["native_matches_git_config"] is (
-        "conditional.worktree" in expected_ignored or not conditional_worktree["git_config_matches"]
-    )
-
-
-@pytest.mark.parametrize("profile", CAPTURE_FILES)
-@pytest.mark.parametrize("case_id", sorted(OBSERVATIONS[CAPTURE_FILES[0]]))
-def test_compatibility_capture_reconciles_case_insensitive_worktree_include(
-    profile: str, case_id: str
-) -> None:
-    conditional_worktree_i = OBSERVATIONS[profile][case_id]["conditional_worktree_i"]
-    expected_ignored = (
-        ["conditional.worktreei"]
-        if case_id == "sapling.git-mode" and conditional_worktree_i["git_config_matches"]
-        else []
-    )
-
-    assert conditional_worktree_i["candidate_matches"] is True
-    assert conditional_worktree_i["query_files"] == [
-        "conditional.visible",
-        "conditional.worktreei",
-    ]
-    assert conditional_worktree_i["ignored"] == expected_ignored
-    assert conditional_worktree_i["native_matches_git_config"] is (
-        "conditional.worktreei" in expected_ignored
-        or not conditional_worktree_i["git_config_matches"]
-    )
+@pytest.mark.parametrize(
+    "probe,filename",
+    [
+        ("conditional_worktree", "conditional.worktree"),
+        ("conditional_worktree_i", "conditional.worktreei"),
+    ],
+)
+def test_worktree_includes(profile: str, case_id: str, probe: str, filename: str) -> None:
+    observed = OBSERVATIONS[profile][case_id][probe]
+    matches = case_id == "sapling.git-mode" and observed["git_config_matches"]
+    assert observed["candidate_matches"] is True
+    assert observed["query_files"] == ["conditional.visible", filename]
+    assert observed["ignored"] == ([filename] if matches else [])
+    assert observed["native_matches_git_config"] is (matches or not observed["git_config_matches"])
 
 
 @pytest.mark.parametrize("profile", CAPTURE_FILES)
@@ -868,50 +818,6 @@ def test_git_256_profile_records_jujutsu_worktree_include_divergence() -> None:
     assert colocated_i["git_config_matches"] is True
     assert colocated_i["ignored"] == []
     assert colocated_i["native_matches_git_config"] is False
-
-
-@pytest.mark.parametrize("profile", CAPTURE_FILES)
-@pytest.mark.parametrize("case_id", sorted(OBSERVATIONS[CAPTURE_FILES[0]]))
-def test_compatibility_capture_reconciles_onbranch_conditional_global_ignore(
-    profile: str, case_id: str
-) -> None:
-    conditional_onbranch = OBSERVATIONS[profile][case_id]["conditional_onbranch"]
-    expected_ignored = {
-        "sapling.git-mode": ["conditional.branch"],
-        "sapling.sl-mode": [],
-        "jj.colocated": ["conditional.branch"],
-        "jj.noncolocated": ["conditional.branch"],
-    }
-
-    assert conditional_onbranch["candidate_matches"] is True
-    assert conditional_onbranch["query_files"] == [
-        "conditional.branch",
-        "conditional.global",
-        "conditional.visible",
-    ]
-    assert conditional_onbranch["ignored"] == expected_ignored[case_id]
-
-
-@pytest.mark.parametrize("profile", CAPTURE_FILES)
-@pytest.mark.parametrize("case_id", sorted(OBSERVATIONS[CAPTURE_FILES[0]]))
-def test_compatibility_capture_reconciles_remote_url_conditional_global_ignore(
-    profile: str, case_id: str
-) -> None:
-    conditional_remote = OBSERVATIONS[profile][case_id]["conditional_remote_url"]
-    expected_ignored = {
-        "sapling.git-mode": ["conditional.remote"],
-        "sapling.sl-mode": [],
-        "jj.colocated": ["conditional.remote"],
-        "jj.noncolocated": ["conditional.remote"],
-    }
-
-    assert conditional_remote["candidate_matches"] is True
-    assert conditional_remote["query_files"] == [
-        "conditional.global",
-        "conditional.remote",
-        "conditional.visible",
-    ]
-    assert conditional_remote["ignored"] == expected_ignored[case_id]
 
 
 @pytest.mark.parametrize("profile", CAPTURE_FILES)

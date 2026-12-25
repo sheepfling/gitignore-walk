@@ -6,6 +6,25 @@
   "case_count": 79,
   "assertion_count": 78,
   "observation_only_count": 1,
+  "portable_coverage": {
+    "test_module": "tests/schemes/git/test_git_research.py",
+    "passed_cases": 72,
+    "deferred_assertion_cases": 0,
+    "platform_skipped_cases": 1,
+    "observation_only_cases": 1,
+    "native_evidence": "tests/oracles/git/results/git-2.47.3-linux-x86_64-research.json"
+  },
+  "native_policy_coverage": {
+    "test_module": "tests/schemes/git/test_git_research.py",
+    "config_and_worktree_cases": ["git.custom_config_excludes", "git.configured_case_insensitive", "git.worktree_common_excludes"],
+    "tracked_case_contract": "GitStandardPolicy uses --no-index; both tracked probes report ignore-rule matching, while native default check-ignore reports index membership for git.tracked_default.",
+    "case_count": 5
+  },
+  "case_defaults": {
+    "evidence_status": "documented-and-native-confirmed-candidate",
+    "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
+    "coverage_status": "portable-policy test passed"
+  },
   "cases": [
     {
       "id": "git.empty",
@@ -13,10 +32,7 @@
       "query": "a.tmp",
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "lexing-and-record-boundaries",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "lexing-and-record-boundaries"
     },
     {
       "id": "git.comment",
@@ -24,10 +40,7 @@
       "query": "a.tmp",
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "lexing-and-record-boundaries",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "lexing-and-record-boundaries"
     },
     {
       "id": "git.blank",
@@ -35,10 +48,7 @@
       "query": "a.tmp",
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "lexing-and-record-boundaries",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "lexing-and-record-boundaries"
     },
     {
       "id": "git.inline_hash_literal",
@@ -46,10 +56,7 @@
       "query": "foo#bar",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "lexing-and-record-boundaries",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "lexing-and-record-boundaries"
     },
     {
       "id": "git.escaped_hash",
@@ -57,10 +64,7 @@
       "query": "#foo",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "lexing-and-record-boundaries",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "lexing-and-record-boundaries"
     },
     {
       "id": "git.escaped_bang",
@@ -68,10 +72,7 @@
       "query": "!foo",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "lexing-and-record-boundaries",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "lexing-and-record-boundaries"
     },
     {
       "id": "git.leading_space_significant",
@@ -79,10 +80,7 @@
       "query": "foo",
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "lexing-and-record-boundaries",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "lexing-and-record-boundaries"
     },
     {
       "id": "git.leading_space_filename",
@@ -91,10 +89,7 @@
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "posix_only": true,
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "lexing-and-record-boundaries",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "lexing-and-record-boundaries"
     },
     {
       "id": "git.leading_space_before_hash",
@@ -103,10 +98,7 @@
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "posix_only": true,
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "lexing-and-record-boundaries",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "lexing-and-record-boundaries"
     },
     {
       "id": "git.trailing_ascii_space_trim",
@@ -114,10 +106,7 @@
       "query": "foo",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "lexing-and-record-boundaries",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "lexing-and-record-boundaries"
     },
     {
       "id": "git.escaped_trailing_space",
@@ -126,10 +115,7 @@
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "posix_only": true,
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "lexing-and-record-boundaries",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "lexing-and-record-boundaries"
     },
     {
       "id": "git.escaped_trailing_space_not_plain",
@@ -137,10 +123,7 @@
       "query": "foo",
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "lexing-and-record-boundaries",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "lexing-and-record-boundaries"
     },
     {
       "id": "git.trailing_tab_significant",
@@ -148,10 +131,7 @@
       "query": "foo",
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "lexing-and-record-boundaries",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "lexing-and-record-boundaries"
     },
     {
       "id": "git.trailing_tab_filename",
@@ -160,10 +140,7 @@
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "posix_only": true,
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "lexing-and-record-boundaries",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "lexing-and-record-boundaries"
     },
     {
       "id": "git.crlf",
@@ -171,10 +148,7 @@
       "query": "foo",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "lexing-and-record-boundaries",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "lexing-and-record-boundaries"
     },
     {
       "id": "git.utf8_bom_start",
@@ -182,10 +156,7 @@
       "query": "foo",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "lexing-and-record-boundaries",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "lexing-and-record-boundaries"
     },
     {
       "id": "git.utf8_bom_midstream",
@@ -193,10 +164,7 @@
       "query": "foo",
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "lexing-and-record-boundaries",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "lexing-and-record-boundaries"
     },
     {
       "id": "git.missing_final_newline",
@@ -204,10 +172,7 @@
       "query": "foo",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "lexing-and-record-boundaries",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "lexing-and-record-boundaries"
     },
     {
       "id": "git.basename_any_depth",
@@ -215,10 +180,7 @@
       "query": "a/b/data.tmp",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.wildcard_dotfiles",
@@ -226,10 +188,7 @@
       "query": ".tmp",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.star_no_separator",
@@ -237,10 +196,7 @@
       "query": "a/b/file.tmp",
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.star_direct",
@@ -248,10 +204,7 @@
       "query": "a/file.tmp",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.anchor_root",
@@ -259,10 +212,7 @@
       "query": "foo",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.anchor_not_nested",
@@ -270,10 +220,7 @@
       "query": "a/foo",
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.middle_slash_source_relative",
@@ -281,10 +228,7 @@
       "query": "b/a/foo",
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.nested_source_anchor",
@@ -296,10 +240,7 @@
       "query": "pkg/foo",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.nested_source_anchor_not_deeper",
@@ -311,10 +252,7 @@
       "query": "pkg/sub/foo",
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.basename_directory_descendant",
@@ -322,10 +260,7 @@
       "query": "a/cache/item.txt",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.directory_suffix_not_regular_file",
@@ -333,10 +268,7 @@
       "query": "cache",
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.directory_suffix_directory",
@@ -345,10 +277,7 @@
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "directories": ["cache"],
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.directory_suffix_descendant",
@@ -356,10 +285,7 @@
       "query": "a/cache/file",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.double_star_middle_zero",
@@ -367,10 +293,7 @@
       "query": "a/file",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.double_star_middle_many",
@@ -378,10 +301,7 @@
       "query": "a/b/c/file",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.double_star_prefix_root",
@@ -389,10 +309,7 @@
       "query": "file",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.double_star_prefix_deep",
@@ -400,10 +317,7 @@
       "query": "a/b/file",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.double_star_tail_directory_not_self",
@@ -412,10 +326,7 @@
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "directories": ["a"],
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.double_star_tail_descendant",
@@ -423,21 +334,18 @@
       "query": "a/b/c",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.double_star_in_component_not_recursive",
-      "files": [{"path": ".gitignore", "content": "test/**.txt\n"}, {"path": "test/deep/a.txt", "content": "fixture\n"}],
+      "files": [
+        {"path": ".gitignore", "content": "test/**.txt\n"},
+        {"path": "test/deep/a.txt", "content": "fixture\n"}
+      ],
       "query": "test/deep/a.txt",
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.double_star_in_component_direct",
@@ -445,10 +353,7 @@
       "query": "test/a.txt",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.question_single",
@@ -456,10 +361,7 @@
       "query": "fa.txt",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.question_not_many",
@@ -467,10 +369,7 @@
       "query": "fab.txt",
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.bracket_range",
@@ -478,10 +377,7 @@
       "query": "f3.txt",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.bracket_not_bang",
@@ -489,10 +385,7 @@
       "query": "fa.txt",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.bracket_negation_caret",
@@ -500,10 +393,7 @@
       "query": "fa.txt",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.brace_not_expanded",
@@ -511,10 +401,7 @@
       "query": "foo.py",
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.brace_literal",
@@ -522,10 +409,7 @@
       "query": "foo.{py,txt}",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.unclosed_bracket_does_not_match_literal",
@@ -534,9 +418,7 @@
       "expected_ignored": false,
       "expectation_basis": "Corrected after native Git 2.47.3 first-run counterexample; see results/native_probes.initial.json",
       "evidence_status": "native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.escaped_star",
@@ -545,10 +427,7 @@
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "posix_only": true,
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.escaped_star_not_wildcard",
@@ -556,10 +435,7 @@
       "query": "x.tmp",
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "pattern-matching-and-scope",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "pattern-matching-and-scope"
     },
     {
       "id": "git.last_exclusion_wins",
@@ -567,10 +443,7 @@
       "query": "keep.tmp",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "precedence-and-exceptions",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "precedence-and-exceptions"
     },
     {
       "id": "git.last_exception_wins",
@@ -579,10 +452,7 @@
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "expected_pattern": "!keep.tmp",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "precedence-and-exceptions",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "precedence-and-exceptions"
     },
     {
       "id": "git.exception_without_exclusion",
@@ -591,33 +461,30 @@
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "expected_pattern": "!keep.tmp",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "precedence-and-exceptions",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "precedence-and-exceptions"
     },
     {
       "id": "git.parent_barrier",
-      "files": [{"path": ".gitignore", "content": "build/\n!build/keep.txt\n"}, {"path": "build/keep.txt", "content": "fixture\n"}],
+      "files": [
+        {"path": ".gitignore", "content": "build/\n!build/keep.txt\n"},
+        {"path": "build/keep.txt", "content": "fixture\n"}
+      ],
       "query": "build/keep.txt",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "expected_pattern": "build/",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "precedence-and-exceptions",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "precedence-and-exceptions"
     },
     {
       "id": "git.contents_allow_exception",
-      "files": [{"path": ".gitignore", "content": "build/*\n!build/keep.txt\n"}, {"path": "build/keep.txt", "content": "fixture\n"}],
+      "files": [
+        {"path": ".gitignore", "content": "build/*\n!build/keep.txt\n"},
+        {"path": "build/keep.txt", "content": "fixture\n"}
+      ],
       "query": "build/keep.txt",
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "precedence-and-exceptions",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "precedence-and-exceptions"
     },
     {
       "id": "git.unignore_parent_then_child",
@@ -628,10 +495,7 @@
       "query": "build/keep.txt",
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "precedence-and-exceptions",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "precedence-and-exceptions"
     },
     {
       "id": "git.child_rules_cannot_rescue_ignored_parent",
@@ -643,10 +507,7 @@
       "query": "build/keep.txt",
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "precedence-and-exceptions",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "precedence-and-exceptions"
     },
     {
       "id": "git.child_source_overrides_parent",
@@ -659,10 +520,7 @@
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "expected_source": "pkg/.gitignore",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "precedence-and-exceptions",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "precedence-and-exceptions"
     },
     {
       "id": "git.deeper_child_source_wins",
@@ -675,10 +533,7 @@
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "expected_source": "pkg/.gitignore",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "precedence-and-exceptions",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "precedence-and-exceptions"
     },
     {
       "id": "git.info_exclude",
@@ -691,10 +546,7 @@
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "expected_source": ".git/info/exclude",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "source-discovery-and-precedence",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "source-discovery-and-precedence"
     },
     {
       "id": "git.gitignore_over_info",
@@ -707,10 +559,7 @@
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "expected_source": ".gitignore",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "source-discovery-and-precedence",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "source-discovery-and-precedence"
     },
     {
       "id": "git.xdg_global",
@@ -719,10 +568,7 @@
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "home_files": [{"path": ".config/git/ignore", "content": "*.tmp\n"}],
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "source-discovery-and-precedence",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "source-discovery-and-precedence"
     },
     {
       "id": "git.info_over_global",
@@ -735,10 +581,7 @@
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "home_files": [{"path": ".config/git/ignore", "content": "*.tmp\n"}],
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "source-discovery-and-precedence",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "source-discovery-and-precedence"
     },
     {
       "id": "git.gitignore_over_global",
@@ -747,10 +590,7 @@
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "home_files": [{"path": ".config/git/ignore", "content": "*.tmp\n"}],
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "source-discovery-and-precedence",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "source-discovery-and-precedence"
     },
     {
       "id": "git.custom_config_excludes",
@@ -763,7 +603,6 @@
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "config": {"core.excludesFile": "custom.ignore"},
-      "evidence_status": "documented-and-native-confirmed-candidate",
       "target_area": "source-discovery-and-precedence",
       "target_suite": "tests/schemes/git/test_git_research.py::test_native_git_policy_matches_configured_research_case",
       "coverage_status": "native-policy test passed; tracked membership intentionally separate"
@@ -774,10 +613,7 @@
       "query": "a.tmp",
       "expected_ignored": false,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "configuration-and-index-membership",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "configuration-and-index-membership"
     },
     {
       "id": "git.configured_case_insensitive",
@@ -786,7 +622,6 @@
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "config": {"core.ignoreCase": "true"},
-      "evidence_status": "documented-and-native-confirmed-candidate",
       "target_area": "configuration-and-index-membership",
       "target_suite": "tests/schemes/git/test_git_research.py::test_native_git_policy_matches_configured_research_case",
       "coverage_status": "native-policy test passed; tracked membership intentionally separate"
@@ -800,7 +635,6 @@
       "before_tracking": [{"path": "a.tmp", "content": "fixture\n"}],
       "track": ["a.tmp"],
       "no_index": false,
-      "evidence_status": "documented-and-native-confirmed-candidate",
       "target_area": "configuration-and-index-membership",
       "target_suite": "tests/schemes/git/test_git_research.py::test_native_policy_reports_rule_match_even_for_tracked_paths",
       "coverage_status": "native-policy test passed; tracked membership intentionally separate"
@@ -813,7 +647,6 @@
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "before_tracking": [{"path": "a.tmp", "content": "fixture\n"}],
       "track": ["a.tmp"],
-      "evidence_status": "documented-and-native-confirmed-candidate",
       "target_area": "configuration-and-index-membership",
       "target_suite": "tests/schemes/git/test_git_research.py::test_native_policy_reports_rule_match_even_for_tracked_paths",
       "coverage_status": "native-policy test passed; tracked membership intentionally separate"
@@ -825,10 +658,7 @@
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "posix_only": true,
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "path-encoding-and-filesystem-edges",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "path-encoding-and-filesystem-edges"
     },
     {
       "id": "git.backslash_filename_literal",
@@ -837,10 +667,7 @@
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "posix_only": true,
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "path-encoding-and-filesystem-edges",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "path-encoding-and-filesystem-edges"
     },
     {
       "id": "git.cwd_subdirectory_ancestor_rule",
@@ -853,10 +680,7 @@
       "expected_ignored": true,
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "cwd": "sub",
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "path-encoding-and-filesystem-edges",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "path-encoding-and-filesystem-edges"
     },
     {
       "id": "git.symlink_ignore_file_not_followed",
@@ -870,10 +694,7 @@
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "symlinks": [{"path": "pkg/.gitignore", "target": "../rules.txt"}],
       "posix_only": true,
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "path-encoding-and-filesystem-edges",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "path-encoding-and-filesystem-edges"
     },
     {
       "id": "git.symlink_not_directory_rule",
@@ -884,10 +705,7 @@
       "symlinks": [{"path": "link", "target": "real", "directory": true}],
       "directories": ["real"],
       "posix_only": true,
-      "evidence_status": "documented-and-native-confirmed-candidate",
-      "target_area": "path-encoding-and-filesystem-edges",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "path-encoding-and-filesystem-edges"
     },
     {
       "id": "git.worktree_common_excludes",
@@ -901,7 +719,6 @@
       "expectation_basis": "Git manual/source, unless noted; independently checked by native oracle",
       "worktree": true,
       "worktree_files": [{"path": "a.tmp", "content": "fixture\n"}],
-      "evidence_status": "documented-and-native-confirmed-candidate",
       "target_area": "path-encoding-and-filesystem-edges",
       "target_suite": "tests/schemes/git/test_git_research.py::test_native_git_policy_matches_configured_research_case",
       "coverage_status": "native-policy test passed; tracked membership intentionally separate"
@@ -925,9 +742,7 @@
       "expectation_basis": "Observed Git 2.47.3/Linux/LC_ALL=C, then asserted on rerun",
       "posix_only": true,
       "evidence_status": "native-confirmed-candidate",
-      "target_area": "path-encoding-and-filesystem-edges",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "path-encoding-and-filesystem-edges"
     },
     {
       "id": "git.observe_trailing_backslash",
@@ -937,9 +752,7 @@
       "expectation_basis": "Observed Git 2.47.3/Linux, then asserted on rerun",
       "posix_only": true,
       "evidence_status": "native-confirmed-candidate",
-      "target_area": "path-encoding-and-filesystem-edges",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "path-encoding-and-filesystem-edges"
     },
     {
       "id": "git.observe_nul_in_rule",
@@ -961,23 +774,7 @@
       "posix_only": true,
       "expectation_basis": "Byte-matching hypothesis independently checked on rerun",
       "evidence_status": "native-confirmed-candidate",
-      "target_area": "path-encoding-and-filesystem-edges",
-      "target_suite": "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-      "coverage_status": "portable-policy test passed"
+      "target_area": "path-encoding-and-filesystem-edges"
     }
-  ],
-  "portable_coverage": {
-    "test_module": "tests/schemes/git/test_git_research.py",
-    "passed_cases": 72,
-    "deferred_assertion_cases": 0,
-    "platform_skipped_cases": 1,
-    "observation_only_cases": 1,
-    "native_evidence": "tests/oracles/git/results/git-2.47.3-linux-x86_64-research.json"
-  },
-  "native_policy_coverage": {
-    "test_module": "tests/schemes/git/test_git_research.py",
-    "config_and_worktree_cases": ["git.custom_config_excludes", "git.configured_case_insensitive", "git.worktree_common_excludes"],
-    "tracked_case_contract": "GitStandardPolicy uses --no-index; both tracked probes report ignore-rule matching, while native default check-ignore reports index membership for git.tracked_default.",
-    "case_count": 5
-  }
+  ]
 }

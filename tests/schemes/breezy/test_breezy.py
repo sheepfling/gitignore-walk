@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import shutil
@@ -23,13 +22,12 @@ from gitignore_walk._schemes.breezy.policy import (
 )
 from gitignore_walk.breezy import BreezyIgnoreError, BreezyIgnorePolicy, BreezyPolicyConfig
 from gitignore_walk.runtime import PolicyRuntime
+from tests.oracles.cases import load_inventory
 from tests.oracles.expectations import ORACLES, load_profiles
 
 ORACLE_ROOT = ORACLES / "breezy"
 EXPECTED = load_profiles(ORACLE_ROOT)
-ORACLE_CASES: list[dict[str, Any]] = json.loads(
-    (ORACLE_ROOT / "cases.json").read_text(encoding="utf-8")
-)["cases"]
+ORACLE_CASES: list[dict[str, Any]] = load_inventory(ORACLE_ROOT / "cases.json")["cases"]
 DEFAULT_RULES: tuple[str, ...] = tuple(
     EXPECTED["brz-3.3.24-macos-arm64.json"]["default_rules"]["patterns"]
 )

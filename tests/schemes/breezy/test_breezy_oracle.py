@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
@@ -19,11 +18,12 @@ from tests.oracles.breezy.source_precedence import (
     SOURCE_PRECEDENCE_CASES,
     _cases_for_profile,
 )
+from tests.oracles.cases import load_inventory
 from tests.oracles.expectations import ORACLES, load_profiles
 
 ORACLE_ROOT = ORACLES / "breezy"
 EXPECTED = load_profiles(ORACLE_ROOT)
-CASES = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))["cases"]
+CASES = load_inventory(ORACLE_ROOT / "cases.json")["cases"]
 CAPTURE_FILES = (
     "brz-3.3.24-macos-arm64.json",
     "brz-3.3.24-linux-aarch64-py312.json",

@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "source": "vcs-ignore-implementation-research.zip and isolated local P4 client/server probes",
+  "case_defaults": {"evidence_status": "native-observed", "native_status": "captured"},
   "cases": [
     {
       "id": "p4.parent-p4config-scope-outside-client-root",
@@ -12,8 +13,6 @@
       "expected_candidate": true,
       "expected_ignore_match": true,
       "expected_client_root": "<workspace>",
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Check parent P4CONFIG discovery and the relative P4IGNORE scope above the client root."
     },
     {
@@ -25,8 +24,6 @@
       "capture_client_root": true,
       "expected_candidate": true,
       "expected_client_root": "<workspace>",
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Confirm tagged client-root discovery from a nested caller directory."
     },
     {
@@ -36,19 +33,18 @@
       "query": "notes\narchive.tmp",
       "expected_candidate": null,
       "expected_native_error": "Non-printable characters not allowed",
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Record the native path rejection without treating it as an ignore-rule mismatch."
     },
     {
       "id": "p4.p4config-discovers-ignore-source",
       "dimension": "configuration-discovery",
-      "setup": {"P4CONFIG": ".p4config", "files": {".p4config": "P4IGNORE=custom.ignore\n", "custom.ignore": "*.tmp\n"}},
+      "setup": {
+        "P4CONFIG": ".p4config",
+        "files": {".p4config": "P4IGNORE=custom.ignore\n", "custom.ignore": "*.tmp\n"}
+      },
       "query": "build/a.tmp",
       "query_cwd": "parent",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Capture P4IGNORE inherited from an isolated P4CONFIG file on all available profiles."
     },
     {
@@ -61,8 +57,6 @@
       },
       "query": "a.tmp",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Confirm that P4CONFIG P4IGNORE overrides the process environment value."
     },
     {
@@ -80,8 +74,6 @@
       "query": "sub/a.tmp",
       "query_cwd": "parent",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Determine whether a nested P4CONFIG replaces or supplements parent P4IGNORE configuration."
     },
     {
@@ -100,8 +92,6 @@
       "query": "build/keep.txt",
       "expected_candidate": false,
       "capture_walk": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Compare recursive P4 add preview with included/ignored policy walks in both directions."
     },
     {
@@ -110,8 +100,6 @@
       "setup": {"files": {".p4ignore": "*.tmp\n"}},
       "query": "a.tmp",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Captured with P4 2026.1 and p4d 2026.1 on macOS arm64; see the profile result."
     },
     {
@@ -120,8 +108,6 @@
       "setup": {"files": {".p4ignore": "*.tmp\n", "nested/a.tmp": "ignored\n"}},
       "query": "nested/a.tmp",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Captured with P4 2026.1 and p4d 2026.1 on macOS arm64; see the profile result."
     },
     {
@@ -130,8 +116,6 @@
       "setup": {"files": {".p4ignore": "test/*.txt\n"}},
       "query": "test/deep/a.txt",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Captured with P4 2026.1 and p4d 2026.1 on macOS arm64; see the profile result."
     },
     {
@@ -140,8 +124,6 @@
       "setup": {"files": {".p4ignore": "test/**.txt\n"}},
       "query": "test/deep/a.txt",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Captured with P4 2026.1 and p4d 2026.1 on macOS arm64; see the profile result."
     },
     {
@@ -150,8 +132,6 @@
       "setup": {"files": {".p4ignore": "test/**/a.txt\n"}},
       "query": "test/deep/a.txt",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Check that ** spans directory separators when slashes occur on both sides."
     },
     {
@@ -160,8 +140,6 @@
       "setup": {"files": {".p4ignore": "test/**/a.txt\n"}},
       "query": "test/a.txt",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Check that an empty ** match leaves both adjacent separators significant."
     },
     {
@@ -170,8 +148,6 @@
       "setup": {"files": {".p4ignore": "test/**a.txt\n"}},
       "query": "test/a.txt",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Check that ** may match an empty substring when the pattern has no intervening separator."
     },
     {
@@ -180,8 +156,6 @@
       "setup": {"files": {".p4ignore": "**/a.txt\n"}},
       "query": "a.txt",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Check that a leading slash following ** is still required for a basename."
     },
     {
@@ -190,8 +164,6 @@
       "setup": {"files": {".p4ignore": "**/a.txt\n"}},
       "query": "nested/a.txt",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Check the nested-path counterpart to the leading-separator boundary."
     },
     {
@@ -200,8 +172,6 @@
       "setup": {"files": {".p4ignore": "build/\n"}},
       "query": "build",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Captured with P4 2026.1 and p4d 2026.1 on macOS arm64; see the profile result."
     },
     {
@@ -210,8 +180,6 @@
       "setup": {"files": {".p4ignore": "build/\n", "build/child.txt": "ignored\n"}},
       "query": "build/child.txt",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Captured with P4 2026.1 and p4d 2026.1 on macOS arm64; see the profile result."
     },
     {
@@ -220,8 +188,6 @@
       "setup": {"files": {".p4ignore": "*.tmp\n!keep.tmp\n"}},
       "query": "keep.tmp",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Captured with P4 2026.1 and p4d 2026.1 on macOS arm64; see the profile result."
     },
     {
@@ -230,8 +196,6 @@
       "setup": {"P4IGNORE": "custom.ignore", "files": {".p4ignore": "*.tmp\n", "custom.ignore": ""}},
       "query": "a.tmp",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Captured with P4 2026.1 and p4d 2026.1 on macOS arm64; see the profile result."
     },
     {
@@ -240,18 +204,17 @@
       "setup": {"files": {".p4ignore": ""}},
       "query": ".p4ignore",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Captured with P4 2026.1 and p4d 2026.1 on macOS arm64; see the profile result."
     },
     {
       "id": "p4.list-and-depth-order",
       "dimension": "precedence",
-      "setup": {"P4IGNORE": "first;second", "files": {"first": "*.tmp\n", "second": "!*.tmp\n", "sub/first": "*.tmp\n"}},
+      "setup": {
+        "P4IGNORE": "first;second",
+        "files": {"first": "*.tmp\n", "second": "!*.tmp\n", "sub/first": "*.tmp\n"}
+      },
       "query": "sub/a.tmp",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Captured on macOS arm64, Debian 13 x86_64, and Ubuntu 24.04 x86_64 with P4/P4 Server 2026.1; broader versions and platforms remain unverified."
     },
     {
@@ -260,8 +223,6 @@
       "setup": {"P4IGNORE": "first;second", "files": {"first": "*.tmp\n", "second": "!*.tmp\n"}},
       "query": "a.tmp",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Captured on macOS arm64, Debian 13 x86_64, and Ubuntu 24.04 x86_64 with P4/P4 Server 2026.1; broader versions and platforms remain unverified."
     },
     {
@@ -270,8 +231,6 @@
       "setup": {"P4IGNORE": "first;second", "files": {"first": "!*.tmp\n", "second": "*.tmp\n"}},
       "query": "a.tmp",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Captured on macOS arm64, Debian 13 x86_64, and Ubuntu 24.04 x86_64 with P4/P4 Server 2026.1; broader versions and platforms remain unverified."
     },
     {
@@ -280,8 +239,6 @@
       "setup": {"files": {".p4ignore": "*.tmp\n", "p4ignore.txt": "!*.tmp\n"}},
       "query": "a.tmp",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Captured on macOS arm64, Debian 13 x86_64, and Ubuntu 24.04 x86_64 with P4/P4 Server 2026.1; broader versions and platforms remain unverified."
     },
     {
@@ -290,8 +247,6 @@
       "setup": {"files": {".p4ignore": "!*.tmp\n", "p4ignore.txt": "*.tmp\n"}},
       "query": "a.tmp",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Captured on macOS arm64, Debian 13 x86_64, and Ubuntu 24.04 x86_64 with P4/P4 Server 2026.1; broader versions and platforms remain unverified."
     },
     {
@@ -300,8 +255,6 @@
       "setup": {"P4IGNORE": "first", "files": {"first": "!*.tmp\n", "sub/first": "*.tmp\n"}},
       "query": "sub/a.tmp",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Captured on macOS arm64, Debian 13 x86_64, and Ubuntu 24.04 x86_64 with P4/P4 Server 2026.1; broader versions and platforms remain unverified."
     },
     {
@@ -310,8 +263,6 @@
       "setup": {"P4IGNORE": "first", "files": {"first": "*.tmp\n", "sub/first": "!*.tmp\n"}},
       "query": "sub/a.tmp",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Captured on macOS arm64, Debian 13 x86_64, and Ubuntu 24.04 x86_64 with P4/P4 Server 2026.1; broader versions and platforms remain unverified."
     },
     {
@@ -320,8 +271,6 @@
       "setup": {"files": {".p4ignore": "build/\n!build/keep\n"}},
       "query": "build/keep",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Captured on P4/P4 Server 2026.1/macOS arm64; this add-preview result does not alone prove general walker behavior."
     },
     {
@@ -330,8 +279,6 @@
       "setup": {"files": {".p4ignore": "/config/*.tmp\n"}},
       "query": "config/a.tmp",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Check that a leading slash anchors the rule at the ignore-file directory on the captured native profiles."
     },
     {
@@ -395,8 +342,6 @@
       "setup": {"files": {".p4ignore": "/config/*.tmp\n"}},
       "query": "nested/config/a.tmp",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Check that a leading slash prevents a same-suffix match below the ignore-file directory on the captured native profiles."
     },
     {
@@ -405,8 +350,6 @@
       "setup": {"files": {"sub/.p4ignore": "/config/*.tmp\n"}},
       "query": "sub/config/a.tmp",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Confirm root-anchored matching is relative to a nested P4IGNORE file, not the caller workspace root."
     },
     {
@@ -415,8 +358,6 @@
       "setup": {"P4CONFIG": ".p4config", "files": {".p4config": ""}},
       "query": ".p4config",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Capture the automatic P4CONFIG filename exclusion reported by `p4 ignores`."
     },
     {
@@ -425,8 +366,6 @@
       "setup": {"P4CONFIG": "p4config.txt", "files": {"p4config.txt": ""}},
       "query": "p4config.txt",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Confirm the active P4CONFIG filename, including a customized name, is implicitly ignored."
     },
     {
@@ -435,8 +374,6 @@
       "setup": {"P4CONFIG": "p4config.txt", "files": {".p4config": ""}},
       "query": ".p4config",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Confirm the default exclusion follows the configured P4CONFIG filename rather than hard-coding .p4config."
     },
     {
@@ -445,8 +382,6 @@
       "setup": {"files": {".p4root": ""}},
       "query": ".p4root",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Capture the built-in P4ROOT path exclusion reported by `p4 ignores`."
     },
     {
@@ -455,8 +390,6 @@
       "setup": {"files": {}},
       "query": "sub/.p4root/child",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Confirm a matching .p4root directory causes descendants to inherit the built-in ignore."
     },
     {
@@ -465,8 +398,6 @@
       "setup": {"files": {".p4config": ""}},
       "query": ".p4config",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Confirm the automatic P4CONFIG exclusion is active only when P4CONFIG is configured."
     },
     {
@@ -475,8 +406,6 @@
       "setup": {"P4CONFIG": ".p4config", "files": {".p4config": "", ".p4ignore": "!/.p4config\n"}},
       "query": ".p4config",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Confirm a user exception cannot override the native P4CONFIG default exclusion."
     },
     {
@@ -486,8 +415,6 @@
       "query": ".P4CONFIG",
       "expected_candidate": null,
       "expected_by_platform": {"macos": true, "linux": false},
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Record the observed filesystem-dependent case behavior without collapsing the native platform profiles."
     },
     {
@@ -497,8 +424,6 @@
       "query": "#secret.txt",
       "expected_candidate": null,
       "expected_native_error": "wildcards",
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Separate p4 add's wildcard-filename rejection from the P4IGNORE rule match reported by p4 ignores.",
       "expected_ignore_match": true
     },
@@ -508,8 +433,6 @@
       "setup": {"files": {".p4ignore": " #secret.txt\n"}},
       "query": "#secret.txt",
       "expected_candidate": null,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Check whether leading ASCII spaces are removed before P4IGNORE comment detection.",
       "expected_native_error": "wildcards",
       "expected_ignore_match": false
@@ -520,8 +443,6 @@
       "setup": {"files": {".p4ignore": " name.txt\n"}},
       "query": "name.txt",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Capture native handling of leading ASCII spaces before a P4IGNORE pattern."
     },
     {
@@ -530,8 +451,6 @@
       "setup": {"files": {".p4ignore": "name.txt   \n"}},
       "query": "name.txt",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Capture native handling of trailing ASCII spaces before a P4IGNORE pattern."
     },
     {
@@ -540,8 +459,6 @@
       "setup": {"files": {".p4ignore": "name.txt\t\n"}},
       "query": "name.txt",
       "expected_candidate": false,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Ensure P4's space trimming does not strip a trailing tab."
     },
     {
@@ -550,8 +467,6 @@
       "setup": {"files": {".p4ignore": "name with space.txt\n"}},
       "query": "name with space.txt",
       "expected_candidate": true,
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Preserve spaces inside Perforce ignore patterns while trimming their edges."
     },
     {
@@ -559,7 +474,11 @@
       "dimension": "workspace-view",
       "setup": {
         "client_view": ["//depot/main/... //{client}/main/...", "-//depot/main/private/... //{client}/main/private/..."],
-        "files": {"main/visible.txt": "mapped path\n", "main/private/secret.txt": "excluded path\n", "outside.txt": "unmapped path\n"}
+        "files": {
+          "main/visible.txt": "mapped path\n",
+          "main/private/secret.txt": "excluded path\n",
+          "outside.txt": "unmapped path\n"
+        }
       },
       "query": "main/private/secret.txt",
       "expected_candidate": null,
@@ -567,8 +486,14 @@
       "capture_where": ["main", "main/private", "main/visible.txt", "main/private/secret.txt", "outside.txt"],
       "expected_where": {
         "main": {"stdout": "", "stderr": "main - file(s) not in client view.\n"},
-        "main/private": {"stdout": "//depot/main/private //ignore-oracle/main/private <workspace>/main/private\n", "stderr": ""},
-        "main/visible.txt": {"stdout": "//depot/main/visible.txt //ignore-oracle/main/visible.txt <workspace>/main/visible.txt\n", "stderr": ""},
+        "main/private": {
+          "stdout": "//depot/main/private //ignore-oracle/main/private <workspace>/main/private\n",
+          "stderr": ""
+        },
+        "main/visible.txt": {
+          "stdout": "//depot/main/visible.txt //ignore-oracle/main/visible.txt <workspace>/main/visible.txt\n",
+          "stderr": ""
+        },
         "main/private/secret.txt": {
           "stdout": "-//depot/main/private/secret.txt //ignore-oracle/main/private/secret.txt <workspace>/main/private/secret.txt\n",
           "stderr": ""
@@ -591,8 +516,6 @@
         },
         "outside.txt": {"stdout": "", "stderr": "outside.txt - file(s) not in client view.\n"}
       },
-      "evidence_status": "native-observed",
-      "native_status": "captured",
       "release_gate": "Capture how native P4 distinguishes mapped, excluded, and unmapped local paths from P4IGNORE decisions."
     }
   ]

@@ -447,138 +447,7 @@ jobs:
             --workdir /workspace \
             debian:13-slim \
             bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git python3 xz-utils && mkdir -p /tmp/sapling /tmp/sapling-old /tmp/sapling-fix /tmp/jj && tar -xJf /clients/sapling-linux-arm64.tar.xz -C /tmp/sapling && tar -xJf /clients/sapling-0.2.20261028-linux-arm64.tar.xz -C /tmp/sapling-old && tar -xJf /clients/sapling-0.2.20261102-linux-arm64.tar.xz -C /tmp/sapling-fix && tar -xzf /clients/jj-linux-arm64.tar.gz -C /tmp/jj && python3 -m tests.oracles.compat.run --sl /tmp/sapling/sl --jj /tmp/jj/jj --output /output/sapling-0.2.20261103-jj-0.47.1-debian13-arm64.json && python3 -m tests.oracles.compat.run --sl /tmp/sapling-fix/sl --jj /tmp/jj/jj --output /output/sapling-0.2.20261102-jj-0.47.1-debian13-arm64.json && python3 -m tests.oracles.compat.run --sl /tmp/sapling-old/sl --jj /tmp/jj/jj --skip-sapling-pattern-mode sl --output /output/sapling-0.2.20261028-jj-0.47.1-debian13-arm64.json && python3 -m tests.oracles.compat.sapling_pattern_profile --sl /tmp/sapling-old/sl --output /output/sapling-0.2.20261028-sl-patterns-debian13-arm64.json && python3 -m tests.oracles.compat.run --workspace-boundary-only --sl /tmp/sapling/sl --jj /tmp/jj/jj --output /output/workspace-boundaries-sapling-0.2.20261103-jj-0.47.1-debian13-arm64.json && python3 -m tests.oracles.compat.run --linked-worktree-only --sl /tmp/sapling/sl --jj /tmp/jj/jj --output /output/linked-worktree-sapling-0.2.20261103-jj-0.47.1-debian13-arm64.json && python3 -m tests.oracles.compat.sapling_release_profiles --sl /tmp/sapling-old/sl --profile-version 0.2.20261028 --output /output/sapling-0.2.20261028-behavior-debian13-arm64.json && python3 -m tests.oracles.compat.sapling_release_profiles --sl /tmp/sapling-fix/sl --profile-version 0.2.20261102 --output /output/sapling-0.2.20261102-behavior-debian13-arm64.json && python3 -m tests.oracles.compat.sapling_release_profiles --sl /tmp/sapling/sl --profile-version 0.2.20261103 --output /output/sapling-0.2.20261103-behavior-debian13-arm64.json'
-          python - <<'PY'
-          import json
-          import os
-          from pathlib import Path
-
-          from scripts.ci_native import inspect_capture
-
-          path = Path(os.environ["RUNNER_TEMP"]) / "native/sapling-0.2.20261103-jj-0.47.1-debian13-arm64.json"
-          result = inspect_capture(path)
-          capture = json.loads(path.read_text(encoding="utf-8"))
-          fix_path = Path(os.environ["RUNNER_TEMP"]) / "native/sapling-0.2.20261102-jj-0.47.1-debian13-arm64.json"
-          fix_result = inspect_capture(fix_path)
-          fix_capture = json.loads(fix_path.read_text(encoding="utf-8"))
-          assert fix_capture["status"] == "captured", fix_capture
-          assert fix_capture["clients"]["sapling"].startswith("Sapling 0.2.20261102"), fix_capture["clients"]
-          assert fix_capture["clients"]["jujutsu"].startswith("jj 0.47.1"), fix_capture["clients"]
-          assert len(fix_capture["cases"]) == 4, fix_capture["cases"]
-          assert all(case["candidate_matches"] for case in fix_capture["cases"]), fix_capture["cases"]
-          assert fix_result["passed"], fix_result
-          for case in capture["cases"]:
-              nosystem = case["configured_system"]["nosystem_probe"]
-              assert nosystem["config_environment_variable"] == "GIT_CONFIG_NOSYSTEM"
-              assert nosystem["candidate_matches"] and nosystem["ignored"] == [], nosystem
-          boundary_path = Path(os.environ["RUNNER_TEMP"]) / "native/workspace-boundaries-sapling-0.2.20261103-jj-0.47.1-debian13-arm64.json"
-          boundary = json.loads(boundary_path.read_text(encoding="utf-8"))
-          linked_path = Path(os.environ["RUNNER_TEMP"]) / "native/linked-worktree-sapling-0.2.20261103-jj-0.47.1-debian13-arm64.json"
-          linked = json.loads(linked_path.read_text(encoding="utf-8"))
-          release_profiles = {
-              "0.2.20261028": {"sl": set(), "git": {
-                  "empty/target/under-empty-ignore.tmp",
-                  "missing/target/under-missing-ignore.tmp",
-                  "nested/target/under-nested-ignore.tmp",
-                  "nested/child/local.childignore",
-              }},
-              "0.2.20261102": {"sl": {
-                  "empty/target/under-empty-ignore.tmp",
-                  "missing/target/under-missing-ignore.tmp",
-                  "nested/target/under-nested-ignore.tmp",
-                  "nested/child/local.childignore",
-              }, "git": {
-                  "empty/target/under-empty-ignore.tmp",
-                  "missing/target/under-missing-ignore.tmp",
-                  "nested/target/under-nested-ignore.tmp",
-                  "nested/child/local.childignore",
-              }},
-              "0.2.20261103": {"sl": {
-                  "empty/target/under-empty-ignore.tmp",
-                  "missing/target/under-missing-ignore.tmp",
-                  "nested/target/under-nested-ignore.tmp",
-                  "nested/child/local.childignore",
-              }, "git": {
-                  "empty/target/under-empty-ignore.tmp",
-                  "missing/target/under-missing-ignore.tmp",
-                  "nested/target/under-nested-ignore.tmp",
-                  "nested/child/local.childignore",
-              }},
-          }
-          for version, expected_by_mode in release_profiles.items():
-              path = Path(os.environ["RUNNER_TEMP"]) / f"native/sapling-{version}-behavior-debian13-arm64.json"
-              profile = json.loads(path.read_text(encoding="utf-8"))
-              assert profile["client"].startswith(f"Sapling {version}")
-              assert {case["mode"] for case in profile["cases"]} == set(expected_by_mode)
-              for case in profile["cases"]:
-                  assert case["candidate_matches"]
-                  assert set(case["ignored"]) == expected_by_mode[case["mode"]]
-          old_path = Path(os.environ["RUNNER_TEMP"]) / "native/sapling-0.2.20261028-jj-0.47.1-debian13-arm64.json"
-          old_capture = json.loads(old_path.read_text(encoding="utf-8"))
-          old_patterns_path = Path(os.environ["RUNNER_TEMP"]) / "native/sapling-0.2.20261028-sl-patterns-debian13-arm64.json"
-          old_patterns = json.loads(old_patterns_path.read_text(encoding="utf-8"))
-          assert old_patterns["client"].startswith("Sapling 0.2.20261028")
-          assert old_patterns["conformance"] == "client-error-observed"
-          assert all(probe["native_status"] == "client-error" and probe["candidate_matches"] is None for probe in old_patterns["probes"])
-          assert all(probe["status_exit_code"] == 101 and "StripPrefixError" in probe["status_stderr"] for probe in old_patterns["probes"])
-          assert old_capture["excluded_probes"] == ["sapling.sl-mode.pattern_discovery"]
-          assert old_capture["clients"]["sapling"].startswith("Sapling 0.2.20261028")
-          assert old_capture["clients"]["jujutsu"].startswith("jj 0.47.1")
-          for case in old_capture["cases"]:
-              assert case["candidate_matches"]
-              if case["vcs"] == "sapling":
-                  if case["id"] == "sapling.sl-mode":
-                      assert case["pattern_discovery"]["native_status"] == "skipped"
-                  else:
-                      assert case["pattern_discovery"]["candidate_matches"]
-                  assert case["source_discovery"]["candidate_matches"]
-                  assert all(case[key]["candidate_matches"] for key in (
-                      "configured_global", "configured_system", "conditional_global",
-                      "conditional_gitdir_i", "conditional_worktree", "conditional_worktree_i",
-                      "conditional_onbranch", "conditional_remote_url", "conditional_gitdir_override",
-                      "environment_global", "environment_count", "configured_repository",
-                  ))
-              else:
-                  assert case["pattern_discovery"]["candidate_matches"]
-          assert result["passed"], result
-          assert len(capture["cases"]) == 4
-          assert "Sapling 0.2.20261103" in capture["clients"]["sapling"]
-          assert capture["clients"]["jujutsu"].startswith("jj 0.47.1")
-          assert all(case["configured_global"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["configured_system"]["candidate_matches"] for case in capture["cases"])
-          assert all(
-              case["configured_system"]["nosystem_probe"]["candidate_matches"]
-              and case["configured_system"]["nosystem_probe"]["ignored"] == []
-              for case in capture["cases"]
-          )
-          assert all(case["conditional_global"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_gitdir_i"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_worktree"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_worktree_i"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_onbranch"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_remote_url"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_gitdir_override"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_gitdir_override"]["git_config_matches"] for case in capture["cases"])
-          assert all(not case["conditional_gitdir_override"]["native_matches_git_config"] for case in capture["cases"])
-          assert all(case["configured_repository"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["environment_global"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["symlinked_gitignore"]["candidate_matches"] for case in capture["cases"])
-          assert [case["ignored"] for case in linked["cases"]] == [
-              ["probe.commonignore"],
-              ["probe.commonignore"],
-              ["probe.worktreeignore"],
-          ]
-          assert all(case["candidate_matches"] for case in linked["cases"])
-          assert "Sapling 0.2.20261103" in boundary["clients"]["sapling"]
-          assert boundary["clients"]["jujutsu"].startswith("jj 0.47.1")
-          assert {case["id"] for case in boundary["cases"]} == {
-              "sapling.sl-parent-sl-child", "sapling.sl-parent-git-child",
-              "sapling.git-parent-git-child", "sapling.git-parent-sl-child",
-              "jj.colocated-parent-colocated-child", "jj.colocated-parent-noncolocated-child",
-              "jj.noncolocated-parent-colocated-child", "jj.noncolocated-parent-noncolocated-child",
-          }
-          assert all(case["candidate_matches"] for case in boundary["cases"])
-          print(result)
-          PY
+          python -m tests.oracles.compat.verify_linux "$RUNNER_TEMP/native" arm64
       - name: Download pinned Sapling and Jujutsu x86_64 releases
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: |
@@ -610,117 +479,7 @@ jobs:
             --workdir /workspace \
             debian:13-slim \
             bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git python3 xz-utils && mkdir -p /tmp/sapling /tmp/sapling-old /tmp/sapling-fix /tmp/jj /tmp/jj046 && tar -xJf /clients/sapling-linux-x64.tar.xz -C /tmp/sapling && tar -xJf /clients/sapling-0.2.20261028-linux-x64.tar.xz -C /tmp/sapling-old && tar -xJf /clients/sapling-0.2.20261102-linux-x64.tar.xz -C /tmp/sapling-fix && tar -xzf /clients/jj-linux-x64.tar.gz -C /tmp/jj && tar -xzf /clients/jj-0.46.0-linux-x64.tar.gz -C /tmp/jj046 && python3 -m tests.oracles.compat.run --sl /tmp/sapling/sl --jj /tmp/jj/jj --output /output/sapling-0.2.20261103-jj-0.47.1-debian13-x86_64.json && python3 -m tests.oracles.compat.run --sl /tmp/sapling-fix/sl --jj /tmp/jj/jj --output /output/sapling-0.2.20261102-jj-0.47.1-debian13-x86_64.json && python3 -m tests.oracles.compat.run --sl /tmp/sapling-old/sl --jj /tmp/jj/jj --skip-sapling-pattern-mode sl --output /output/sapling-0.2.20261028-jj-0.47.1-debian13-x86_64.json && python3 -m tests.oracles.compat.sapling_pattern_profile --sl /tmp/sapling-old/sl --output /output/sapling-0.2.20261028-sl-patterns-debian13-x86_64.json && python3 -m tests.oracles.compat.run --workspace-boundary-only --sl /tmp/sapling/sl --jj /tmp/jj/jj --output /output/workspace-boundaries-sapling-0.2.20261103-jj-0.47.1-debian13-x86_64.json && python3 -m tests.oracles.compat.run --jj /tmp/jj046/jj --jj-only --workspace-boundary-only --output /output/workspace-boundaries-jj-0.46.0-debian13-x86_64.json && python3 -m tests.oracles.compat.run --jj /tmp/jj046/jj --jj-only --output /output/jj-0.46.0-debian13-x86_64.json && python3 -m tests.oracles.compat.run --linked-worktree-only --sl /tmp/sapling/sl --jj /tmp/jj/jj --output /output/linked-worktree-sapling-0.2.20261103-jj-0.47.1-debian13-x86_64.json'
-          python - <<'PY'
-          import json
-          import os
-          from pathlib import Path
-
-          from scripts.ci_native import inspect_capture
-
-          path = Path(os.environ["RUNNER_TEMP"]) / "native/sapling-0.2.20261103-jj-0.47.1-debian13-x86_64.json"
-          result = inspect_capture(path)
-          capture = json.loads(path.read_text(encoding="utf-8"))
-          boundary_path = Path(os.environ["RUNNER_TEMP"]) / "native/workspace-boundaries-sapling-0.2.20261103-jj-0.47.1-debian13-x86_64.json"
-          boundary = json.loads(boundary_path.read_text(encoding="utf-8"))
-          linked_path = Path(os.environ["RUNNER_TEMP"]) / "native/linked-worktree-sapling-0.2.20261103-jj-0.47.1-debian13-x86_64.json"
-          linked = json.loads(linked_path.read_text(encoding="utf-8"))
-          jj046_path = Path(os.environ["RUNNER_TEMP"]) / "native/jj-0.46.0-debian13-x86_64.json"
-          jj046_result = inspect_capture(jj046_path)
-          jj046 = json.loads(jj046_path.read_text(encoding="utf-8"))
-          jj046_boundary_path = Path(os.environ["RUNNER_TEMP"]) / "native/workspace-boundaries-jj-0.46.0-debian13-x86_64.json"
-          jj046_boundary = json.loads(jj046_boundary_path.read_text(encoding="utf-8"))
-          assert result["passed"], result
-          assert len(capture["cases"]) == 4
-          assert "x86_64" in capture["platform"]
-          assert "Sapling 0.2.20261103" in capture["clients"]["sapling"]
-          assert capture["clients"]["jujutsu"].startswith("jj 0.47.1")
-          assert all(case["configured_global"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["configured_system"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_global"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_gitdir_i"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_worktree"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_worktree_i"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_onbranch"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_remote_url"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_gitdir_override"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_gitdir_override"]["git_config_matches"] for case in capture["cases"])
-          assert all(not case["conditional_gitdir_override"]["native_matches_git_config"] for case in capture["cases"])
-          assert all(case["configured_repository"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["environment_global"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["symlinked_gitignore"]["candidate_matches"] for case in capture["cases"])
-          fix_path = Path(os.environ["RUNNER_TEMP"]) / "native/sapling-0.2.20261102-jj-0.47.1-debian13-x86_64.json"
-          fix_result = inspect_capture(fix_path)
-          fix_capture = json.loads(fix_path.read_text(encoding="utf-8"))
-          assert fix_result["passed"], fix_result
-          assert fix_capture["status"] == "captured"
-          assert "x86_64" in fix_capture["platform"]
-          assert fix_capture["clients"]["sapling"].startswith("Sapling 0.2.20261102")
-          assert fix_capture["clients"]["jujutsu"].startswith("jj 0.47.1")
-          assert len(fix_capture["cases"]) == 4
-          assert all(case["candidate_matches"] for case in fix_capture["cases"])
-          older_path = Path(os.environ["RUNNER_TEMP"]) / "native/sapling-0.2.20261028-jj-0.47.1-debian13-x86_64.json"
-          older = json.loads(older_path.read_text(encoding="utf-8"))
-          assert all(
-              case["configured_system"]["nosystem_probe"]["candidate_matches"]
-              and case["configured_system"]["nosystem_probe"]["ignored"] == []
-              for case in older["cases"]
-          )
-          older_patterns_path = Path(os.environ["RUNNER_TEMP"]) / "native/sapling-0.2.20261028-sl-patterns-debian13-x86_64.json"
-          older_patterns = json.loads(older_patterns_path.read_text(encoding="utf-8"))
-          assert older_patterns["client"].startswith("Sapling 0.2.20261028")
-          assert older_patterns["conformance"] == "client-error-observed"
-          assert all(probe["native_status"] == "client-error" and probe["candidate_matches"] is None for probe in older_patterns["probes"])
-          assert all(probe["status_exit_code"] == 101 and "StripPrefixError" in probe["status_stderr"] for probe in older_patterns["probes"])
-          assert older["excluded_probes"] == ["sapling.sl-mode.pattern_discovery"]
-          assert older["clients"]["sapling"].startswith("Sapling 0.2.20261028")
-          assert older["clients"]["jujutsu"].startswith("jj 0.47.1")
-          for case in older["cases"]:
-              assert case["candidate_matches"]
-              if case["vcs"] == "sapling":
-                  if case["id"] == "sapling.sl-mode":
-                      assert case["pattern_discovery"]["native_status"] == "skipped"
-                  else:
-                      assert case["pattern_discovery"]["candidate_matches"]
-                  assert case["source_discovery"]["candidate_matches"]
-                  assert all(case[key]["candidate_matches"] for key in (
-                      "configured_global", "configured_system", "conditional_global",
-                      "conditional_gitdir_i", "conditional_worktree", "conditional_worktree_i",
-                      "conditional_onbranch", "conditional_remote_url", "conditional_gitdir_override",
-                      "environment_global", "environment_count", "configured_repository",
-                  ))
-              else:
-                  assert case["pattern_discovery"]["candidate_matches"]
-          assert jj046_result["passed"], jj046_result
-          assert "x86_64" in jj046["platform"]
-          assert jj046["clients"]["jujutsu"].startswith("jj 0.46.0-")
-          assert {case["id"] for case in jj046["cases"]} == {"jj.colocated", "jj.noncolocated"}
-          assert all(case["candidate_matches"] for case in jj046["cases"])
-          assert jj046_boundary["clients"]["jujutsu"].startswith("jj 0.46.0-")
-          assert len(jj046_boundary["cases"]) == 4
-          assert all(case["candidate_matches"] for case in jj046_boundary["cases"])
-          for case in jj046["cases"]:
-              assert case["source_discovery"]["candidate_matches"]
-              assert case["pattern_discovery"]["candidate_matches"]
-              assert case["symlinked_gitignore"]["candidate_matches"]
-              assert all(case[key]["candidate_matches"] for key in (
-                  "configured_global", "configured_system", "conditional_global",
-                  "conditional_gitdir_i", "conditional_worktree", "conditional_worktree_i",
-                  "conditional_onbranch", "conditional_remote_url", "conditional_gitdir_override",
-                  "environment_global", "configured_repository",
-              ))
-          assert "x86_64" in linked["platform"]
-          assert [case["ignored"] for case in linked["cases"]] == [
-              ["probe.commonignore"],
-              ["probe.commonignore"],
-              ["probe.worktreeignore"],
-          ]
-          assert all(case["candidate_matches"] for case in linked["cases"])
-          assert "Sapling 0.2.20261103" in boundary["clients"]["sapling"]
-          assert boundary["clients"]["jujutsu"].startswith("jj 0.47.1")
-          assert len(boundary["cases"]) == 8
-          assert all(case["candidate_matches"] for case in boundary["cases"])
-          print(result)
-          PY
+          python -m tests.oracles.compat.verify_linux "$RUNNER_TEMP/native" x86_64
       - name: Verify Jujutsu symlink behavior change across releases
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: |
@@ -1113,7 +872,8 @@ jobs:
 
           path = Path(os.environ["RUNNER_TEMP"]) / "native/darcs-2.16.3-windows-x64.json"
           capture = json.loads(path.read_text(encoding="utf-8"))
-          corpus = json.loads(Path("tests/oracles/darcs/cases.json").read_text(encoding="utf-8"))["cases"]
+          from tests.oracles.cases import load_inventory
+          corpus = load_inventory(Path("tests/oracles/darcs/cases.json"))["cases"]
           assert capture["status"] == "captured", capture
           assert capture["client"]["version"].startswith("2.16.3"), capture["client"]
           assert {case["id"] for case in capture["cases"]} == {case["id"] for case in corpus}
@@ -1148,66 +908,30 @@ jobs:
           $clientDir = Join-Path $env:RUNNER_TEMP 'compat-clients'
           $nativeDir = Join-Path $env:RUNNER_TEMP 'native'
           New-Item -ItemType Directory -Force -Path $clientDir, $nativeDir | Out-Null
-          $jjArchive = Join-Path $clientDir 'jj-windows-x64.zip'
-          $jj047Archive = Join-Path $clientDir 'jj-0.47.0-windows-x64.zip'
-          $jj046Archive = Join-Path $clientDir 'jj-0.46.0-windows-x64.zip'
-          $jj045Archive = Join-Path $clientDir 'jj-0.45.1-windows-x64.zip'
-          Invoke-WebRequest `
-            -Uri 'https://github.com/jj-vcs/jj/releases/download/v0.47.1/jj-v0.47.1-x86_64-pc-windows-msvc.zip' `
-            -OutFile $jjArchive
-          $jjDigest = (Get-FileHash -Algorithm SHA256 $jjArchive).Hash.ToLowerInvariant()
-          if ($jjDigest -ne '72f9f80bc99d07a7f48d5f219cf5bab91f7e906e4b53f6c827948e646cd1152f') {
-            throw "Jujutsu release checksum mismatch: $jjDigest"
+          $versions = [ordered]@{
+            '0.47.1' = '72f9f80bc99d07a7f48d5f219cf5bab91f7e906e4b53f6c827948e646cd1152f'
+            '0.47.0' = 'dc9909dcb3c052271894aacdc5207149188143ebc70c4b277c9a4ac60db288de'
+            '0.46.0' = 'c42316b10df04611bc65029a18bcb2d92636edddb6871d511f7bb4233e999b83'
+            '0.45.1' = '5dbf2619272c897394d34190a94b21a6ab8d1e8e59fcf7dfc173d8fa8aa90bf0'
           }
-          Invoke-WebRequest `
-            -Uri 'https://github.com/jj-vcs/jj/releases/download/v0.47.0/jj-v0.47.0-x86_64-pc-windows-msvc.zip' `
-            -OutFile $jj047Archive
-          $jj047Digest = (Get-FileHash -Algorithm SHA256 $jj047Archive).Hash.ToLowerInvariant()
-          if ($jj047Digest -ne 'dc9909dcb3c052271894aacdc5207149188143ebc70c4b277c9a4ac60db288de') {
-            throw "Jujutsu 0.47.0 release checksum mismatch: $jj047Digest"
+          foreach ($version in $versions.Keys) {
+            $archive = Join-Path $clientDir "jj-$version-windows-x64.zip"
+            $url = "https://github.com/jj-vcs/jj/releases/download/v$version/jj-v$version-x86_64-pc-windows-msvc.zip"
+            Invoke-WebRequest -Uri $url -OutFile $archive
+            if ((Get-FileHash -Algorithm SHA256 $archive).Hash -ne $versions[$version]) {
+              throw "Jujutsu $version release checksum mismatch"
+            }
+            $dir = Join-Path $clientDir "jj-$version"
+            Expand-Archive -Path $archive -DestinationPath $dir -Force
+            $client = Join-Path $dir 'jj.exe'
+            if (-not (Test-Path $client)) { throw "Jujutsu executable missing at $client" }
+            $output = Join-Path $nativeDir "jj-$version-windows-x64.json"
+            $options = @()
+            if ($version -eq '0.45.1') { $options += '--expect-jj-follows-symlink' }
+            python -m tests.oracles.compat.run --jj $client --jj-only --output $output @options
+            if ($LASTEXITCODE -ne 0) { throw "Jujutsu $version capture failed" }
           }
-          Invoke-WebRequest `
-            -Uri 'https://github.com/jj-vcs/jj/releases/download/v0.46.0/jj-v0.46.0-x86_64-pc-windows-msvc.zip' `
-            -OutFile $jj046Archive
-          $jj046Digest = (Get-FileHash -Algorithm SHA256 $jj046Archive).Hash.ToLowerInvariant()
-          if ($jj046Digest -ne 'c42316b10df04611bc65029a18bcb2d92636edddb6871d511f7bb4233e999b83') {
-            throw "Jujutsu 0.46.0 release checksum mismatch: $jj046Digest"
-          }
-          Invoke-WebRequest `
-            -Uri 'https://github.com/jj-vcs/jj/releases/download/v0.45.1/jj-v0.45.1-x86_64-pc-windows-msvc.zip' `
-            -OutFile $jj045Archive
-          $jj045Digest = (Get-FileHash -Algorithm SHA256 $jj045Archive).Hash.ToLowerInvariant()
-          if ($jj045Digest -ne '5dbf2619272c897394d34190a94b21a6ab8d1e8e59fcf7dfc173d8fa8aa90bf0') {
-            throw "Jujutsu 0.45.1 release checksum mismatch: $jj045Digest"
-          }
-          $jjDir = Join-Path $clientDir 'jj'
-          Expand-Archive -Path $jjArchive -DestinationPath $jjDir -Force
-          $jj = Join-Path $jjDir 'jj.exe'
-          if (-not (Test-Path $jj)) { throw "Jujutsu executable was not found: $jj" }
-          $jj047Dir = Join-Path $clientDir 'jj-0.47.0'
-          Expand-Archive -Path $jj047Archive -DestinationPath $jj047Dir -Force
-          $jj047 = Join-Path $jj047Dir 'jj.exe'
-          if (-not (Test-Path $jj047)) { throw "Jujutsu 0.47.0 executable was not found: $jj047" }
-          $jj046Dir = Join-Path $clientDir 'jj-0.46.0'
-          Expand-Archive -Path $jj046Archive -DestinationPath $jj046Dir -Force
-          $jj046 = Join-Path $jj046Dir 'jj.exe'
-          if (-not (Test-Path $jj046)) { throw "Jujutsu 0.46.0 executable was not found: $jj046" }
-          $jj045Dir = Join-Path $clientDir 'jj-0.45.1'
-          Expand-Archive -Path $jj045Archive -DestinationPath $jj045Dir -Force
-          $jj045 = Join-Path $jj045Dir 'jj.exe'
-          if (-not (Test-Path $jj045)) { throw "Jujutsu 0.45.1 executable was not found: $jj045" }
-          $output = Join-Path $nativeDir 'jj-0.47.1-windows-x64.json'
-          python -m tests.oracles.compat.run --jj $jj --jj-only --output $output
-          if ($LASTEXITCODE -ne 0) { throw "Jujutsu capture failed: $LASTEXITCODE" }
-          $jj047Output = Join-Path $nativeDir 'jj-0.47.0-windows-x64.json'
-          python -m tests.oracles.compat.run --jj $jj047 --jj-only --output $jj047Output
-          if ($LASTEXITCODE -ne 0) { throw "Jujutsu 0.47.0 capture failed: $LASTEXITCODE" }
-          $middleOutput = Join-Path $nativeDir 'jj-0.46.0-windows-x64.json'
-          python -m tests.oracles.compat.run --jj $jj046 --jj-only --output $middleOutput
-          if ($LASTEXITCODE -ne 0) { throw "Jujutsu 0.46.0 capture failed: $LASTEXITCODE" }
-          $olderOutput = Join-Path $nativeDir 'jj-0.45.1-windows-x64.json'
-          python -m tests.oracles.compat.run --jj $jj045 --jj-only --expect-jj-follows-symlink --output $olderOutput
-          if ($LASTEXITCODE -ne 0) { throw "Jujutsu 0.45.1 capture failed: $LASTEXITCODE" }
+          $jj = Join-Path $clientDir 'jj-0.47.1/jj.exe'
           $boundaryOutput = Join-Path $nativeDir 'workspace-boundaries-jj-0.47.1-windows-x64.json'
           python -m tests.oracles.compat.run --jj $jj --jj-only --workspace-boundary-only --output $boundaryOutput
           if ($LASTEXITCODE -ne 0) { throw "Jujutsu workspace-boundary capture failed: $LASTEXITCODE" }
@@ -1217,6 +941,7 @@ jobs:
           @'
           import json
           import os
+          from tests.oracles.compat.run import configuration_matches
           from pathlib import Path
 
           from scripts.ci_native import inspect_capture
@@ -1235,23 +960,9 @@ jobs:
               assert {case["id"] for case in capture["cases"]} == {"jj.colocated", "jj.noncolocated"}
               for case in capture["cases"]:
                   assert case["candidate_matches"], case
-                  for probe in (
-                      "source_discovery",
-                      "pattern_discovery",
-                      "configured_global",
-                      "configured_system",
-                      "conditional_global",
-                      "conditional_gitdir_i",
-                      "conditional_worktree",
-                      "conditional_worktree_i",
-                      "conditional_onbranch",
-                      "conditional_remote_url",
-                      "conditional_gitdir_override",
-                      "configured_repository",
-                      "environment_global",
-                      "environment_count",
-                  ):
-                      assert case[probe]["candidate_matches"], (version, case["id"], probe, case[probe])
+                  assert case["source_discovery"]["candidate_matches"], case["id"]
+                  assert case["pattern_discovery"]["candidate_matches"], case["id"]
+                  assert configuration_matches(case), case["id"]
                   symlink = case["symlinked_gitignore"]
                   assert symlink["candidate_matches"] or symlink["native_status"] == "skipped", symlink
                   if version == "0.47.1":
@@ -1276,24 +987,6 @@ jobs:
           assert set(capture["clients"]) == {"git", "jujutsu"}
           assert capture["clients"]["git"].startswith("git version ")
           assert capture["clients"]["jujutsu"].startswith("jj 0.47.1")
-          assert all(case["pattern_discovery"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["configured_global"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["configured_system"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_global"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_gitdir_i"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_worktree"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_worktree_i"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_onbranch"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_remote_url"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_gitdir_override"]["candidate_matches"] for case in capture["cases"])
-          assert all(case["conditional_gitdir_override"]["git_config_matches"] for case in capture["cases"])
-          assert all(not case["conditional_gitdir_override"]["native_matches_git_config"] for case in capture["cases"])
-          assert all(case["environment_global"]["candidate_matches"] for case in capture["cases"])
-          assert all(
-              case["symlinked_gitignore"]["candidate_matches"]
-              or case["symlinked_gitignore"]["native_status"] == "skipped"
-              for case in capture["cases"]
-          )
           assert linked["status"] == "captured"
           assert linked["workspace"] == "Git linked worktree"
           assert "gitignore-walk-linked-worktree-" not in json.dumps(linked)
@@ -1310,7 +1003,7 @@ jobs:
               for case in (capture, middle, older)
           ])
           '@ | python -
-          $env:GITIGNORE_WALK_JJ = $jj045
+          $env:GITIGNORE_WALK_JJ = Join-Path $clientDir 'jj-0.45.1/jj.exe'
           $testTemp = Join-Path $env:RUNNER_TEMP 'jj-0.45.1-pytest'
           python -m pytest -q --basetemp $testTemp tests/schemes/jujutsu/test_jujutsu.py
           if ($LASTEXITCODE -ne 0) { throw "Jujutsu 0.45.1 membership tests failed: $LASTEXITCODE" }
@@ -1334,7 +1027,7 @@ jobs:
           Expand-Archive -Path $archive -DestinationPath $saplingDir -Force
           $sl = Join-Path $saplingDir 'Sapling\sl.exe'
           if (-not (Test-Path $sl)) { throw "Sapling executable was not found: $sl" }
-          $jj = Join-Path (Join-Path $clientDir 'jj') 'jj.exe'
+          $jj = Join-Path $clientDir 'jj-0.47.1/jj.exe'
           if (-not (Test-Path $jj)) { throw "Jujutsu executable was not found: $jj" }
           $output = Join-Path $nativeDir 'sapling-0.2.20261103-windows-x64.json'
           python -m tests.oracles.compat.run --sl $sl --jj $jj --output $output
@@ -1342,6 +1035,7 @@ jobs:
           @'
           import json
           import os
+          from tests.oracles.compat.run import configuration_matches
           from pathlib import Path
 
           path = Path(os.environ["RUNNER_TEMP"]) / "native/sapling-0.2.20261103-windows-x64.json"
@@ -1355,23 +1049,9 @@ jobs:
               nosystem = case["configured_system"]["nosystem_probe"]
               assert nosystem["config_environment_variable"] == "GIT_CONFIG_NOSYSTEM"
               assert nosystem["candidate_matches"] and nosystem["ignored"] == [], nosystem
-              for probe in (
-                  "source_discovery",
-                  "pattern_discovery",
-                  "configured_global",
-                  "configured_system",
-                  "conditional_global",
-                  "conditional_gitdir_i",
-                  "conditional_worktree",
-                  "conditional_worktree_i",
-                  "conditional_onbranch",
-                  "conditional_remote_url",
-                  "conditional_gitdir_override",
-                  "configured_repository",
-                  "environment_global",
-                  "environment_count",
-              ):
-                  assert case[probe]["candidate_matches"], (case["id"], probe, case[probe])
+              assert case["source_discovery"]["candidate_matches"], case["id"]
+              assert case["pattern_discovery"]["candidate_matches"], case["id"]
+              assert configuration_matches(case), case["id"]
               symlink = case["symlinked_gitignore"]
               assert symlink["candidate_matches"] or symlink["native_status"] == "skipped", symlink
           print("Validated Sapling Windows profile:", capture["clients"]["sapling"])
@@ -1398,7 +1078,7 @@ jobs:
           Expand-Archive -Path $archive -DestinationPath $saplingDir -Force
           $sl = Join-Path $saplingDir 'Sapling\sl.exe'
           if (-not (Test-Path $sl)) { throw "Sapling executable was not found: $sl" }
-          $jj = Join-Path (Join-Path $clientDir 'jj') 'jj.exe'
+          $jj = Join-Path $clientDir 'jj-0.47.1/jj.exe'
           if (-not (Test-Path $jj)) { throw "Jujutsu executable was not found: $jj" }
           $output = Join-Path $nativeDir 'sapling-0.2.20261028-jj-0.47.1-windows-x64.json'
           python -m tests.oracles.compat.run --sl $sl --jj $jj --skip-sapling-pattern-mode sl --output $output
@@ -1470,7 +1150,7 @@ jobs:
           python -m tests.oracles.compat.sapling_release_profiles `
             --sl $sl --profile-version 0.2.20261102 --output $output
           if ($LASTEXITCODE -ne 0) { throw "Sapling fix-release capture failed: $LASTEXITCODE" }
-          $jj = Join-Path (Join-Path $clientDir 'jj') 'jj.exe'
+          $jj = Join-Path $clientDir 'jj-0.47.1/jj.exe'
           if (-not (Test-Path $jj)) { throw "Jujutsu executable was not found: $jj" }
           $fullOutput = Join-Path $nativeDir 'sapling-0.2.20261102-jj-0.47.1-windows-x64.json'
           python -m tests.oracles.compat.run --sl $sl --jj $jj --output $fullOutput

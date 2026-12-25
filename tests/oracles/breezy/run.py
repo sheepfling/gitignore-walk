@@ -17,6 +17,8 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
+from tests.oracles.cases import load_inventory
+
 _BREEZY_API_READY = False
 
 
@@ -325,7 +327,7 @@ def _capture_case(case: Mapping[str, Any], executable: str) -> dict[str, Any]:
 
 
 def capture(cases_path: Path, output_path: Path, brz_name: str) -> int:
-    cases_data = json.loads(cases_path.read_text(encoding="utf-8"))
+    cases_data = load_inventory(cases_path)
     executable = shutil.which(brz_name)
     if executable is None:
         result: dict[str, Any] = {

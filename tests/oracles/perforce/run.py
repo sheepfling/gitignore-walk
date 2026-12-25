@@ -18,6 +18,8 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Final
 
+from tests.oracles.cases import load_inventory
+
 
 def _run(
     executable: str,
@@ -469,7 +471,7 @@ def _capture_case(case: Mapping[str, Any], p4: str, p4d: str) -> dict[str, Any]:
 
 
 def capture(cases_path: Path, output_path: Path, p4_name: str, p4d_name: str) -> int:
-    cases = json.loads(cases_path.read_text(encoding="utf-8"))["cases"]
+    cases = load_inventory(cases_path)["cases"]
     p4 = shutil.which(p4_name)
     p4d = shutil.which(p4d_name)
     if p4 is None or p4d is None:

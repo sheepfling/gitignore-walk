@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
+from tests.oracles.cases import load_inventory
 from tests.oracles.expectations import ORACLES, load_profiles
 
 INVENTORY_PATH = ORACLES / "ripgrep" / "research_cases.json"
-INVENTORY: dict[str, Any] = json.loads(INVENTORY_PATH.read_text(encoding="utf-8"))
+INVENTORY: dict[str, Any] = load_inventory(INVENTORY_PATH)
 CASES: list[dict[str, Any]] = INVENTORY["cases"]
 CAPTURE = load_profiles(INVENTORY_PATH.parent)["rg-14.1.1-linux-x86_64.json"]
 

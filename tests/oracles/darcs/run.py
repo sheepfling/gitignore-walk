@@ -13,6 +13,8 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from tests.oracles.cases import load_inventory
+
 
 def _run(
     executable: str,
@@ -218,7 +220,7 @@ def _capture_case(case: Mapping[str, Any], executable: str) -> dict[str, Any]:
 
 def capture(executable: str) -> dict[str, Any]:
     case_path = Path(__file__).with_name("cases.json")
-    cases = json.loads(case_path.read_text(encoding="utf-8"))["cases"]
+    cases = load_inventory(case_path)["cases"]
     version = subprocess.run(
         [executable, "--version"], capture_output=True, text=True, timeout=30, check=True
     ).stdout.strip()

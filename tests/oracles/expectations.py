@@ -17,6 +17,7 @@ class _Profile(BaseModel):
 
     model_config = ConfigDict(strict=True, extra="allow")
     status: Literal["captured"] = "captured"
+    case_defaults: _Observation = {}
     cases: list[_Reference | _Observation] = []
 
 
@@ -29,6 +30,7 @@ class Expectations(BaseModel):
 
     model_config = ConfigDict(strict=True, extra="forbid")
     profiles: Annotated[dict[str, _Profile], Field(min_length=1)]
+    shared_defaults: _Observation = {}
     shared_cases: dict[_Reference, _Observation] = {}
 
     # The stdlib codec preserves surrogate escapes from undecodable POSIX filenames.
@@ -39,11 +41,8 @@ class Expectations(BaseModel):
         profiles: JsonValue = json.loads(data)
         if not isinstance(profiles, dict):
             raise ValueError("Expected a JSON object keyed by profile name")
-        if "shared_cases" in profiles:
-            return cls.model_validate(
-                {"shared_cases": profiles.pop("shared_cases"), "profiles": profiles}
-            )
-        return cls.model_validate({"profiles": profiles})
+        shared = {k: profiles.pop(k) for k in ("shared_cases", "shared_defaults") if k in profiles}
+        return cls.model_validate({"profiles": profiles, **shared})
 
     def to_json(self) -> str:
         """Serialize references and inline observations without adding missing fields."""
@@ -53,6 +52,9 @@ class Expectations(BaseModel):
 
     @model_validator(mode="after")
     def _check_profiles(self) -> Self:
+        for defaults in (self.shared_defaults, *(p.case_defaults for p in self.profiles.values())):
+            if "id" in defaults or "mode" in defaults:
+                raise ValueError("Case identity must be explicit")
         for key, observation in self.shared_cases.items():
             if "id" in observation:
                 raise ValueError(f"Shared case {key!r} already has an ID from its key")
@@ -83,9 +85,12 @@ class Expectations(BaseModel):
             name: profile.model_dump(exclude_unset=True) for name, profile in self.profiles.items()
         }
         for profile in profiles.values():
+            defaults = profile.pop("case_defaults", {})
             if "cases" in profile:
                 profile["cases"] = [
-                    {"id": case, **self.shared_cases[case]} if isinstance(case, str) else case
+                    {"id": case, **self.shared_defaults, **self.shared_cases[case]}
+                    if isinstance(case, str)
+                    else {**defaults, **case}
                     for case in profile["cases"]
                 ]
         return profiles

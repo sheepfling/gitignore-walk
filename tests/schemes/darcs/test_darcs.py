@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import shutil
 import subprocess
@@ -20,11 +19,10 @@ from gitignore_walk.darcs import (
     DarcsPolicySelection,
 )
 from gitignore_walk.runtime import PolicyRuntime
+from tests.oracles.cases import load_inventory
 from tests.oracles.expectations import ORACLES
 
-DARCS_ORACLE_CASES = json.loads((ORACLES / "darcs" / "cases.json").read_text(encoding="utf-8"))[
-    "cases"
-]
+DARCS_ORACLE_CASES = load_inventory(ORACLES / "darcs" / "cases.json")["cases"]
 
 
 def test_darcs_policy_uses_managed_and_add_candidate_inventories(

@@ -16,6 +16,8 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from tests.oracles.cases import load_inventory
+
 
 def _write_files(root: Path, files: Mapping[str, str], home: Path) -> None:
     for relative, content in files.items():
@@ -400,7 +402,7 @@ def _capture_case(case: Mapping[str, Any], executable: str) -> dict[str, Any]:
 
 
 def capture(cases_path: Path, output_path: Path, hg_executable: str) -> int:
-    cases_data = json.loads(cases_path.read_text(encoding="utf-8"))
+    cases_data = load_inventory(cases_path)
     cases = [case for case in cases_data["cases"] if case["profile"] == "hg"]
     executable = shutil.which(hg_executable)
     if executable is None:

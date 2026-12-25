@@ -24,6 +24,7 @@ from gitignore_walk.mercurial import (
     MercurialPolicySelection,
 )
 from gitignore_walk.runtime import PolicyRuntime
+from tests.oracles.cases import load_inventory
 from tests.oracles.expectations import ORACLES, load_profiles
 from tests.oracles.hg.run import (
     _case_config,
@@ -36,7 +37,7 @@ from tests.oracles.hg.run import (
 
 ORACLE_ROOT = ORACLES / "hg"
 EXPECTED = load_profiles(ORACLE_ROOT)
-CASES = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))["cases"]
+CASES = load_inventory(ORACLE_ROOT / "cases.json")["cases"]
 MATCHING_CAPTURE_FILES = (
     "hg-7.2.4-macos-arm64.json",
     "hg-7.2.4-debian13-linux-aarch64.json",

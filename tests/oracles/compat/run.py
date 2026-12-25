@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 
 def _run(
@@ -117,17 +117,9 @@ def _capture_sapling(
                 "status_stdout": extended_status.stdout.replace(str(root), "<workspace>"),
                 "status_stderr": extended_status.stderr.replace(str(root), "<workspace>"),
             }
-        (
-            configured_global,
-            configured_system,
-            conditional_global,
-            conditional_gitdir_i,
-            conditional_worktree,
-            conditional_worktree_i,
-            conditional_onbranch,
-            conditional_remote,
-            configured_repository,
-        ) = _capture_configured_global_sapling(executable, mode, root, home, environment, fixture)
+        configuration = _capture_configuration(
+            "sapling", executable, mode, root, home, environment, fixture
+        )
         conditional_gitdir_override = _capture_conditional_gitdir_override(
             executable, "sapling", mode, root, home, environment, fixture
         )
@@ -155,19 +147,11 @@ def _capture_sapling(
             },
             "pattern_discovery": pattern_discovery,
             "extended_pattern_discovery": extended_pattern_discovery,
-            "configured_global": configured_global,
-            "configured_system": configured_system,
-            "conditional_global": conditional_global,
-            "conditional_gitdir_i": conditional_gitdir_i,
-            "conditional_worktree": conditional_worktree,
-            "conditional_worktree_i": conditional_worktree_i,
-            "conditional_onbranch": conditional_onbranch,
-            "conditional_remote_url": conditional_remote,
+            **configuration,
             "conditional_gitdir_override": conditional_gitdir_override,
             "environment_global": environment_global,
             "environment_count": environment_count,
             "symlinked_gitignore": symlinked_gitignore,
-            "configured_repository": configured_repository,
         }
 
 
@@ -235,17 +219,9 @@ def _capture_jj(
         extended_files = _jujutsu_paths(extended_listed.stdout)
         extended_query_files = set(fixture["extended_pattern_query_files"])
         extended_ignored = extended_query_files - extended_files
-        (
-            configured_global,
-            configured_system,
-            conditional_global,
-            conditional_gitdir_i,
-            conditional_worktree,
-            conditional_worktree_i,
-            conditional_onbranch,
-            conditional_remote,
-            configured_repository,
-        ) = _capture_configured_global_jj(executable, mode, root, home, environment, fixture)
+        configuration = _capture_configuration(
+            "jj", executable, mode, root, home, environment, fixture
+        )
         conditional_gitdir_override = _capture_conditional_gitdir_override(
             executable, "jujutsu", mode, root, home, environment, fixture
         )
@@ -295,19 +271,11 @@ def _capture_jj(
                 "status_stderr": extended_status.stderr.replace(str(root), "<workspace>"),
                 "file_list_stdout": extended_listed.stdout.replace(str(root), "<workspace>"),
             },
-            "configured_global": configured_global,
-            "configured_system": configured_system,
-            "conditional_global": conditional_global,
-            "conditional_gitdir_i": conditional_gitdir_i,
-            "conditional_worktree": conditional_worktree,
-            "conditional_worktree_i": conditional_worktree_i,
-            "conditional_onbranch": conditional_onbranch,
-            "conditional_remote_url": conditional_remote,
+            **configuration,
             "conditional_gitdir_override": conditional_gitdir_override,
             "environment_global": environment_global,
             "environment_count": environment_count,
             "symlinked_gitignore": symlinked_gitignore,
-            "configured_repository": configured_repository,
         }
 
 
@@ -736,215 +704,93 @@ def _system_config_environment(environment: Mapping[str, str], home: Path) -> di
     return result
 
 
-def _capture_configured_global_sapling(
+def _capture_configuration(
+    client: Literal["sapling", "jj"],
     executable: str,
     mode: str,
     root: Path,
     home: Path,
     environment: Mapping[str, str],
     fixture: Mapping[str, Any],
-) -> tuple[
-    dict[str, Any],
-    dict[str, Any],
-    dict[str, Any],
-    dict[str, Any],
-    dict[str, Any],
-    dict[str, Any],
-    dict[str, Any],
-    dict[str, Any],
-    dict[str, Any],
-]:
-    """Capture Sapling's global-over-system and system-over-XDG source selection."""
-    query_files = _write_configured_global_probe(root, home, fixture)
-    probe_environment = _system_config_environment(environment, home)
-    status = _run(
-        [executable, "status", "-iu", "--print0"], cwd=root, environment=probe_environment
-    )
-    _require_success(status, "sl status configured core.excludesFile")
-    _, ignored_paths = _sapling_status_paths(status.stdout)
-    ignored = sorted(ignored_paths & set(query_files))
-    expected = fixture["expected_configured_global_ignored"][f"sapling.{mode}-mode"]
-    configured_global = {
-        "query_files": query_files,
-        "ignored": ignored,
-        "included": sorted(set(query_files) - set(ignored)),
-        "candidate_matches": ignored == expected,
-        "status_stdout": status.stdout.replace(str(root), "<workspace>"),
-    }
-    (home / ".gitconfig").write_text("", encoding="utf-8")
-    system_files: Mapping[str, str] = fixture["configured_system_probe_files"]
-    _write_files(root, system_files)
-    status = _run(
-        [executable, "status", "-iu", "--print0"], cwd=root, environment=probe_environment
-    )
-    _require_success(status, "sl status system core.excludesFile")
-    _, ignored_paths = _sapling_status_paths(status.stdout)
-    system_query_files = sorted(system_files)
-    system_ignored = sorted(ignored_paths & set(system_query_files))
-    expected = fixture["expected_configured_system_ignored"][f"sapling.{mode}-mode"]
-    configured_system = {
-        "query_files": system_query_files,
-        "ignored": system_ignored,
-        "included": sorted(set(system_query_files) - set(system_ignored)),
-        "candidate_matches": system_ignored == expected,
-        "status_stdout": status.stdout.replace(str(root), "<workspace>"),
-    }
-    no_system_environment = dict(probe_environment)
-    no_system_environment["GIT_CONFIG_NOSYSTEM"] = "1"
-    status = _run(
-        [executable, "status", "-iu", "--print0"], cwd=root, environment=no_system_environment
-    )
-    _require_success(status, "sl status GIT_CONFIG_NOSYSTEM")
-    _, ignored_paths = _sapling_status_paths(status.stdout)
-    nosystem_ignored = sorted(ignored_paths & set(system_query_files))
-    expected = fixture["expected_environment_nosystem_ignored"][f"sapling.{mode}-mode"]
-    configured_system["nosystem_probe"] = {
-        "config_environment_variable": "GIT_CONFIG_NOSYSTEM",
-        "query_files": system_query_files,
-        "ignored": nosystem_ignored,
-        "included": sorted(set(system_query_files) - set(nosystem_ignored)),
-        "candidate_matches": nosystem_ignored == expected,
-        "status_stdout": status.stdout.replace(str(root), "<workspace>"),
-    }
-    conditional_global = _capture_conditional_global_sapling(
-        executable, mode, root, home, probe_environment, fixture
-    )
-    conditional_gitdir_i = _capture_conditional_gitdir_i_sapling(
-        executable, mode, root, home, probe_environment, fixture
-    )
-    conditional_worktree = _capture_conditional_worktree_sapling(
-        executable, mode, root, home, probe_environment, fixture
-    )
-    conditional_worktree_i = _capture_conditional_worktree_i_sapling(
-        executable, mode, root, home, probe_environment, fixture
-    )
-    conditional_onbranch = _capture_conditional_onbranch_sapling(
-        executable, mode, root, home, probe_environment, fixture
-    )
-    conditional_remote = _capture_conditional_remote_sapling(
-        executable, mode, root, home, probe_environment, fixture
-    )
-    configured_repository = _capture_configured_repository_sapling(
-        executable, mode, root, home, probe_environment, fixture
-    )
-    return (
-        configured_global,
-        configured_system,
-        conditional_global,
-        conditional_gitdir_i,
-        conditional_worktree,
-        conditional_worktree_i,
-        conditional_onbranch,
-        conditional_remote,
-        configured_repository,
-    )
+) -> dict[str, dict[str, Any]]:
+    """Run the same ordered configuration probes through each client's status protocol."""
+    profile = f"sapling.{mode}-mode" if client == "sapling" else f"jj.{mode}"
+    system_env = _system_config_environment(environment, home)
 
+    def observe(
+        name: str, files: list[str], env: Mapping[str, str], *, supported: bool | None = None
+    ) -> dict[str, Any]:
+        queries = set(files)
+        output: dict[str, str] = {}
+        if client == "sapling":
+            status = _run([executable, "status", "-iu", "--print0"], cwd=root, environment=env)
+            _require_success(status, f"sl status {name}")
+            _, ignored_paths = _sapling_status_paths(status.stdout)
+            ignored = sorted(queries & ignored_paths)
+        else:
+            status = _run([executable, "status", "--no-pager"], cwd=root, environment=env)
+            _require_success(status, f"jj status {name}")
+            listed = _run([executable, "file", "list"], cwd=root, environment=env)
+            _require_success(listed, f"jj file list {name}")
+            ignored = sorted(queries - _jujutsu_paths(listed.stdout))
+            output["file_list_stdout"] = listed.stdout.replace(str(root), "<workspace>")
+        key = f"expected_{name}_ignored"
+        if supported is not None:
+            key += "_when_supported"
+        expected = fixture[key][profile] if supported is not False else []
+        result: dict[str, Any] = {
+            "query_files": files,
+            "ignored": ignored,
+            "included": sorted(queries - set(ignored)),
+            "candidate_matches": ignored == expected,
+            "status_stdout": status.stdout.replace(str(root), "<workspace>"),
+            **output,
+        }
+        if supported is not None:
+            result.update(
+                git_config_matches=supported, native_matches_git_config=bool(ignored) == supported
+            )
+        return result
 
-def _capture_configured_global_jj(
-    executable: str,
-    mode: str,
-    root: Path,
-    home: Path,
-    environment: Mapping[str, str],
-    fixture: Mapping[str, Any],
-) -> tuple[
-    dict[str, Any],
-    dict[str, Any],
-    dict[str, Any],
-    dict[str, Any],
-    dict[str, Any],
-    dict[str, Any],
-    dict[str, Any],
-    dict[str, Any],
-    dict[str, Any],
-]:
-    """Capture Jujutsu's global-over-system and system-over-XDG source selection."""
-    query_files = _write_configured_global_probe(root, home, fixture)
-    probe_environment = _system_config_environment(environment, home)
-    status = _run([executable, "status", "--no-pager"], cwd=root, environment=probe_environment)
-    _require_success(status, "jj status configured core.excludesFile")
-    listed = _run([executable, "file", "list"], cwd=root, environment=probe_environment)
-    _require_success(listed, "jj file list configured core.excludesFile")
-    included_paths = _jujutsu_paths(listed.stdout)
-    ignored = sorted(set(query_files) - included_paths)
-    expected = fixture["expected_configured_global_ignored"][f"jj.{mode}"]
-    configured_global = {
-        "query_files": query_files,
-        "ignored": ignored,
-        "included": sorted(set(query_files) & included_paths),
-        "candidate_matches": ignored == expected,
-        "status_stdout": status.stdout.replace(str(root), "<workspace>"),
-        "file_list_stdout": listed.stdout.replace(str(root), "<workspace>"),
-    }
-    (home / ".gitconfig").unlink(missing_ok=True)
-    system_files: Mapping[str, str] = fixture["configured_system_probe_files"]
+    def clear_global_config() -> None:
+        # Sapling on Windows copies the timestamp even for an empty Git config.
+        if client == "sapling":
+            (home / ".gitconfig").write_text("", encoding="utf-8")
+        else:
+            (home / ".gitconfig").unlink(missing_ok=True)
+
+    probes = {}
+    files = _write_configured_global_probe(root, home, fixture)
+    probes["configured_global"] = observe("configured_global", files, system_env)
+    clear_global_config()
+    system_files = fixture["configured_system_probe_files"]
     _write_files(root, system_files)
-    status = _run([executable, "status", "--no-pager"], cwd=root, environment=probe_environment)
-    _require_success(status, "jj status system core.excludesFile")
-    listed = _run([executable, "file", "list"], cwd=root, environment=probe_environment)
-    _require_success(listed, "jj file list system core.excludesFile")
-    included_paths = _jujutsu_paths(listed.stdout)
-    system_query_files = sorted(system_files)
-    system_ignored = sorted(set(system_query_files) - included_paths)
-    expected = fixture["expected_configured_system_ignored"][f"jj.{mode}"]
-    configured_system = {
-        "query_files": system_query_files,
-        "ignored": system_ignored,
-        "included": sorted(set(system_query_files) & included_paths),
-        "candidate_matches": system_ignored == expected,
-        "status_stdout": status.stdout.replace(str(root), "<workspace>"),
-        "file_list_stdout": listed.stdout.replace(str(root), "<workspace>"),
-    }
-    no_system_environment = dict(probe_environment)
-    no_system_environment["GIT_CONFIG_NOSYSTEM"] = "1"
-    status = _run([executable, "status", "--no-pager"], cwd=root, environment=no_system_environment)
-    _require_success(status, "jj status GIT_CONFIG_NOSYSTEM")
-    listed = _run([executable, "file", "list"], cwd=root, environment=no_system_environment)
-    _require_success(listed, "jj file list GIT_CONFIG_NOSYSTEM")
-    included_paths = _jujutsu_paths(listed.stdout)
-    nosystem_ignored = sorted(set(system_query_files) - included_paths)
-    expected = fixture["expected_environment_nosystem_ignored"][f"jj.{mode}"]
-    configured_system["nosystem_probe"] = {
+    files = sorted(system_files)
+    probes["configured_system"] = observe("configured_system", files, system_env)
+    probes["configured_system"]["nosystem_probe"] = {
         "config_environment_variable": "GIT_CONFIG_NOSYSTEM",
-        "query_files": system_query_files,
-        "ignored": nosystem_ignored,
-        "included": sorted(set(system_query_files) & included_paths),
-        "candidate_matches": nosystem_ignored == expected,
-        "status_stdout": status.stdout.replace(str(root), "<workspace>"),
-        "file_list_stdout": listed.stdout.replace(str(root), "<workspace>"),
+        **observe("environment_nosystem", files, {**system_env, "GIT_CONFIG_NOSYSTEM": "1"}),
     }
-    conditional_global = _capture_conditional_global_jj(
-        executable, mode, root, home, probe_environment, fixture
-    )
-    conditional_gitdir_i = _capture_conditional_gitdir_i_jj(
-        executable, mode, root, home, probe_environment, fixture
-    )
-    conditional_worktree = _capture_conditional_worktree_jj(
-        executable, mode, root, home, probe_environment, fixture
-    )
-    conditional_worktree_i = _capture_conditional_worktree_i_jj(
-        executable, mode, root, home, probe_environment, fixture
-    )
-    conditional_onbranch = _capture_conditional_onbranch_jj(
-        executable, mode, root, home, probe_environment, fixture
-    )
-    conditional_remote = _capture_conditional_remote_jj(
-        executable, mode, root, home, probe_environment, fixture
-    )
-    configured_repository = _capture_configured_repository_jj(
-        executable, mode, root, home, probe_environment, fixture
-    )
-    return (
-        configured_global,
-        configured_system,
-        conditional_global,
-        conditional_gitdir_i,
-        conditional_worktree,
-        conditional_worktree_i,
-        conditional_onbranch,
-        conditional_remote,
-        configured_repository,
-    )
+    files = _write_conditional_global_probe(root, home, fixture)
+    probes["conditional_global"] = observe("conditional_global", files, system_env)
+    files = _write_conditional_gitdir_i_probe(root, home, fixture)
+    probes["conditional_gitdir_i"] = observe("conditional_gitdir_i", files, system_env)
+    for name in ("conditional_worktree", "conditional_worktree_i"):
+        files, supported = _write_conditional_worktree_probe(
+            root, home, system_env, fixture, case_insensitive=name.endswith("_i")
+        )
+        probes[name] = observe(
+            name, files, _isolated_worktree_environment(home, system_env), supported=supported
+        )
+    files = _write_conditional_onbranch_probe(root, home, fixture)
+    probes["conditional_onbranch"] = observe("conditional_branch", files, system_env)
+    files = _write_conditional_remote_probe(root, home, fixture)
+    probes["conditional_remote_url"] = observe("conditional_remote", files, system_env)
+    files = _write_configured_repository_probe(root, home, system_env, fixture)
+    if client == "sapling":
+        clear_global_config()
+    probes["configured_repository"] = observe("configured_repository", files, system_env)
+    return probes
 
 
 def _write_conditional_global_probe(
@@ -1233,372 +1079,6 @@ def _set_oracle_remote_jj(executable: str, root: Path, environment: Mapping[str,
         ),
         "set disposable Jujutsu Git remote",
     )
-
-
-def _capture_conditional_global_sapling(
-    executable: str,
-    mode: str,
-    root: Path,
-    home: Path,
-    environment: Mapping[str, str],
-    fixture: Mapping[str, Any],
-) -> dict[str, Any]:
-    """Capture Sapling's Git-dir conditional global ignore behavior."""
-    query_files = _write_conditional_global_probe(root, home, fixture)
-    status = _run([executable, "status", "-iu", "--print0"], cwd=root, environment=environment)
-    _require_success(status, "sl status conditional core.excludesFile")
-    _, ignored_paths = _sapling_status_paths(status.stdout)
-    ignored = sorted(ignored_paths & set(query_files))
-    expected = fixture["expected_conditional_global_ignored"][f"sapling.{mode}-mode"]
-    return {
-        "query_files": query_files,
-        "ignored": ignored,
-        "included": sorted(set(query_files) - set(ignored)),
-        "candidate_matches": ignored == expected,
-        "status_stdout": status.stdout.replace(str(root), "<workspace>"),
-    }
-
-
-def _capture_conditional_gitdir_i_sapling(
-    executable: str,
-    mode: str,
-    root: Path,
-    home: Path,
-    environment: Mapping[str, str],
-    fixture: Mapping[str, Any],
-) -> dict[str, Any]:
-    """Capture Sapling's case-insensitive Git-dir conditional ignore behavior."""
-    query_files = _write_conditional_gitdir_i_probe(root, home, fixture)
-    status = _run([executable, "status", "-iu", "--print0"], cwd=root, environment=environment)
-    _require_success(status, "sl status case-insensitive gitdir core.excludesFile")
-    _, ignored_paths = _sapling_status_paths(status.stdout)
-    ignored = sorted(ignored_paths & set(query_files))
-    expected = fixture["expected_conditional_gitdir_i_ignored"][f"sapling.{mode}-mode"]
-    return {
-        "query_files": query_files,
-        "ignored": ignored,
-        "included": sorted(set(query_files) - set(ignored)),
-        "candidate_matches": ignored == expected,
-        "status_stdout": status.stdout.replace(str(root), "<workspace>"),
-    }
-
-
-def _capture_conditional_worktree_sapling(
-    executable: str,
-    mode: str,
-    root: Path,
-    home: Path,
-    environment: Mapping[str, str],
-    fixture: Mapping[str, Any],
-    *,
-    case_insensitive: bool = False,
-) -> dict[str, Any]:
-    """Capture Sapling's native worktree-conditional ignore behavior."""
-    query_files, git_config_matches = _write_conditional_worktree_probe(
-        root, home, environment, fixture, case_insensitive=case_insensitive
-    )
-    condition = "worktree/i" if case_insensitive else "worktree"
-    native_environment = _isolated_worktree_environment(home, environment)
-    status = _run(
-        [executable, "status", "-iu", "--print0"], cwd=root, environment=native_environment
-    )
-    _require_success(status, f"sl status {condition} conditional core.excludesFile")
-    _, ignored_paths = _sapling_status_paths(status.stdout)
-    ignored = sorted(ignored_paths & set(query_files))
-    expected_key = (
-        "expected_conditional_worktree_i_ignored_when_supported"
-        if case_insensitive
-        else "expected_conditional_worktree_ignored_when_supported"
-    )
-    expected = fixture[expected_key][f"sapling.{mode}-mode"] if git_config_matches else []
-    return {
-        "query_files": query_files,
-        "ignored": ignored,
-        "included": sorted(set(query_files) - set(ignored)),
-        "git_config_matches": git_config_matches,
-        "native_matches_git_config": bool(ignored) == git_config_matches,
-        "candidate_matches": ignored == expected,
-        "status_stdout": status.stdout.replace(str(root), "<workspace>"),
-    }
-
-
-def _capture_conditional_worktree_i_sapling(
-    executable: str,
-    mode: str,
-    root: Path,
-    home: Path,
-    environment: Mapping[str, str],
-    fixture: Mapping[str, Any],
-) -> dict[str, Any]:
-    """Capture Sapling's case-insensitive worktree-conditional ignore behavior."""
-    return _capture_conditional_worktree_sapling(
-        executable, mode, root, home, environment, fixture, case_insensitive=True
-    )
-
-
-def _capture_conditional_global_jj(
-    executable: str,
-    mode: str,
-    root: Path,
-    home: Path,
-    environment: Mapping[str, str],
-    fixture: Mapping[str, Any],
-) -> dict[str, Any]:
-    """Capture Jujutsu's Git-dir conditional global ignore behavior."""
-    query_files = _write_conditional_global_probe(root, home, fixture)
-    status = _run([executable, "status", "--no-pager"], cwd=root, environment=environment)
-    _require_success(status, "jj status conditional core.excludesFile")
-    listed = _run([executable, "file", "list"], cwd=root, environment=environment)
-    _require_success(listed, "jj file list conditional core.excludesFile")
-    included_paths = _jujutsu_paths(listed.stdout)
-    ignored = sorted(set(query_files) - included_paths)
-    expected = fixture["expected_conditional_global_ignored"][f"jj.{mode}"]
-    return {
-        "query_files": query_files,
-        "ignored": ignored,
-        "included": sorted(set(query_files) & included_paths),
-        "candidate_matches": ignored == expected,
-        "status_stdout": status.stdout.replace(str(root), "<workspace>"),
-        "file_list_stdout": listed.stdout.replace(str(root), "<workspace>"),
-    }
-
-
-def _capture_conditional_gitdir_i_jj(
-    executable: str,
-    mode: str,
-    root: Path,
-    home: Path,
-    environment: Mapping[str, str],
-    fixture: Mapping[str, Any],
-) -> dict[str, Any]:
-    """Capture Jujutsu's case-insensitive Git-dir conditional ignore behavior."""
-    query_files = _write_conditional_gitdir_i_probe(root, home, fixture)
-    status = _run([executable, "status", "--no-pager"], cwd=root, environment=environment)
-    _require_success(status, "jj status case-insensitive gitdir core.excludesFile")
-    listed = _run([executable, "file", "list"], cwd=root, environment=environment)
-    _require_success(listed, "jj file list case-insensitive gitdir core.excludesFile")
-    included_paths = _jujutsu_paths(listed.stdout)
-    ignored = sorted(set(query_files) - included_paths)
-    expected = fixture["expected_conditional_gitdir_i_ignored"][f"jj.{mode}"]
-    return {
-        "query_files": query_files,
-        "ignored": ignored,
-        "included": sorted(set(query_files) & included_paths),
-        "candidate_matches": ignored == expected,
-        "status_stdout": status.stdout.replace(str(root), "<workspace>"),
-        "file_list_stdout": listed.stdout.replace(str(root), "<workspace>"),
-    }
-
-
-def _capture_conditional_worktree_jj(
-    executable: str,
-    mode: str,
-    root: Path,
-    home: Path,
-    environment: Mapping[str, str],
-    fixture: Mapping[str, Any],
-    *,
-    case_insensitive: bool = False,
-) -> dict[str, Any]:
-    """Capture Jujutsu's native worktree-conditional ignore behavior."""
-    query_files, git_config_matches = _write_conditional_worktree_probe(
-        root, home, environment, fixture, case_insensitive=case_insensitive
-    )
-    condition = "worktree/i" if case_insensitive else "worktree"
-    native_environment = _isolated_worktree_environment(home, environment)
-    status = _run([executable, "status", "--no-pager"], cwd=root, environment=native_environment)
-    _require_success(status, f"jj status {condition} conditional core.excludesFile")
-    listed = _run([executable, "file", "list"], cwd=root, environment=native_environment)
-    _require_success(listed, f"jj file list {condition} conditional core.excludesFile")
-    included_paths = _jujutsu_paths(listed.stdout)
-    ignored = sorted(set(query_files) - included_paths)
-    expected_key = (
-        "expected_conditional_worktree_i_ignored_when_supported"
-        if case_insensitive
-        else "expected_conditional_worktree_ignored_when_supported"
-    )
-    expected = fixture[expected_key][f"jj.{mode}"] if git_config_matches else []
-    return {
-        "query_files": query_files,
-        "ignored": ignored,
-        "included": sorted(set(query_files) & included_paths),
-        "git_config_matches": git_config_matches,
-        "native_matches_git_config": bool(ignored) == git_config_matches,
-        "candidate_matches": ignored == expected,
-        "status_stdout": status.stdout.replace(str(root), "<workspace>"),
-        "file_list_stdout": listed.stdout.replace(str(root), "<workspace>"),
-    }
-
-
-def _capture_conditional_worktree_i_jj(
-    executable: str,
-    mode: str,
-    root: Path,
-    home: Path,
-    environment: Mapping[str, str],
-    fixture: Mapping[str, Any],
-) -> dict[str, Any]:
-    """Capture Jujutsu's case-insensitive worktree-conditional ignore behavior."""
-    return _capture_conditional_worktree_jj(
-        executable, mode, root, home, environment, fixture, case_insensitive=True
-    )
-
-
-def _capture_conditional_onbranch_sapling(
-    executable: str,
-    mode: str,
-    root: Path,
-    home: Path,
-    environment: Mapping[str, str],
-    fixture: Mapping[str, Any],
-) -> dict[str, Any]:
-    """Capture Sapling's on-branch conditional global ignore behavior."""
-    query_files = _write_conditional_onbranch_probe(root, home, fixture)
-    status = _run([executable, "status", "-iu", "--print0"], cwd=root, environment=environment)
-    _require_success(status, "sl status conditional onbranch core.excludesFile")
-    _, ignored_paths = _sapling_status_paths(status.stdout)
-    ignored = sorted(ignored_paths & set(query_files))
-    expected = fixture["expected_conditional_branch_ignored"][f"sapling.{mode}-mode"]
-    return {
-        "query_files": query_files,
-        "ignored": ignored,
-        "included": sorted(set(query_files) - set(ignored)),
-        "candidate_matches": ignored == expected,
-        "status_stdout": status.stdout.replace(str(root), "<workspace>"),
-    }
-
-
-def _capture_conditional_onbranch_jj(
-    executable: str,
-    mode: str,
-    root: Path,
-    home: Path,
-    environment: Mapping[str, str],
-    fixture: Mapping[str, Any],
-) -> dict[str, Any]:
-    """Capture Jujutsu's on-branch conditional global ignore behavior."""
-    query_files = _write_conditional_onbranch_probe(root, home, fixture)
-    status = _run([executable, "status", "--no-pager"], cwd=root, environment=environment)
-    _require_success(status, "jj status conditional onbranch core.excludesFile")
-    listed = _run([executable, "file", "list"], cwd=root, environment=environment)
-    _require_success(listed, "jj file list conditional onbranch core.excludesFile")
-    included_paths = _jujutsu_paths(listed.stdout)
-    ignored = sorted(set(query_files) - included_paths)
-    expected = fixture["expected_conditional_branch_ignored"][f"jj.{mode}"]
-    return {
-        "query_files": query_files,
-        "ignored": ignored,
-        "included": sorted(set(query_files) & included_paths),
-        "candidate_matches": ignored == expected,
-        "status_stdout": status.stdout.replace(str(root), "<workspace>"),
-        "file_list_stdout": listed.stdout.replace(str(root), "<workspace>"),
-    }
-
-
-def _capture_conditional_remote_sapling(
-    executable: str,
-    mode: str,
-    root: Path,
-    home: Path,
-    environment: Mapping[str, str],
-    fixture: Mapping[str, Any],
-) -> dict[str, Any]:
-    """Capture Sapling's remote-URL conditional global ignore behavior."""
-    query_files = _write_conditional_remote_probe(root, home, fixture)
-    status = _run([executable, "status", "-iu", "--print0"], cwd=root, environment=environment)
-    _require_success(status, "sl status conditional remote URL core.excludesFile")
-    _, ignored_paths = _sapling_status_paths(status.stdout)
-    ignored = sorted(ignored_paths & set(query_files))
-    expected = fixture["expected_conditional_remote_ignored"][f"sapling.{mode}-mode"]
-    return {
-        "query_files": query_files,
-        "ignored": ignored,
-        "included": sorted(set(query_files) - set(ignored)),
-        "candidate_matches": ignored == expected,
-        "status_stdout": status.stdout.replace(str(root), "<workspace>"),
-    }
-
-
-def _capture_conditional_remote_jj(
-    executable: str,
-    mode: str,
-    root: Path,
-    home: Path,
-    environment: Mapping[str, str],
-    fixture: Mapping[str, Any],
-) -> dict[str, Any]:
-    """Capture Jujutsu's remote-URL conditional global ignore behavior."""
-    query_files = _write_conditional_remote_probe(root, home, fixture)
-    status = _run([executable, "status", "--no-pager"], cwd=root, environment=environment)
-    _require_success(status, "jj status conditional remote URL core.excludesFile")
-    listed = _run([executable, "file", "list"], cwd=root, environment=environment)
-    _require_success(listed, "jj file list conditional remote URL core.excludesFile")
-    included_paths = _jujutsu_paths(listed.stdout)
-    ignored = sorted(set(query_files) - included_paths)
-    expected = fixture["expected_conditional_remote_ignored"][f"jj.{mode}"]
-    return {
-        "query_files": query_files,
-        "ignored": ignored,
-        "included": sorted(set(query_files) & included_paths),
-        "candidate_matches": ignored == expected,
-        "status_stdout": status.stdout.replace(str(root), "<workspace>"),
-        "file_list_stdout": listed.stdout.replace(str(root), "<workspace>"),
-    }
-
-
-def _capture_configured_repository_sapling(
-    executable: str,
-    mode: str,
-    root: Path,
-    home: Path,
-    environment: Mapping[str, str],
-    fixture: Mapping[str, Any],
-) -> dict[str, Any]:
-    """Capture Sapling's repository-local ``core.excludesFile`` behavior."""
-    query_files = _write_configured_repository_probe(root, home, environment, fixture)
-    # Sapling's Windows `.git` mode attempts to copy the user config timestamp
-    # onto translated config files. Keep an empty file so the config remains
-    # semantically absent without triggering its zero-timestamp failure.
-    (home / ".gitconfig").write_text("", encoding="utf-8")
-    status = _run([executable, "status", "-iu", "--print0"], cwd=root, environment=environment)
-    _require_success(status, "sl status repository core.excludesFile")
-    _, ignored_paths = _sapling_status_paths(status.stdout)
-    ignored = sorted(ignored_paths & set(query_files))
-    expected = fixture["expected_configured_repository_ignored"][f"sapling.{mode}-mode"]
-    return {
-        "query_files": query_files,
-        "ignored": ignored,
-        "included": sorted(set(query_files) - set(ignored)),
-        "candidate_matches": ignored == expected,
-        "status_stdout": status.stdout.replace(str(root), "<workspace>"),
-    }
-
-
-def _capture_configured_repository_jj(
-    executable: str,
-    mode: str,
-    root: Path,
-    home: Path,
-    environment: Mapping[str, str],
-    fixture: Mapping[str, Any],
-) -> dict[str, Any]:
-    """Capture Jujutsu's repository-local ``core.excludesFile`` behavior."""
-    query_files = _write_configured_repository_probe(root, home, environment, fixture)
-    status = _run([executable, "status", "--no-pager"], cwd=root, environment=environment)
-    _require_success(status, "jj status repository core.excludesFile")
-    listed = _run([executable, "file", "list"], cwd=root, environment=environment)
-    _require_success(listed, "jj file list repository core.excludesFile")
-    included_paths = _jujutsu_paths(listed.stdout)
-    ignored = sorted(set(query_files) - included_paths)
-    expected = fixture["expected_configured_repository_ignored"][f"jj.{mode}"]
-    return {
-        "query_files": query_files,
-        "ignored": ignored,
-        "included": sorted(set(query_files) & included_paths),
-        "candidate_matches": ignored == expected,
-        "status_stdout": status.stdout.replace(str(root), "<workspace>"),
-        "file_list_stdout": listed.stdout.replace(str(root), "<workspace>"),
-    }
 
 
 def _write_pattern_probes(root: Path, fixture: Mapping[str, Any]) -> None:
@@ -2114,6 +1594,27 @@ def capture_linked_worktree_profile(sapling: str | None, jj: str) -> dict[str, A
         }
 
 
+def configuration_matches(case: Mapping[str, Any]) -> bool:
+    """Check every configuration result, including a caller-provided Git directory."""
+    return all(
+        case[name]["candidate_matches"]
+        for name in (
+            "configured_global",
+            "configured_system",
+            "conditional_global",
+            "conditional_gitdir_i",
+            "conditional_worktree",
+            "conditional_worktree_i",
+            "conditional_onbranch",
+            "conditional_remote_url",
+            "configured_repository",
+            "environment_global",
+            "environment_count",
+            "conditional_gitdir_override",
+        )
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sl", default="sl", help="Sapling executable")
@@ -2236,17 +1737,7 @@ def main() -> int:
             case["extended_pattern_discovery"].get("native_status") == "skipped"
             or case["extended_pattern_discovery"]["candidate_matches"]
         )
-        and case["configured_global"]["candidate_matches"]
-        and case["configured_system"]["candidate_matches"]
-        and case["conditional_global"]["candidate_matches"]
-        and case["conditional_gitdir_i"]["candidate_matches"]
-        and case["conditional_worktree"]["candidate_matches"]
-        and case["conditional_worktree_i"]["candidate_matches"]
-        and case["conditional_onbranch"]["candidate_matches"]
-        and case["conditional_remote_url"]["candidate_matches"]
-        and case["configured_repository"]["candidate_matches"]
-        and case["environment_global"]["candidate_matches"]
-        and case["environment_count"]["candidate_matches"]
+        and configuration_matches(case)
         and case["symlinked_gitignore"]["native_status"] == "captured"
         and case["symlinked_gitignore"]["candidate_matches"]
         for case in result["cases"]

@@ -59,3 +59,21 @@ def test_invalid_cases_are_rejected(cases: object) -> None:
                 "profiles": {"client.json": {"cases": cases}},
             }
         )
+
+
+def test_defaults_follow_the_case_definition() -> None:
+    fixtures = Expectations.model_validate(
+        {
+            "shared_defaults": {"status": "common", "line": 1},
+            "shared_cases": {"one": {"line": None}},
+            "profiles": {
+                "client.json": {
+                    "case_defaults": {"status": "local"},
+                    "cases": ["one", {"id": "two"}],
+                }
+            },
+        }
+    )
+    assert fixtures.expanded()["client.json"] == {
+        "cases": [{"id": "one", "status": "common", "line": None}, {"id": "two", "status": "local"}]
+    }

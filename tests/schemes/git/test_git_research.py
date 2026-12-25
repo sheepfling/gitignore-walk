@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import base64
-import json
 import os
 import subprocess
 import sys
@@ -13,10 +12,11 @@ from typing import Any
 import pytest
 
 from gitignore_walk.git import GitNativePolicy, GitPortablePolicy
+from tests.oracles.cases import load_inventory
 from tests.oracles.expectations import ORACLES
 
 ORACLE = ORACLES / "git" / "research_cases.json"
-INVENTORY = json.loads(ORACLE.read_text(encoding="utf-8"))
+INVENTORY = load_inventory(ORACLE)
 CASES: list[dict[str, Any]] = INVENTORY["cases"]
 TARGET_SUITES = {
     "observation-only; see coverage-status field",

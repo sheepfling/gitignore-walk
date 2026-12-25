@@ -1,18 +1,31 @@
 {
+  "shared_defaults": {"candidate_matches": true},
   "shared_cases": {
     "jj.colocated": {
       "native_status": "captured",
       "query_files": ["probe.commonignore", "probe.visible", "probe.worktreeignore"],
       "ignored": ["probe.worktreeignore"],
       "expected_ignored": ["probe.worktreeignore"],
-      "candidate_matches": true,
       "status_exit_code": 0,
       "status_stdout": "Working copy changes:\nA probe.commonignore\nA probe.visible\nWorking copy  (@) : <working-copy> (no description set)\nParent commit (@-): <parent> linked master | seed\n",
       "status_stderr": "",
       "file_list_stdout": "probe.commonignore\nprobe.visible\ntracked.txt\n"
     },
-    "jj.noncolocated": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "ignored": ["nested/probe.symlink"], "candidate_matches": true},
-    "git": {"native_status": "captured", "query_files": ["probe.commonignore", "probe.visible", "probe.worktreeignore"], "ignored": ["probe.commonignore"], "expected_ignored": ["probe.commonignore"], "candidate_matches": true, "query_exit_code": 0, "query_stdout": "<temporary>/main/.git/info/exclude:1:*.commonignore\tprobe.commonignore\n", "query_stderr": ""},
+    "jj.noncolocated": {
+      "native_status": "captured",
+      "source_is_symlink": true,
+      "source_target_outside_workspace": true,
+      "ignored": ["nested/probe.symlink"]
+    },
+    "git": {
+      "native_status": "captured",
+      "query_files": ["probe.commonignore", "probe.visible", "probe.worktreeignore"],
+      "ignored": ["probe.commonignore"],
+      "expected_ignored": ["probe.commonignore"],
+      "query_exit_code": 0,
+      "query_stdout": "<temporary>/main/.git/info/exclude:1:*.commonignore\tprobe.commonignore\n",
+      "query_stderr": ""
+    },
     "sapling.git-mode": {
       "source_discovery": {"candidate_matches": true},
       "pattern_discovery": {
@@ -32,8 +45,7 @@
       "conditional_gitdir_override": {"candidate_matches": true},
       "environment_global": {"candidate_matches": true},
       "environment_count": {"candidate_matches": true},
-      "configured_repository": {"candidate_matches": true},
-      "candidate_matches": true
+      "configured_repository": {"candidate_matches": true}
     },
     "sapling.sl-mode": {
       "source_discovery": {"candidate_matches": true},
@@ -49,23 +61,26 @@
       "conditional_gitdir_override": {"candidate_matches": true},
       "environment_global": {"candidate_matches": true},
       "environment_count": {"candidate_matches": true},
-      "configured_repository": {"candidate_matches": true},
-      "candidate_matches": true
+      "configured_repository": {"candidate_matches": true}
     },
-    "jj.colocated-parent-colocated-child": {"native_visible": false, "candidate_matches": true},
-    "jj.colocated-parent-noncolocated-child": {"native_visible": false, "candidate_matches": true},
-    "jj.noncolocated-parent-colocated-child": {"native_visible": false, "candidate_matches": true},
-    "jj.noncolocated-parent-noncolocated-child": {"native_visible": false, "candidate_matches": true},
-    "sapling.sl-parent-sl-child": {"native_visible": false, "candidate_matches": true},
-    "sapling.sl-parent-git-child": {"native_visible": true, "candidate_matches": true},
-    "sapling.git-parent-git-child": {"native_visible": false, "candidate_matches": true},
-    "sapling.git-parent-sl-child": {"native_visible": true, "candidate_matches": true}
+    "jj.colocated-parent-colocated-child": {"native_visible": false},
+    "jj.colocated-parent-noncolocated-child": {"native_visible": false},
+    "jj.noncolocated-parent-colocated-child": {"native_visible": false},
+    "jj.noncolocated-parent-noncolocated-child": {"native_visible": false},
+    "sapling.sl-parent-sl-child": {"native_visible": false},
+    "sapling.sl-parent-git-child": {"native_visible": true},
+    "sapling.git-parent-git-child": {"native_visible": false},
+    "sapling.git-parent-sl-child": {"native_visible": true}
   },
   "jj-0.45.1-debian13-x86_64-symlink.json": {"status": "captured", "platform": "Linux-7.0.12-linuxkit-x86_64-with-glibc2.41", "clients": {"jujutsu": "jj 0.45.1-7c41cdeb16b6b321c64e789a966b6adf723816a5"}, "expected_follow_symlink": true, "cases": [{"id": "jj.colocated", "native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "ignored": ["nested/probe.symlink"], "candidate_matches": true}, "jj.noncolocated"]},
   "jj-0.45.1-debian13-x86_64.json": {
     "status": "captured",
     "platform": "Linux-7.0.12-linuxkit-x86_64-with-glibc2.41",
     "clients": {"jujutsu": "jj 0.45.1-7c41cdeb16b6b321c64e789a966b6adf723816a5"},
+    "case_defaults": {
+      "symlinked_gitignore": {"ignored": ["nested/probe.symlink"], "candidate_matches": true},
+      "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "candidate_matches": true}
+    },
     "cases": [
       {
         "id": "jj.colocated",
@@ -83,10 +98,8 @@
         "conditional_gitdir_override": {"candidate_matches": true},
         "environment_global": {"candidate_matches": true},
         "environment_count": {"candidate_matches": true},
-        "symlinked_gitignore": {"ignored": ["nested/probe.symlink"], "candidate_matches": true},
         "configured_repository": {"candidate_matches": true},
-        "candidate_matches": true,
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "candidate_matches": true}
+        "candidate_matches": true
       },
       {
         "id": "jj.noncolocated",
@@ -104,10 +117,8 @@
         "conditional_gitdir_override": {"candidate_matches": true},
         "environment_global": {"candidate_matches": true},
         "environment_count": {"candidate_matches": true},
-        "symlinked_gitignore": {"ignored": ["nested/probe.symlink"], "candidate_matches": true},
         "configured_repository": {"candidate_matches": true},
-        "candidate_matches": true,
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "candidate_matches": true}
+        "candidate_matches": true
       }
     ]
   },
@@ -116,6 +127,10 @@
     "status": "captured",
     "platform": "macOS-26.6.2-arm64-arm-64bit",
     "clients": {"jujutsu": "jj 0.45.1-7c41cdeb16b6b321c64e789a966b6adf723816a5"},
+    "case_defaults": {
+      "symlinked_gitignore": {"ignored": ["nested/probe.symlink"], "candidate_matches": true},
+      "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+    },
     "cases": [
       {
         "id": "jj.colocated",
@@ -133,10 +148,8 @@
         "conditional_gitdir_override": {"candidate_matches": true},
         "environment_global": {"candidate_matches": true},
         "environment_count": {"candidate_matches": true},
-        "symlinked_gitignore": {"ignored": ["nested/probe.symlink"], "candidate_matches": true},
         "configured_repository": {"candidate_matches": true},
-        "candidate_matches": true,
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+        "candidate_matches": true
       },
       {
         "id": "jj.noncolocated",
@@ -154,10 +167,8 @@
         "conditional_gitdir_override": {"candidate_matches": true},
         "environment_global": {"candidate_matches": true},
         "environment_count": {"candidate_matches": true},
-        "symlinked_gitignore": {"ignored": ["nested/probe.symlink"], "candidate_matches": true},
         "configured_repository": {"candidate_matches": true},
-        "candidate_matches": true,
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+        "candidate_matches": true
       }
     ]
   },
@@ -165,6 +176,10 @@
     "status": "captured",
     "platform": "Windows-2025Server-10.0.26100-SP0",
     "clients": {"git": "git version 2.56.0.windows.4", "jujutsu": "jj 0.45.1-7c41cdeb16b6b321c64e789a966b6adf723816a5"},
+    "case_defaults": {
+      "symlinked_gitignore": {"native_status": "captured", "ignored": ["nested/probe.symlink"], "candidate_matches": true},
+      "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+    },
     "cases": [
       {
         "id": "jj.colocated",
@@ -182,10 +197,8 @@
         "conditional_gitdir_override": {"candidate_matches": true},
         "environment_global": {"candidate_matches": true},
         "environment_count": {"candidate_matches": true},
-        "symlinked_gitignore": {"native_status": "captured", "ignored": ["nested/probe.symlink"], "candidate_matches": true},
         "configured_repository": {"candidate_matches": true},
-        "candidate_matches": true,
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+        "candidate_matches": true
       },
       {
         "id": "jj.noncolocated",
@@ -203,10 +216,8 @@
         "conditional_gitdir_override": {"candidate_matches": true},
         "environment_global": {"candidate_matches": true},
         "environment_count": {"candidate_matches": true},
-        "symlinked_gitignore": {"native_status": "captured", "ignored": ["nested/probe.symlink"], "candidate_matches": true},
         "configured_repository": {"candidate_matches": true},
-        "candidate_matches": true,
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+        "candidate_matches": true
       }
     ]
   },
@@ -220,62 +231,14 @@
   "jj-0.46.0-debian13-x86_64.json": {
     "status": "captured",
     "clients": {"jujutsu": "jj 0.46.0-7d382314f9420b4b8d932245b49c99492c812b9f"},
+    "case_defaults": {
+      "pattern_discovery": {"ignored": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "nested/zero.txt", "root-only.tmp", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"], "candidate_matches": true},
+      "extended_pattern_discovery": {"ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "candidate_matches": true}
+    },
     "cases": [
       {
         "id": "jj.colocated",
         "source_discovery": {"ignored": ["global.global", "info.priority", "local.local"], "candidate_matches": true},
-        "pattern_discovery": {"ignored": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "nested/zero.txt", "root-only.tmp", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"], "candidate_matches": true},
-        "configured_global": {"candidate_matches": true},
-        "configured_system": {"candidate_matches": true},
-        "conditional_global": {"candidate_matches": true},
-        "conditional_gitdir_i": {"candidate_matches": true},
-        "conditional_worktree": {"candidate_matches": true},
-        "conditional_worktree_i": {"candidate_matches": true},
-        "conditional_onbranch": {"candidate_matches": true},
-        "conditional_remote_url": {"candidate_matches": true},
-        "conditional_gitdir_override": {"candidate_matches": true},
-        "environment_global": {"candidate_matches": true},
-        "symlinked_gitignore": {"candidate_matches": true},
-        "configured_repository": {"candidate_matches": true},
-        "candidate_matches": true,
-        "extended_pattern_discovery": {"ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "candidate_matches": true}
-      },
-      {
-        "id": "jj.noncolocated",
-        "source_discovery": {"ignored": ["global.global", "priority.global"], "candidate_matches": true},
-        "pattern_discovery": {"ignored": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "nested/zero.txt", "root-only.tmp", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"], "candidate_matches": true},
-        "configured_global": {"candidate_matches": true},
-        "configured_system": {"candidate_matches": true},
-        "conditional_global": {"candidate_matches": true},
-        "conditional_gitdir_i": {"candidate_matches": true},
-        "conditional_worktree": {"candidate_matches": true},
-        "conditional_worktree_i": {"candidate_matches": true},
-        "conditional_onbranch": {"candidate_matches": true},
-        "conditional_remote_url": {"candidate_matches": true},
-        "conditional_gitdir_override": {"candidate_matches": true},
-        "environment_global": {"candidate_matches": true},
-        "symlinked_gitignore": {"candidate_matches": true},
-        "configured_repository": {"candidate_matches": true},
-        "candidate_matches": true,
-        "extended_pattern_discovery": {"ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "candidate_matches": true}
-      }
-    ]
-  },
-  "jj-0.46.0-macos-arm64-symlink.json": {
-    "status": "captured",
-    "platform": "macOS-26.6.2-arm64-arm-64bit",
-    "clients": {"jujutsu": "jj 0.46.0-7d382314f9420b4b8d932245b49c99492c812b9f"},
-    "expected_follow_symlink": false,
-    "cases": [{"id": "jj.colocated", "native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "ignored": [], "candidate_matches": true}, {"id": "jj.noncolocated", "native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "ignored": [], "candidate_matches": true}]
-  },
-  "jj-0.46.0-macos-arm64.json": {
-    "status": "captured",
-    "clients": {"jujutsu": "jj 0.46.0-7d382314f9420b4b8d932245b49c99492c812b9f"},
-    "cases": [
-      {
-        "id": "jj.colocated",
-        "source_discovery": {"ignored": ["global.global", "info.priority", "local.local"], "candidate_matches": true},
-        "pattern_discovery": {"ignored": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "nested/zero.txt", "root-only.tmp", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"], "candidate_matches": true},
         "configured_global": {"candidate_matches": true},
         "configured_system": {"candidate_matches": true},
         "conditional_global": {"candidate_matches": true},
@@ -293,7 +256,56 @@
       {
         "id": "jj.noncolocated",
         "source_discovery": {"ignored": ["global.global", "priority.global"], "candidate_matches": true},
-        "pattern_discovery": {"ignored": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "nested/zero.txt", "root-only.tmp", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"], "candidate_matches": true},
+        "configured_global": {"candidate_matches": true},
+        "configured_system": {"candidate_matches": true},
+        "conditional_global": {"candidate_matches": true},
+        "conditional_gitdir_i": {"candidate_matches": true},
+        "conditional_worktree": {"candidate_matches": true},
+        "conditional_worktree_i": {"candidate_matches": true},
+        "conditional_onbranch": {"candidate_matches": true},
+        "conditional_remote_url": {"candidate_matches": true},
+        "conditional_gitdir_override": {"candidate_matches": true},
+        "environment_global": {"candidate_matches": true},
+        "symlinked_gitignore": {"candidate_matches": true},
+        "configured_repository": {"candidate_matches": true},
+        "candidate_matches": true
+      }
+    ]
+  },
+  "jj-0.46.0-macos-arm64-symlink.json": {
+    "status": "captured",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "clients": {"jujutsu": "jj 0.46.0-7d382314f9420b4b8d932245b49c99492c812b9f"},
+    "expected_follow_symlink": false,
+    "cases": [{"id": "jj.colocated", "native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "ignored": [], "candidate_matches": true}, {"id": "jj.noncolocated", "native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "ignored": [], "candidate_matches": true}]
+  },
+  "jj-0.46.0-macos-arm64.json": {
+    "status": "captured",
+    "clients": {"jujutsu": "jj 0.46.0-7d382314f9420b4b8d932245b49c99492c812b9f"},
+    "case_defaults": {
+      "pattern_discovery": {"ignored": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "nested/zero.txt", "root-only.tmp", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"], "candidate_matches": true}
+    },
+    "cases": [
+      {
+        "id": "jj.colocated",
+        "source_discovery": {"ignored": ["global.global", "info.priority", "local.local"], "candidate_matches": true},
+        "configured_global": {"candidate_matches": true},
+        "configured_system": {"candidate_matches": true},
+        "conditional_global": {"candidate_matches": true},
+        "conditional_gitdir_i": {"candidate_matches": true},
+        "conditional_worktree": {"candidate_matches": true},
+        "conditional_worktree_i": {"candidate_matches": true},
+        "conditional_onbranch": {"candidate_matches": true},
+        "conditional_remote_url": {"candidate_matches": true},
+        "conditional_gitdir_override": {"candidate_matches": true},
+        "environment_global": {"candidate_matches": true},
+        "symlinked_gitignore": {"candidate_matches": true},
+        "configured_repository": {"candidate_matches": true},
+        "candidate_matches": true
+      },
+      {
+        "id": "jj.noncolocated",
+        "source_discovery": {"ignored": ["global.global", "priority.global"], "candidate_matches": true},
         "configured_global": {"candidate_matches": true},
         "configured_system": {"candidate_matches": true},
         "conditional_global": {"candidate_matches": true},
@@ -314,12 +326,15 @@
     "status": "captured",
     "platform": "Windows-2025Server-10.0.26100-SP0",
     "clients": {"jujutsu": "jj 0.46.0-7d382314f9420b4b8d932245b49c99492c812b9f"},
+    "case_defaults": {
+      "pattern_discovery": {"ignored": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "nested/zero.txt", "root-only.tmp", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"], "candidate_matches": true},
+      "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true},
+      "symlinked_gitignore": {"native_status": "captured", "ignored": [], "candidate_matches": true}
+    },
     "cases": [
       {
         "id": "jj.colocated",
         "source_discovery": {"ignored": ["global.global", "info.priority", "local.local"], "candidate_matches": true},
-        "pattern_discovery": {"ignored": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "nested/zero.txt", "root-only.tmp", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"], "candidate_matches": true},
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true},
         "configured_global": {"candidate_matches": true},
         "configured_system": {"candidate_matches": true},
         "conditional_global": {"candidate_matches": true},
@@ -331,15 +346,12 @@
         "conditional_gitdir_override": {"candidate_matches": true},
         "environment_global": {"candidate_matches": true},
         "environment_count": {"candidate_matches": true},
-        "symlinked_gitignore": {"native_status": "captured", "ignored": [], "candidate_matches": true},
         "configured_repository": {"candidate_matches": true},
         "candidate_matches": true
       },
       {
         "id": "jj.noncolocated",
         "source_discovery": {"ignored": ["global.global", "priority.global"], "candidate_matches": true},
-        "pattern_discovery": {"ignored": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "nested/zero.txt", "root-only.tmp", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"], "candidate_matches": true},
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true},
         "configured_global": {"candidate_matches": true},
         "configured_system": {"candidate_matches": true},
         "conditional_global": {"candidate_matches": true},
@@ -351,7 +363,6 @@
         "conditional_gitdir_override": {"candidate_matches": true},
         "environment_global": {"candidate_matches": true},
         "environment_count": {"candidate_matches": true},
-        "symlinked_gitignore": {"native_status": "captured", "ignored": [], "candidate_matches": true},
         "configured_repository": {"candidate_matches": true},
         "candidate_matches": true
       }
@@ -361,12 +372,14 @@
     "status": "captured",
     "platform": "macOS-26.6.2-arm64-arm-64bit",
     "clients": {"jujutsu": "jj 0.47.0-edbca2f1e3e8d764facfd4367fff70e3fd021f01"},
+    "case_defaults": {
+      "pattern_discovery": {"ignored": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "nested/zero.txt", "root-only.tmp", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"], "candidate_matches": true},
+      "extended_pattern_discovery": {"ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "candidate_matches": true}
+    },
     "cases": [
       {
         "id": "jj.colocated",
         "source_discovery": {"ignored": ["global.global", "info.priority", "local.local"], "candidate_matches": true},
-        "pattern_discovery": {"ignored": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "nested/zero.txt", "root-only.tmp", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"], "candidate_matches": true},
-        "extended_pattern_discovery": {"ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "candidate_matches": true},
         "configured_global": {"candidate_matches": true},
         "configured_system": {"candidate_matches": true},
         "conditional_global": {"candidate_matches": true},
@@ -385,8 +398,6 @@
       {
         "id": "jj.noncolocated",
         "source_discovery": {"ignored": ["global.global", "priority.global"], "candidate_matches": true},
-        "pattern_discovery": {"ignored": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "nested/zero.txt", "root-only.tmp", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"], "candidate_matches": true},
-        "extended_pattern_discovery": {"ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "candidate_matches": true},
         "configured_global": {"candidate_matches": true},
         "configured_system": {"candidate_matches": true},
         "conditional_global": {"candidate_matches": true},
@@ -408,12 +419,14 @@
     "status": "captured",
     "platform": "Windows-2025Server-10.0.26100-SP0",
     "clients": {"git": "git version 2.56.0.windows.4", "jujutsu": "jj 0.47.0-edbca2f1e3e8d764facfd4367fff70e3fd021f01"},
+    "case_defaults": {
+      "pattern_discovery": {"ignored": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "nested/zero.txt", "root-only.tmp", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"], "candidate_matches": true},
+      "extended_pattern_discovery": {"ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "candidate_matches": true}
+    },
     "cases": [
       {
         "id": "jj.colocated",
         "source_discovery": {"ignored": ["global.global", "info.priority", "local.local"], "candidate_matches": true},
-        "pattern_discovery": {"ignored": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "nested/zero.txt", "root-only.tmp", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"], "candidate_matches": true},
-        "extended_pattern_discovery": {"ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "candidate_matches": true},
         "configured_global": {"candidate_matches": true},
         "configured_system": {"candidate_matches": true},
         "conditional_global": {"candidate_matches": true},
@@ -432,8 +445,6 @@
       {
         "id": "jj.noncolocated",
         "source_discovery": {"ignored": ["global.global", "priority.global"], "candidate_matches": true},
-        "pattern_discovery": {"ignored": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "nested/zero.txt", "root-only.tmp", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"], "candidate_matches": true},
-        "extended_pattern_discovery": {"ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "candidate_matches": true},
         "configured_global": {"candidate_matches": true},
         "configured_system": {"candidate_matches": true},
         "conditional_global": {"candidate_matches": true},
@@ -455,6 +466,11 @@
     "status": "captured",
     "platform": "Windows-2025Server-10.0.26100-SP0",
     "clients": {"git": "git version 2.56.0.windows.4", "jujutsu": "jj 0.47.1-d16ee1fc88a72c54142241b079a34bbf3b033bc0"},
+    "case_defaults": {
+      "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
+      "symlinked_gitignore": {"native_status": "captured", "ignored": [], "candidate_matches": true},
+      "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+    },
     "cases": [
       {
         "id": "jj.colocated",
@@ -478,12 +494,9 @@
         "conditional_onbranch": {"candidate_matches": true},
         "conditional_remote_url": {"candidate_matches": true},
         "conditional_gitdir_override": {"candidate_matches": true},
-        "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
         "environment_count": {"candidate_matches": true},
-        "symlinked_gitignore": {"native_status": "captured", "ignored": [], "candidate_matches": true},
         "configured_repository": {"candidate_matches": true},
-        "candidate_matches": true,
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+        "candidate_matches": true
       },
       {
         "id": "jj.noncolocated",
@@ -507,12 +520,9 @@
         "conditional_onbranch": {"candidate_matches": true},
         "conditional_remote_url": {"candidate_matches": true},
         "conditional_gitdir_override": {"candidate_matches": true},
-        "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
         "environment_count": {"candidate_matches": true},
-        "symlinked_gitignore": {"native_status": "captured", "ignored": [], "candidate_matches": true},
         "configured_repository": {"candidate_matches": true},
-        "candidate_matches": true,
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+        "candidate_matches": true
       }
     ]
   },
@@ -714,83 +724,33 @@
     "platform": "Windows-2025Server-10.0.26100-SP0",
     "clients": {"sapling": "Sapling 0.2.20261028-123539+7415fb2f", "jujutsu": "jj 0.47.1-d16ee1fc88a72c54142241b079a34bbf3b033bc0"},
     "excluded_probes": ["sapling.sl-mode.pattern_discovery"],
+    "case_defaults": {
+      "source_discovery": {"candidate_matches": true},
+      "pattern_discovery": {"ignored": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "nested/zero.txt", "root-only.tmp", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"], "candidate_matches": true},
+      "configured_global": {"candidate_matches": true},
+      "configured_system": {"candidate_matches": true},
+      "conditional_global": {"candidate_matches": true},
+      "conditional_gitdir_i": {"candidate_matches": true},
+      "conditional_worktree": {"candidate_matches": true},
+      "conditional_worktree_i": {"candidate_matches": true},
+      "conditional_onbranch": {"candidate_matches": true},
+      "conditional_remote_url": {"candidate_matches": true},
+      "conditional_gitdir_override": {"candidate_matches": true},
+      "environment_global": {"candidate_matches": true},
+      "environment_count": {"candidate_matches": true},
+      "symlinked_gitignore": {"ignored": [], "candidate_matches": true},
+      "configured_repository": {"candidate_matches": true},
+      "candidate_matches": true
+    },
     "cases": [
-      {
-        "id": "sapling.git-mode",
-        "source_discovery": {"candidate_matches": true},
-        "pattern_discovery": {"ignored": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "nested/zero.txt", "root-only.tmp", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"], "candidate_matches": true},
-        "configured_global": {"candidate_matches": true},
-        "configured_system": {"candidate_matches": true},
-        "conditional_global": {"candidate_matches": true},
-        "conditional_gitdir_i": {"candidate_matches": true},
-        "conditional_worktree": {"candidate_matches": true},
-        "conditional_worktree_i": {"candidate_matches": true},
-        "conditional_onbranch": {"candidate_matches": true},
-        "conditional_remote_url": {"candidate_matches": true},
-        "conditional_gitdir_override": {"candidate_matches": true},
-        "environment_global": {"candidate_matches": true},
-        "environment_count": {"candidate_matches": true},
-        "symlinked_gitignore": {"ignored": [], "candidate_matches": true},
-        "configured_repository": {"candidate_matches": true},
-        "candidate_matches": true
-      },
+      {"id": "sapling.git-mode"},
       {
         "id": "sapling.sl-mode",
-        "source_discovery": {"candidate_matches": true},
         "pattern_discovery": {"native_status": "skipped", "reason": "Excluded by --skip-sapling-pattern-mode sl."},
-        "configured_global": {"candidate_matches": true},
-        "configured_system": {"candidate_matches": true},
-        "conditional_global": {"candidate_matches": true},
-        "conditional_gitdir_i": {"candidate_matches": true},
-        "conditional_worktree": {"candidate_matches": true},
-        "conditional_worktree_i": {"candidate_matches": true},
-        "conditional_onbranch": {"candidate_matches": true},
-        "conditional_remote_url": {"candidate_matches": true},
-        "conditional_gitdir_override": {"candidate_matches": true},
-        "environment_global": {"candidate_matches": true},
-        "environment_count": {"candidate_matches": true},
-        "symlinked_gitignore": {"ignored": ["nested/probe.symlink"], "candidate_matches": true},
-        "configured_repository": {"candidate_matches": true},
-        "candidate_matches": true
+        "symlinked_gitignore": {"ignored": ["nested/probe.symlink"], "candidate_matches": true}
       },
-      {
-        "id": "jj.colocated",
-        "source_discovery": {"candidate_matches": true},
-        "pattern_discovery": {"ignored": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "nested/zero.txt", "root-only.tmp", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"], "candidate_matches": true},
-        "configured_global": {"candidate_matches": true},
-        "configured_system": {"candidate_matches": true},
-        "conditional_global": {"candidate_matches": true},
-        "conditional_gitdir_i": {"candidate_matches": true},
-        "conditional_worktree": {"candidate_matches": true},
-        "conditional_worktree_i": {"candidate_matches": true},
-        "conditional_onbranch": {"candidate_matches": true},
-        "conditional_remote_url": {"candidate_matches": true},
-        "conditional_gitdir_override": {"candidate_matches": true},
-        "environment_global": {"candidate_matches": true},
-        "environment_count": {"candidate_matches": true},
-        "symlinked_gitignore": {"ignored": [], "candidate_matches": true},
-        "configured_repository": {"candidate_matches": true},
-        "candidate_matches": true
-      },
-      {
-        "id": "jj.noncolocated",
-        "source_discovery": {"candidate_matches": true},
-        "pattern_discovery": {"ignored": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "nested/zero.txt", "root-only.tmp", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"], "candidate_matches": true},
-        "configured_global": {"candidate_matches": true},
-        "configured_system": {"candidate_matches": true},
-        "conditional_global": {"candidate_matches": true},
-        "conditional_gitdir_i": {"candidate_matches": true},
-        "conditional_worktree": {"candidate_matches": true},
-        "conditional_worktree_i": {"candidate_matches": true},
-        "conditional_onbranch": {"candidate_matches": true},
-        "conditional_remote_url": {"candidate_matches": true},
-        "conditional_gitdir_override": {"candidate_matches": true},
-        "environment_global": {"candidate_matches": true},
-        "environment_count": {"candidate_matches": true},
-        "symlinked_gitignore": {"ignored": [], "candidate_matches": true},
-        "configured_repository": {"candidate_matches": true},
-        "candidate_matches": true
-      }
+      {"id": "jj.colocated"},
+      {"id": "jj.noncolocated"}
     ]
   },
   "sapling-0.2.20261028-sl-patterns-debian13-arm64.json": {
@@ -845,13 +805,27 @@
     "status": "captured",
     "platform": "Linux-7.0.0-1017-azure-aarch64-with-glibc2.41",
     "clients": {"git": "git version 2.47.3", "sapling": "Sapling 0.2.20261102-153821+a53273dc", "jujutsu": "jj 0.47.1-d16ee1fc88a72c54142241b079a34bbf3b033bc0"},
+    "case_defaults": {
+      "isolated_temporary_workspace": true,
+      "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true},
+      "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
+      "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
+      "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
+      "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
+      "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
+      "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
+      "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
+      "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
+      "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": [], "candidate_matches": true},
+      "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
+      "candidate_matches": true
+    },
     "cases": [
       {
         "id": "sapling.git-mode",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".git"],
-        "isolated_temporary_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": ["global.global", "info.priority", "local.local"], "candidate_matches": true},
         "pattern_discovery": {
           "query_files": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "cache/keep.tmp", "nested/deep/deep.log", "nested/root-only.tmp", "nested/zero.txt", "root-only.tmp", "src/nested/temp.txt", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"],
@@ -859,27 +833,14 @@
           "included": ["cache/keep.tmp", "nested/root-only.tmp", "src/nested/temp.txt"],
           "candidate_matches": true
         },
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true},
-        "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
-        "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": ["conditional.custom"], "candidate_matches": true},
-        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true},
-        "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
-        "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
-        "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
-        "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": [], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
-        "candidate_matches": true
+        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true}
       },
       {
         "id": "sapling.sl-mode",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".sl"],
-        "isolated_temporary_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": [], "candidate_matches": true},
         "pattern_discovery": {
           "query_files": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "cache/keep.tmp", "nested/deep/deep.log", "nested/root-only.tmp", "nested/zero.txt", "root-only.tmp", "src/nested/temp.txt", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"],
@@ -887,27 +848,21 @@
           "included": ["cache/keep.tmp", "nested/root-only.tmp", "src/nested/temp.txt"],
           "candidate_matches": true
         },
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true},
         "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": [], "candidate_matches": true},
         "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": [], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
         "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
-        "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
         "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
         "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": [], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
         "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": [], "included": ["environment.global", "environment.visible"], "candidate_matches": true},
         "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": ["nested/probe.symlink"], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": [], "candidate_matches": true},
-        "candidate_matches": true
+        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": [], "candidate_matches": true}
       },
       {
         "id": "jj.colocated",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".git", ".jj"],
-        "isolated_temporary_workspace": true,
         "status_snapshots_disposable_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": ["global.global", "info.priority", "local.local"], "candidate_matches": true},
         "pattern_discovery": {
@@ -916,27 +871,14 @@
           "included": ["cache/keep.tmp", "nested/root-only.tmp", "src/nested/temp.txt"],
           "candidate_matches": true
         },
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true},
-        "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
-        "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": ["conditional.custom"], "candidate_matches": true},
-        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true},
-        "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
-        "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
-        "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
-        "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": [], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
-        "candidate_matches": true
+        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true}
       },
       {
         "id": "jj.noncolocated",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".jj"],
-        "isolated_temporary_workspace": true,
         "status_snapshots_disposable_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": ["global.global", "priority.global"], "candidate_matches": true},
         "pattern_discovery": {
@@ -945,20 +887,8 @@
           "included": ["cache/keep.tmp", "nested/root-only.tmp", "src/nested/temp.txt"],
           "candidate_matches": true
         },
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true},
-        "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
-        "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
-        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
-        "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
-        "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
-        "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
-        "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": [], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
-        "candidate_matches": true
+        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true}
       }
     ]
   },
@@ -966,13 +896,27 @@
     "status": "captured",
     "platform": "Linux-7.0.12-linuxkit-x86_64-with-glibc2.41",
     "clients": {"git": "git version 2.47.3", "sapling": "Sapling 0.2.20261102-153821+a53273dc", "jujutsu": "jj 0.47.1-d16ee1fc88a72c54142241b079a34bbf3b033bc0"},
+    "case_defaults": {
+      "isolated_temporary_workspace": true,
+      "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true},
+      "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
+      "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
+      "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
+      "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
+      "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
+      "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
+      "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
+      "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
+      "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": [], "candidate_matches": true},
+      "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
+      "candidate_matches": true
+    },
     "cases": [
       {
         "id": "sapling.git-mode",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".git"],
-        "isolated_temporary_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": ["global.global", "info.priority", "local.local"], "candidate_matches": true},
         "pattern_discovery": {
           "query_files": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "cache/keep.tmp", "nested/deep/deep.log", "nested/root-only.tmp", "nested/zero.txt", "root-only.tmp", "src/nested/temp.txt", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"],
@@ -980,27 +924,14 @@
           "included": ["cache/keep.tmp", "nested/root-only.tmp", "src/nested/temp.txt"],
           "candidate_matches": true
         },
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true},
-        "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
-        "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": ["conditional.custom"], "candidate_matches": true},
-        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true},
-        "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
-        "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
-        "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
-        "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": [], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
-        "candidate_matches": true
+        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true}
       },
       {
         "id": "sapling.sl-mode",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".sl"],
-        "isolated_temporary_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": [], "candidate_matches": true},
         "pattern_discovery": {
           "query_files": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "cache/keep.tmp", "nested/deep/deep.log", "nested/root-only.tmp", "nested/zero.txt", "root-only.tmp", "src/nested/temp.txt", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"],
@@ -1008,27 +939,21 @@
           "included": ["cache/keep.tmp", "nested/root-only.tmp", "src/nested/temp.txt"],
           "candidate_matches": true
         },
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true},
         "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": [], "candidate_matches": true},
         "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": [], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
         "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
-        "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
         "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
         "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": [], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
         "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": [], "included": ["environment.global", "environment.visible"], "candidate_matches": true},
         "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": ["nested/probe.symlink"], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": [], "candidate_matches": true},
-        "candidate_matches": true
+        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": [], "candidate_matches": true}
       },
       {
         "id": "jj.colocated",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".git", ".jj"],
-        "isolated_temporary_workspace": true,
         "status_snapshots_disposable_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": ["global.global", "info.priority", "local.local"], "candidate_matches": true},
         "pattern_discovery": {
@@ -1037,27 +962,14 @@
           "included": ["cache/keep.tmp", "nested/root-only.tmp", "src/nested/temp.txt"],
           "candidate_matches": true
         },
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true},
-        "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
-        "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": ["conditional.custom"], "candidate_matches": true},
-        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true},
-        "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
-        "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
-        "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
-        "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": [], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
-        "candidate_matches": true
+        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true}
       },
       {
         "id": "jj.noncolocated",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".jj"],
-        "isolated_temporary_workspace": true,
         "status_snapshots_disposable_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": ["global.global", "priority.global"], "candidate_matches": true},
         "pattern_discovery": {
@@ -1066,20 +978,8 @@
           "included": ["cache/keep.tmp", "nested/root-only.tmp", "src/nested/temp.txt"],
           "candidate_matches": true
         },
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true},
-        "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
-        "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
-        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
-        "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
-        "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
-        "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
-        "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": [], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
-        "candidate_matches": true
+        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true}
       }
     ]
   },
@@ -1087,87 +987,33 @@
     "status": "captured",
     "platform": "Windows-2025Server-10.0.26100-SP0",
     "clients": {"sapling": "Sapling 0.2.20261102-153821+a53273dc", "jujutsu": "jj 0.47.1-d16ee1fc88a72c54142241b079a34bbf3b033bc0"},
+    "case_defaults": {
+      "source_discovery": {"candidate_matches": true},
+      "pattern_discovery": {"candidate_matches": true},
+      "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true},
+      "configured_global": {"candidate_matches": true},
+      "configured_system": {"candidate_matches": true},
+      "conditional_global": {"candidate_matches": true},
+      "conditional_gitdir_i": {"candidate_matches": true},
+      "conditional_worktree": {"candidate_matches": true},
+      "conditional_worktree_i": {"candidate_matches": true},
+      "conditional_onbranch": {"candidate_matches": true},
+      "conditional_remote_url": {"candidate_matches": true},
+      "conditional_gitdir_override": {"candidate_matches": true},
+      "environment_global": {"candidate_matches": true},
+      "environment_count": {"candidate_matches": true},
+      "symlinked_gitignore": {"ignored": [], "candidate_matches": true},
+      "configured_repository": {"candidate_matches": true},
+      "candidate_matches": true
+    },
     "cases": [
-      {
-        "id": "sapling.git-mode",
-        "source_discovery": {"candidate_matches": true},
-        "pattern_discovery": {"candidate_matches": true},
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true},
-        "configured_global": {"candidate_matches": true},
-        "configured_system": {"candidate_matches": true},
-        "conditional_global": {"candidate_matches": true},
-        "conditional_gitdir_i": {"candidate_matches": true},
-        "conditional_worktree": {"candidate_matches": true},
-        "conditional_worktree_i": {"candidate_matches": true},
-        "conditional_onbranch": {"candidate_matches": true},
-        "conditional_remote_url": {"candidate_matches": true},
-        "conditional_gitdir_override": {"candidate_matches": true},
-        "environment_global": {"candidate_matches": true},
-        "environment_count": {"candidate_matches": true},
-        "symlinked_gitignore": {"ignored": [], "candidate_matches": true},
-        "configured_repository": {"candidate_matches": true},
-        "candidate_matches": true
-      },
+      {"id": "sapling.git-mode"},
       {
         "id": "sapling.sl-mode",
-        "source_discovery": {"candidate_matches": true},
-        "pattern_discovery": {"candidate_matches": true},
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true},
-        "configured_global": {"candidate_matches": true},
-        "configured_system": {"candidate_matches": true},
-        "conditional_global": {"candidate_matches": true},
-        "conditional_gitdir_i": {"candidate_matches": true},
-        "conditional_worktree": {"candidate_matches": true},
-        "conditional_worktree_i": {"candidate_matches": true},
-        "conditional_onbranch": {"candidate_matches": true},
-        "conditional_remote_url": {"candidate_matches": true},
-        "conditional_gitdir_override": {"candidate_matches": true},
-        "environment_global": {"candidate_matches": true},
-        "environment_count": {"candidate_matches": true},
-        "symlinked_gitignore": {"ignored": ["nested/probe.symlink"], "candidate_matches": true},
-        "configured_repository": {"candidate_matches": true},
-        "candidate_matches": true
+        "symlinked_gitignore": {"ignored": ["nested/probe.symlink"], "candidate_matches": true}
       },
-      {
-        "id": "jj.colocated",
-        "source_discovery": {"candidate_matches": true},
-        "pattern_discovery": {"candidate_matches": true},
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true},
-        "configured_global": {"candidate_matches": true},
-        "configured_system": {"candidate_matches": true},
-        "conditional_global": {"candidate_matches": true},
-        "conditional_gitdir_i": {"candidate_matches": true},
-        "conditional_worktree": {"candidate_matches": true},
-        "conditional_worktree_i": {"candidate_matches": true},
-        "conditional_onbranch": {"candidate_matches": true},
-        "conditional_remote_url": {"candidate_matches": true},
-        "conditional_gitdir_override": {"candidate_matches": true},
-        "environment_global": {"candidate_matches": true},
-        "environment_count": {"candidate_matches": true},
-        "symlinked_gitignore": {"ignored": [], "candidate_matches": true},
-        "configured_repository": {"candidate_matches": true},
-        "candidate_matches": true
-      },
-      {
-        "id": "jj.noncolocated",
-        "source_discovery": {"candidate_matches": true},
-        "pattern_discovery": {"candidate_matches": true},
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true},
-        "configured_global": {"candidate_matches": true},
-        "configured_system": {"candidate_matches": true},
-        "conditional_global": {"candidate_matches": true},
-        "conditional_gitdir_i": {"candidate_matches": true},
-        "conditional_worktree": {"candidate_matches": true},
-        "conditional_worktree_i": {"candidate_matches": true},
-        "conditional_onbranch": {"candidate_matches": true},
-        "conditional_remote_url": {"candidate_matches": true},
-        "conditional_gitdir_override": {"candidate_matches": true},
-        "environment_global": {"candidate_matches": true},
-        "environment_count": {"candidate_matches": true},
-        "symlinked_gitignore": {"ignored": [], "candidate_matches": true},
-        "configured_repository": {"candidate_matches": true},
-        "candidate_matches": true
-      }
+      {"id": "jj.colocated"},
+      {"id": "jj.noncolocated"}
     ]
   },
   "sapling-0.2.20261103-behavior-debian13-arm64.json": {
@@ -1181,13 +1027,27 @@
     "status": "captured",
     "platform": "Linux-7.0.12-linuxkit-aarch64-with-glibc2.41",
     "clients": {"git": "git version 2.47.3", "sapling": "Sapling 0.2.20261103-145137+6282ac56", "jujutsu": "jj 0.47.1-d16ee1fc88a72c54142241b079a34bbf3b033bc0"},
+    "case_defaults": {
+      "isolated_temporary_workspace": true,
+      "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
+      "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
+      "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
+      "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
+      "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
+      "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
+      "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
+      "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
+      "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": [], "candidate_matches": true},
+      "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
+      "candidate_matches": true,
+      "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+    },
     "cases": [
       {
         "id": "sapling.git-mode",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".git"],
-        "isolated_temporary_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": ["global.global", "info.priority", "local.local"], "candidate_matches": true},
         "pattern_discovery": {
           "query_files": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "cache/keep.tmp", "nested/deep/deep.log", "nested/root-only.tmp", "nested/zero.txt", "root-only.tmp", "src/nested/temp.txt", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"],
@@ -1195,27 +1055,14 @@
           "included": ["cache/keep.tmp", "nested/root-only.tmp", "src/nested/temp.txt"],
           "candidate_matches": true
         },
-        "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
-        "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": ["conditional.custom"], "candidate_matches": true},
-        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true},
-        "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
-        "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
-        "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
-        "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": [], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
-        "candidate_matches": true,
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true}
       },
       {
         "id": "sapling.sl-mode",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".sl"],
-        "isolated_temporary_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": [], "candidate_matches": true},
         "pattern_discovery": {
           "query_files": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "cache/keep.tmp", "nested/deep/deep.log", "nested/root-only.tmp", "nested/zero.txt", "root-only.tmp", "src/nested/temp.txt", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"],
@@ -1227,23 +1074,17 @@
         "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": [], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
         "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
-        "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
         "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
         "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": [], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
         "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": [], "included": ["environment.global", "environment.visible"], "candidate_matches": true},
         "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": ["nested/probe.symlink"], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": [], "candidate_matches": true},
-        "candidate_matches": true,
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": [], "candidate_matches": true}
       },
       {
         "id": "jj.colocated",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".git", ".jj"],
-        "isolated_temporary_workspace": true,
         "status_snapshots_disposable_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": ["global.global", "info.priority", "local.local"], "candidate_matches": true},
         "pattern_discovery": {
@@ -1252,27 +1093,14 @@
           "included": ["cache/keep.tmp", "nested/root-only.tmp", "src/nested/temp.txt"],
           "candidate_matches": true
         },
-        "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
-        "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": ["conditional.custom"], "candidate_matches": true},
-        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true},
-        "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
-        "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
-        "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
-        "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": [], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
-        "candidate_matches": true,
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true}
       },
       {
         "id": "jj.noncolocated",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".jj"],
-        "isolated_temporary_workspace": true,
         "status_snapshots_disposable_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": ["global.global", "priority.global"], "candidate_matches": true},
         "pattern_discovery": {
@@ -1281,20 +1109,8 @@
           "included": ["cache/keep.tmp", "nested/root-only.tmp", "src/nested/temp.txt"],
           "candidate_matches": true
         },
-        "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
-        "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
-        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
-        "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
-        "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
-        "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
-        "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": [], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
-        "candidate_matches": true,
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true}
       }
     ]
   },
@@ -1302,13 +1118,27 @@
     "status": "captured",
     "platform": "Linux-7.0.12-linuxkit-x86_64-with-glibc2.41",
     "clients": {"git": "git version 2.47.3", "sapling": "Sapling 0.2.20261103-145137+6282ac56", "jujutsu": "jj 0.47.1-d16ee1fc88a72c54142241b079a34bbf3b033bc0"},
+    "case_defaults": {
+      "isolated_temporary_workspace": true,
+      "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
+      "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
+      "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
+      "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
+      "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
+      "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
+      "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
+      "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
+      "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": [], "candidate_matches": true},
+      "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
+      "candidate_matches": true,
+      "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+    },
     "cases": [
       {
         "id": "sapling.git-mode",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".git"],
-        "isolated_temporary_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": ["global.global", "info.priority", "local.local"], "candidate_matches": true},
         "pattern_discovery": {
           "query_files": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "cache/keep.tmp", "nested/deep/deep.log", "nested/root-only.tmp", "nested/zero.txt", "root-only.tmp", "src/nested/temp.txt", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"],
@@ -1316,27 +1146,14 @@
           "included": ["cache/keep.tmp", "nested/root-only.tmp", "src/nested/temp.txt"],
           "candidate_matches": true
         },
-        "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
-        "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": ["conditional.custom"], "candidate_matches": true},
-        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true},
-        "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
-        "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
-        "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
-        "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": [], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
-        "candidate_matches": true,
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true}
       },
       {
         "id": "sapling.sl-mode",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".sl"],
-        "isolated_temporary_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": [], "candidate_matches": true},
         "pattern_discovery": {
           "query_files": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "cache/keep.tmp", "nested/deep/deep.log", "nested/root-only.tmp", "nested/zero.txt", "root-only.tmp", "src/nested/temp.txt", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"],
@@ -1348,23 +1165,17 @@
         "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": [], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
         "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
-        "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
         "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
         "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": [], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
         "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": [], "included": ["environment.global", "environment.visible"], "candidate_matches": true},
         "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": ["nested/probe.symlink"], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": [], "candidate_matches": true},
-        "candidate_matches": true,
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": [], "candidate_matches": true}
       },
       {
         "id": "jj.colocated",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".git", ".jj"],
-        "isolated_temporary_workspace": true,
         "status_snapshots_disposable_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": ["global.global", "info.priority", "local.local"], "candidate_matches": true},
         "pattern_discovery": {
@@ -1373,27 +1184,14 @@
           "included": ["cache/keep.tmp", "nested/root-only.tmp", "src/nested/temp.txt"],
           "candidate_matches": true
         },
-        "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
-        "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": ["conditional.custom"], "candidate_matches": true},
-        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true},
-        "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
-        "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
-        "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
-        "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": [], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
-        "candidate_matches": true,
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true}
       },
       {
         "id": "jj.noncolocated",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".jj"],
-        "isolated_temporary_workspace": true,
         "status_snapshots_disposable_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": ["global.global", "priority.global"], "candidate_matches": true},
         "pattern_discovery": {
@@ -1402,56 +1200,44 @@
           "included": ["cache/keep.tmp", "nested/root-only.tmp", "src/nested/temp.txt"],
           "candidate_matches": true
         },
-        "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
-        "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
-        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
-        "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
-        "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
-        "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
-        "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": [], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
-        "candidate_matches": true,
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true}
       }
     ]
   },
   "sapling-0.2.20261103-jj-0.47.1-git-2.56.0-debian13-x86_64.json": {
     "status": "captured",
     "clients": {"git": "git version 2.56.0", "sapling": "Sapling 0.2.20261103-145137+6282ac56", "jujutsu": "jj 0.47.1-d16ee1fc88a72c54142241b079a34bbf3b033bc0"},
+    "case_defaults": {
+      "isolated_temporary_workspace": true,
+      "pattern_discovery": {"query_files": ["blocked/keep.txt", "cache/drop.tmp", "cache/keep.tmp", "nested/deep/deep.log", "nested/root-only.tmp", "root-only.tmp"], "ignored": ["blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "root-only.tmp"], "included": ["cache/keep.tmp", "nested/root-only.tmp"], "candidate_matches": true},
+      "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
+      "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
+      "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
+      "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
+      "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
+      "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
+      "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
+      "candidate_matches": true
+    },
     "cases": [
       {
         "id": "sapling.git-mode",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".git"],
-        "isolated_temporary_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": ["global.global", "info.priority", "local.local"], "candidate_matches": true},
-        "pattern_discovery": {"query_files": ["blocked/keep.txt", "cache/drop.tmp", "cache/keep.tmp", "nested/deep/deep.log", "nested/root-only.tmp", "root-only.tmp"], "ignored": ["blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "root-only.tmp"], "included": ["cache/keep.tmp", "nested/root-only.tmp"], "candidate_matches": true},
-        "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
-        "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": ["conditional.custom"], "candidate_matches": true},
         "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true},
         "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": ["conditional.worktree"], "git_config_matches": true, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": ["conditional.worktreei"], "git_config_matches": true, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
-        "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
-        "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
-        "candidate_matches": true
+        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": ["conditional.worktreei"], "git_config_matches": true, "native_matches_git_config": true, "candidate_matches": true}
       },
       {
         "id": "sapling.sl-mode",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".sl"],
-        "isolated_temporary_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": [], "candidate_matches": true},
-        "pattern_discovery": {"query_files": ["blocked/keep.txt", "cache/drop.tmp", "cache/keep.tmp", "nested/deep/deep.log", "nested/root-only.tmp", "root-only.tmp"], "ignored": ["blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "root-only.tmp"], "included": ["cache/keep.tmp", "nested/root-only.tmp"], "candidate_matches": true},
         "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": [], "candidate_matches": true},
         "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": [], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
@@ -1460,89 +1246,67 @@
         "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
         "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
         "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": [], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
         "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": [], "included": ["environment.global", "environment.visible"], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": [], "candidate_matches": true},
-        "candidate_matches": true
+        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": [], "candidate_matches": true}
       },
       {
         "id": "jj.colocated",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".git", ".jj"],
-        "isolated_temporary_workspace": true,
         "status_snapshots_disposable_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": ["global.global", "info.priority", "local.local"], "candidate_matches": true},
-        "pattern_discovery": {"query_files": ["blocked/keep.txt", "cache/drop.tmp", "cache/keep.tmp", "nested/deep/deep.log", "nested/root-only.tmp", "root-only.tmp"], "ignored": ["blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "root-only.tmp"], "included": ["cache/keep.tmp", "nested/root-only.tmp"], "candidate_matches": true},
-        "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
-        "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": ["conditional.custom"], "candidate_matches": true},
         "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true},
         "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": true, "native_matches_git_config": false, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": true, "native_matches_git_config": false, "candidate_matches": true},
-        "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
-        "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
-        "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
-        "candidate_matches": true
+        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": true, "native_matches_git_config": false, "candidate_matches": true}
       },
       {
         "id": "jj.noncolocated",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".jj"],
-        "isolated_temporary_workspace": true,
         "status_snapshots_disposable_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": ["global.global", "priority.global"], "candidate_matches": true},
-        "pattern_discovery": {"query_files": ["blocked/keep.txt", "cache/drop.tmp", "cache/keep.tmp", "nested/deep/deep.log", "nested/root-only.tmp", "root-only.tmp"], "ignored": ["blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "root-only.tmp"], "included": ["cache/keep.tmp", "nested/root-only.tmp"], "candidate_matches": true},
-        "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
-        "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
         "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
         "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
-        "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
-        "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
-        "candidate_matches": true
+        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true}
       }
     ]
   },
   "sapling-0.2.20261103-jj-0.47.1-git-2.56.0-macos-arm64.json": {
     "status": "captured",
     "clients": {"git": "git version 2.56.0", "sapling": "Sapling 0.2.20261103-145137", "jujutsu": "jj 0.47.1"},
+    "case_defaults": {
+      "isolated_temporary_workspace": true,
+      "pattern_discovery": {"query_files": ["blocked/keep.txt", "cache/drop.tmp", "cache/keep.tmp", "nested/deep/deep.log", "nested/root-only.tmp", "root-only.tmp"], "ignored": ["blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "root-only.tmp"], "included": ["cache/keep.tmp", "nested/root-only.tmp"], "candidate_matches": true},
+      "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
+      "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
+      "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
+      "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
+      "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
+      "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
+      "candidate_matches": true
+    },
     "cases": [
       {
         "id": "sapling.git-mode",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".git"],
-        "isolated_temporary_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": ["global.global", "info.priority", "local.local"], "candidate_matches": true},
-        "pattern_discovery": {"query_files": ["blocked/keep.txt", "cache/drop.tmp", "cache/keep.tmp", "nested/deep/deep.log", "nested/root-only.tmp", "root-only.tmp"], "ignored": ["blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "root-only.tmp"], "included": ["cache/keep.tmp", "nested/root-only.tmp"], "candidate_matches": true},
-        "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
-        "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": ["conditional.custom"], "candidate_matches": true},
         "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true},
         "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": ["conditional.worktree"], "git_config_matches": true, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": ["conditional.worktreei"], "git_config_matches": true, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
-        "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
-        "candidate_matches": true
+        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": ["conditional.worktreei"], "git_config_matches": true, "native_matches_git_config": true, "candidate_matches": true}
       },
       {
         "id": "sapling.sl-mode",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".sl"],
-        "isolated_temporary_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": [], "candidate_matches": true},
-        "pattern_discovery": {"query_files": ["blocked/keep.txt", "cache/drop.tmp", "cache/keep.tmp", "nested/deep/deep.log", "nested/root-only.tmp", "root-only.tmp"], "ignored": ["blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "root-only.tmp"], "included": ["cache/keep.tmp", "nested/root-only.tmp"], "candidate_matches": true},
         "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": [], "candidate_matches": true},
         "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": [], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
@@ -1551,51 +1315,31 @@
         "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
         "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
         "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": [], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": [], "candidate_matches": true},
-        "candidate_matches": true
+        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": [], "candidate_matches": true}
       },
       {
         "id": "jj.colocated",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".git", ".jj"],
-        "isolated_temporary_workspace": true,
         "status_snapshots_disposable_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": ["global.global", "info.priority", "local.local"], "candidate_matches": true},
-        "pattern_discovery": {"query_files": ["blocked/keep.txt", "cache/drop.tmp", "cache/keep.tmp", "nested/deep/deep.log", "nested/root-only.tmp", "root-only.tmp"], "ignored": ["blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "root-only.tmp"], "included": ["cache/keep.tmp", "nested/root-only.tmp"], "candidate_matches": true},
-        "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
-        "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": ["conditional.custom"], "candidate_matches": true},
         "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true},
         "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": true, "native_matches_git_config": false, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": true, "native_matches_git_config": false, "candidate_matches": true},
-        "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
-        "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
-        "candidate_matches": true
+        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": true, "native_matches_git_config": false, "candidate_matches": true}
       },
       {
         "id": "jj.noncolocated",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".jj"],
-        "isolated_temporary_workspace": true,
         "status_snapshots_disposable_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": ["global.global", "priority.global"], "candidate_matches": true},
-        "pattern_discovery": {"query_files": ["blocked/keep.txt", "cache/drop.tmp", "cache/keep.tmp", "nested/deep/deep.log", "nested/root-only.tmp", "root-only.tmp"], "ignored": ["blocked/keep.txt", "cache/drop.tmp", "nested/deep/deep.log", "root-only.tmp"], "included": ["cache/keep.tmp", "nested/root-only.tmp"], "candidate_matches": true},
-        "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
-        "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
         "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
         "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
-        "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
-        "candidate_matches": true
+        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true}
       }
     ]
   },
@@ -1603,13 +1347,28 @@
     "status": "captured",
     "platform": "macOS-26.6.2-arm64-arm-64bit",
     "clients": {"git": "git version 2.54.0 (Apple Git-157)", "sapling": "Sapling 0.2.20261103-145137", "jujutsu": "jj 0.47.1"},
+    "case_defaults": {
+      "isolated_temporary_workspace": true,
+      "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
+      "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true, "nosystem_probe": {"config_environment_variable": "GIT_CONFIG_NOSYSTEM", "query_files": ["system.custom", "system.system", "system.visible"], "ignored": [], "candidate_matches": true}},
+      "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
+      "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
+      "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
+      "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
+      "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
+      "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
+      "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": [], "candidate_matches": true},
+      "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
+      "candidate_matches": true,
+      "environment_count": {"config_environment_variable": "GIT_CONFIG_COUNT", "ignored": ["environment.count"], "candidate_matches": true},
+      "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+    },
     "cases": [
       {
         "id": "sapling.git-mode",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".git"],
-        "isolated_temporary_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": ["global.global", "info.priority", "local.local"], "candidate_matches": true},
         "pattern_discovery": {
           "query_files": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "cache/keep.tmp", "nested/deep/deep.log", "nested/root-only.tmp", "nested/zero.txt", "root-only.tmp", "src/nested/temp.txt", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"],
@@ -1617,28 +1376,14 @@
           "included": ["cache/keep.tmp", "nested/root-only.tmp", "src/nested/temp.txt"],
           "candidate_matches": true
         },
-        "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
-        "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true, "nosystem_probe": {"config_environment_variable": "GIT_CONFIG_NOSYSTEM", "query_files": ["system.custom", "system.system", "system.visible"], "ignored": [], "candidate_matches": true}},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": ["conditional.custom"], "candidate_matches": true},
-        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true},
-        "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
-        "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
-        "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
-        "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": [], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
-        "candidate_matches": true,
-        "environment_count": {"config_environment_variable": "GIT_CONFIG_COUNT", "ignored": ["environment.count"], "candidate_matches": true},
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true}
       },
       {
         "id": "sapling.sl-mode",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".sl"],
-        "isolated_temporary_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": [], "candidate_matches": true},
         "pattern_discovery": {
           "query_files": ["!literal", "#literal", "blocked/keep.txt", "cache/drop.tmp", "cache/keep.tmp", "nested/deep/deep.log", "nested/root-only.tmp", "nested/zero.txt", "root-only.tmp", "src/nested/temp.txt", "src/nested/temp2.txt", "src/temp1.txt", "zero.txt"],
@@ -1650,24 +1395,18 @@
         "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": [], "candidate_matches": true, "nosystem_probe": {"config_environment_variable": "GIT_CONFIG_NOSYSTEM", "query_files": ["system.custom", "system.system", "system.visible"], "ignored": [], "candidate_matches": true}},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
         "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
-        "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
         "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
         "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": [], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
         "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": [], "included": ["environment.global", "environment.visible"], "candidate_matches": true},
         "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": ["nested/probe.symlink"], "candidate_matches": true},
         "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": [], "candidate_matches": true},
-        "candidate_matches": true,
-        "environment_count": {"config_environment_variable": "GIT_CONFIG_COUNT", "ignored": [], "candidate_matches": true},
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+        "environment_count": {"config_environment_variable": "GIT_CONFIG_COUNT", "ignored": [], "candidate_matches": true}
       },
       {
         "id": "jj.colocated",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".git", ".jj"],
-        "isolated_temporary_workspace": true,
         "status_snapshots_disposable_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": ["global.global", "info.priority", "local.local"], "candidate_matches": true},
         "pattern_discovery": {
@@ -1676,28 +1415,14 @@
           "included": ["cache/keep.tmp", "nested/root-only.tmp", "src/nested/temp.txt"],
           "candidate_matches": true
         },
-        "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
-        "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true, "nosystem_probe": {"config_environment_variable": "GIT_CONFIG_NOSYSTEM", "query_files": ["system.custom", "system.system", "system.visible"], "ignored": [], "candidate_matches": true}},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": ["conditional.custom"], "candidate_matches": true},
-        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true},
-        "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
-        "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
-        "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
-        "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": [], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
-        "candidate_matches": true,
-        "environment_count": {"config_environment_variable": "GIT_CONFIG_COUNT", "ignored": ["environment.count"], "candidate_matches": true},
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": ["conditional.casefold"], "candidate_matches": true}
       },
       {
         "id": "jj.noncolocated",
         "included": ["b.log", "visible.txt"],
         "ignored": ["a.tmp"],
         "metadata_markers": [".jj"],
-        "isolated_temporary_workspace": true,
         "status_snapshots_disposable_workspace": true,
         "source_discovery": {"query_files": ["global.global", "info.priority", "local.local", "local.priority", "priority.global"], "ignored": ["global.global", "priority.global"], "candidate_matches": true},
         "pattern_discovery": {
@@ -1706,21 +1431,8 @@
           "included": ["cache/keep.tmp", "nested/root-only.tmp", "src/nested/temp.txt"],
           "candidate_matches": true
         },
-        "configured_global": {"query_files": ["configured.custom", "configured.global", "configured.system", "configured.visible"], "ignored": ["configured.custom"], "candidate_matches": true},
-        "configured_system": {"query_files": ["system.custom", "system.system", "system.visible"], "ignored": ["system.system"], "candidate_matches": true, "nosystem_probe": {"config_environment_variable": "GIT_CONFIG_NOSYSTEM", "query_files": ["system.custom", "system.system", "system.visible"], "ignored": [], "candidate_matches": true}},
         "conditional_global": {"query_files": ["conditional.custom", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
-        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true},
-        "conditional_worktree": {"query_files": ["conditional.visible", "conditional.worktree"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_worktree_i": {"query_files": ["conditional.visible", "conditional.worktreei"], "ignored": [], "git_config_matches": false, "native_matches_git_config": true, "candidate_matches": true},
-        "conditional_onbranch": {"query_files": ["conditional.branch", "conditional.global", "conditional.visible"], "ignored": ["conditional.branch"], "candidate_matches": true},
-        "conditional_remote_url": {"query_files": ["conditional.global", "conditional.remote", "conditional.visible"], "ignored": ["conditional.remote"], "candidate_matches": true},
-        "conditional_gitdir_override": {"query_files": ["conditional.gitdiroverride", "conditional.gitdirvisible"], "git_config_path": "<home>/gitdir-override-ignore", "git_config_matches": true, "ignored": [], "native_matches_git_config": false, "candidate_matches": true},
-        "environment_global": {"config_environment_variable": "GIT_CONFIG_GLOBAL", "query_files": ["environment.global", "environment.visible"], "ignored": ["environment.global"], "included": ["environment.visible"], "candidate_matches": true},
-        "symlinked_gitignore": {"native_status": "captured", "source_is_symlink": true, "source_target_outside_workspace": true, "query_files": ["nested/probe.symlink"], "ignored": [], "candidate_matches": true},
-        "configured_repository": {"query_files": ["repository.global", "repository.local", "repository.system", "repository.visible"], "ignored": ["repository.local"], "candidate_matches": true},
-        "candidate_matches": true,
-        "environment_count": {"config_environment_variable": "GIT_CONFIG_COUNT", "ignored": ["environment.count"], "candidate_matches": true},
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+        "conditional_gitdir_i": {"query_files": ["conditional.casefold", "conditional.global", "conditional.visible"], "ignored": [], "candidate_matches": true}
       }
     ]
   },
@@ -1728,87 +1440,33 @@
     "status": "captured",
     "platform": "Windows-2025Server-10.0.26100-SP0",
     "clients": {"sapling": "Sapling 0.2.20261103-145137+6282ac56", "jujutsu": "jj 0.47.1-d16ee1fc88a72c54142241b079a34bbf3b033bc0"},
+    "case_defaults": {
+      "source_discovery": {"candidate_matches": true},
+      "pattern_discovery": {"candidate_matches": true},
+      "configured_global": {"candidate_matches": true},
+      "configured_system": {"candidate_matches": true},
+      "conditional_global": {"candidate_matches": true},
+      "conditional_gitdir_i": {"candidate_matches": true},
+      "conditional_worktree": {"candidate_matches": true},
+      "conditional_worktree_i": {"candidate_matches": true},
+      "conditional_onbranch": {"candidate_matches": true},
+      "conditional_remote_url": {"candidate_matches": true},
+      "conditional_gitdir_override": {"candidate_matches": true},
+      "environment_global": {"candidate_matches": true},
+      "environment_count": {"candidate_matches": true},
+      "symlinked_gitignore": {"ignored": [], "candidate_matches": true},
+      "configured_repository": {"candidate_matches": true},
+      "candidate_matches": true,
+      "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+    },
     "cases": [
-      {
-        "id": "sapling.git-mode",
-        "source_discovery": {"candidate_matches": true},
-        "pattern_discovery": {"candidate_matches": true},
-        "configured_global": {"candidate_matches": true},
-        "configured_system": {"candidate_matches": true},
-        "conditional_global": {"candidate_matches": true},
-        "conditional_gitdir_i": {"candidate_matches": true},
-        "conditional_worktree": {"candidate_matches": true},
-        "conditional_worktree_i": {"candidate_matches": true},
-        "conditional_onbranch": {"candidate_matches": true},
-        "conditional_remote_url": {"candidate_matches": true},
-        "conditional_gitdir_override": {"candidate_matches": true},
-        "environment_global": {"candidate_matches": true},
-        "environment_count": {"candidate_matches": true},
-        "symlinked_gitignore": {"ignored": [], "candidate_matches": true},
-        "configured_repository": {"candidate_matches": true},
-        "candidate_matches": true,
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
-      },
+      {"id": "sapling.git-mode"},
       {
         "id": "sapling.sl-mode",
-        "source_discovery": {"candidate_matches": true},
-        "pattern_discovery": {"candidate_matches": true},
-        "configured_global": {"candidate_matches": true},
-        "configured_system": {"candidate_matches": true},
-        "conditional_global": {"candidate_matches": true},
-        "conditional_gitdir_i": {"candidate_matches": true},
-        "conditional_worktree": {"candidate_matches": true},
-        "conditional_worktree_i": {"candidate_matches": true},
-        "conditional_onbranch": {"candidate_matches": true},
-        "conditional_remote_url": {"candidate_matches": true},
-        "conditional_gitdir_override": {"candidate_matches": true},
-        "environment_global": {"candidate_matches": true},
-        "environment_count": {"candidate_matches": true},
-        "symlinked_gitignore": {"ignored": ["nested/probe.symlink"], "candidate_matches": true},
-        "configured_repository": {"candidate_matches": true},
-        "candidate_matches": true,
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
+        "symlinked_gitignore": {"ignored": ["nested/probe.symlink"], "candidate_matches": true}
       },
-      {
-        "id": "jj.colocated",
-        "source_discovery": {"candidate_matches": true},
-        "pattern_discovery": {"candidate_matches": true},
-        "configured_global": {"candidate_matches": true},
-        "configured_system": {"candidate_matches": true},
-        "conditional_global": {"candidate_matches": true},
-        "conditional_gitdir_i": {"candidate_matches": true},
-        "conditional_worktree": {"candidate_matches": true},
-        "conditional_worktree_i": {"candidate_matches": true},
-        "conditional_onbranch": {"candidate_matches": true},
-        "conditional_remote_url": {"candidate_matches": true},
-        "conditional_gitdir_override": {"candidate_matches": true},
-        "environment_global": {"candidate_matches": true},
-        "environment_count": {"candidate_matches": true},
-        "symlinked_gitignore": {"ignored": [], "candidate_matches": true},
-        "configured_repository": {"candidate_matches": true},
-        "candidate_matches": true,
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
-      },
-      {
-        "id": "jj.noncolocated",
-        "source_discovery": {"candidate_matches": true},
-        "pattern_discovery": {"candidate_matches": true},
-        "configured_global": {"candidate_matches": true},
-        "configured_system": {"candidate_matches": true},
-        "conditional_global": {"candidate_matches": true},
-        "conditional_gitdir_i": {"candidate_matches": true},
-        "conditional_worktree": {"candidate_matches": true},
-        "conditional_worktree_i": {"candidate_matches": true},
-        "conditional_onbranch": {"candidate_matches": true},
-        "conditional_remote_url": {"candidate_matches": true},
-        "conditional_gitdir_override": {"candidate_matches": true},
-        "environment_global": {"candidate_matches": true},
-        "environment_count": {"candidate_matches": true},
-        "symlinked_gitignore": {"ignored": [], "candidate_matches": true},
-        "configured_repository": {"candidate_matches": true},
-        "candidate_matches": true,
-        "extended_pattern_discovery": {"query_files": ["classes/letter-b.txt", "classes/letter-q.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp", "nested/directory-only"], "ignored": ["classes/letter-b.txt", "directory-only/deep/probe.txt", "nested/deeper/basename.tmp"], "included": ["classes/letter-q.txt", "nested/directory-only"], "candidate_matches": true}
-      }
+      {"id": "jj.colocated"},
+      {"id": "jj.noncolocated"}
     ]
   },
   "workspace-boundaries-jj-0.46.0-debian13-x86_64.json": {"status": "captured", "clients": {"jujutsu": "jj 0.46.0-7d382314f9420b4b8d932245b49c99492c812b9f"}, "cases": ["jj.colocated-parent-colocated-child", "jj.colocated-parent-noncolocated-child", "jj.noncolocated-parent-colocated-child", "jj.noncolocated-parent-noncolocated-child"]},
