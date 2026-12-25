@@ -782,6 +782,7 @@ class SubversionIgnorePolicy(IgnorePolicy):
                 diagnostics=diagnostics,
                 membership=membership,
             )
+        self._check_membership(path, membership)
         return IgnoreDecision(
             path=path,
             ignored=rule is not None,

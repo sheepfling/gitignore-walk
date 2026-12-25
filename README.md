@@ -1,8 +1,9 @@
 # ignore-walk
 
 `ignore-walk` walks a directory tree and filters files using version control
-ignore rules. By default, it includes untracked files that match no ignore
-rule. You can also list ignored files or ask which rule matched a path.
+ignore rules. Automatic discovery keeps tracked files when the client reports
+their status, even inside ignored directories. Untracked files follow the rules.
+You can also list ignored files or ask which rule matched a path.
 
 The same walker supports Git, Mercurial, Subversion, Perforce, Fossil,
 Breezy, Darcs, Sapling and Jujutsu.
@@ -72,16 +73,23 @@ from ignore_walk import IgnoreWalker
 from ignore_walk.selection import discover_policy
 
 selection = discover_policy()
-print(selection.backend)
+if selection.fallback_reason:
+    print("Using portable rules only", selection.fallback_reason)
 for path in IgnoreWalker(selection.policy).iter_files():
     print(path.relative_to(selection.policy.root))
 ```
 
-Use `discover_policy("docs", execution="native")` to require the detected
-client, or `execution="prefer-native"` to allow portable matching if the
-executable is missing. The default is portable. [Discovery rules](docs/doctor.md#automatic-selection)
-explain ambiguous markers and Perforce hints. For a plain directory, choose a
-policy directly.
+By default, `discover_policy()` can run a VCS client. If the client is
+missing or Perforce network access is disabled, the walker uses portable
+rules and reports the reason. Other client errors propagate.
+
+- Use `discover_policy(membership="rules-only")` for a client-free scan.
+- Use `discover_policy(membership="require-membership")` to fail if a
+  regular file's tracking status is unknown.
+
+To choose a particular rule evaluator instead, pass `execution="portable"`,
+`"native"` or `"prefer-native"`. See [automatic selection](docs/doctor.md#automatic-selection)
+for workspace detection and diagnostics. For a plain directory, choose a policy directly.
 
 ### List files in a project
 
@@ -123,7 +131,7 @@ print(decision.ignored, decision.pattern, decision.source, decision.line)
 
 ### Keep tracked files that match ignore rules
 
-By default, Git policies check rules without consulting the index. If you add
+Explicit Git policies default to checking rules without the index. If you add
 `build/` to `.gitignore` after committing `build/guide.md`, a rule-only walk
 skips that file. To keep it and still skip untracked files in `build/`, run
 this at the worktree root.

@@ -15,6 +15,10 @@ from typing import Any, Literal
 import pytest
 
 from ignore_walk import IgnoreWalker, WalkSelection
+from ignore_walk.diagnostics import check_policy
+from ignore_walk.errors import IgnoreError
+from ignore_walk.runtime import PolicyRuntime
+from ignore_walk.selection import AutoPolicyConfig
 from ignore_walk.subversion import SubversionIgnorePolicy
 from tests.oracles.cases import ORACLES
 
@@ -430,6 +434,16 @@ def test_subversion_collapsed_unversioned_directory_keeps_child_membership_unkno
     assert native_entries == {".": "normal", "cache": "unversioned"}
     assert child.ignored
     assert child.membership is None
+
+    runtime = PolicyRuntime(environment=environment)
+    preferred = check_policy(root, AutoPolicyConfig(), target=child.path, runtime=runtime)
+    assert preferred.available and preferred.diagnostics[-1].code == "membership-unknown"
+    strict = AutoPolicyConfig(membership="require-membership")
+    result = check_policy(root, strict, target=child.path, runtime=runtime)
+    assert not result.available and result.operation == "membership-unknown"
+    with pytest.raises(IgnoreError) as failure:
+        list(IgnoreWalker(strict.select(root, runtime=runtime).policy).iter_files(topdown=topdown))
+    assert failure.value.operation == "membership-unknown"
 
     walker = IgnoreWalker(policy)
     ignored = _walked(walker, "ignored", topdown=topdown)

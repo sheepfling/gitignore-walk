@@ -47,9 +47,33 @@ def test_current_directory(
     docs.mkdir()
     monkeypatch.chdir(docs)
     with patch("subprocess.run") as run:
-        selection = discover_policy()
+        selection = discover_policy(membership="rules-only")
         assert selection.mode == scheme + "-portable"
         assert selection.policy.root == docs.resolve()
+        run.assert_not_called()
+
+    missing = tmp_path / "missing"
+    runtime = PolicyRuntime(
+        git_executable=missing,
+        hg_executable=missing,
+        jujutsu_executable=missing,
+        sapling_executable=missing,
+        svn_executable=missing,
+        fossil_executable=missing,
+        darcs_executable=missing,
+        brz_executable=missing,
+        p4_executable=missing,
+    )
+    reason = "network-disabled" if scheme == "perforce" else "client-missing"
+    with patch("subprocess.run") as run:
+        preferred = check_policy(docs, AutoPolicyConfig(), runtime=runtime)
+        assert preferred.available and preferred.selection.fallback_reason == reason
+        assert preferred.diagnostics[0].code == reason
+        required = check_policy(
+            docs, AutoPolicyConfig(membership="require-membership"), runtime=runtime
+        )
+        assert not required.available and required.operation == reason
+        assert required.client is not None
         run.assert_not_called()
 
 
@@ -80,6 +104,8 @@ def test_config_and_missing_client(tmp_path: Path) -> None:
     assert not failure.available and failure.diagnostics[0].code == "client-missing"
     with pytest.raises(ValidationError):
         load_policy_config({"mode": "auto", "execution": "unknown"})
+    with pytest.raises(ValidationError):
+        AutoPolicyConfig(execution="portable", membership="require-membership")
 
 
 @pytest.mark.skipif(not shutil.which("git"), reason="Git unavailable")
@@ -93,3 +119,22 @@ def test_nested_git(tmp_path: Path) -> None:
     for execution in ("portable", "native", "prefer-native"):
         selected = discover_policy(docs, execution=execution)
         assert list(IgnoreWalker(selected.policy).iter_files()) == [docs / "keep"]
+
+
+@pytest.mark.skipif(not shutil.which("git"), reason="Git unavailable")
+def test_default_keeps_tracked_file_and_rules_only_skips_it(tmp_path: Path) -> None:
+    subprocess.run(["git", "init", "-b", "master"], cwd=tmp_path, check=True)
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    tracked = docs / "tracked.md"
+    tracked.touch()
+    subprocess.run(["git", "add", "docs/tracked.md"], cwd=tmp_path, check=True)
+    (docs / "scratch.md").touch()
+    (tmp_path / ".gitignore").write_text("docs/\n", encoding="utf-8")
+    assert list(IgnoreWalker(discover_policy(docs).policy).iter_files()) == [tracked]
+    assert not list(
+        IgnoreWalker(discover_policy(docs, membership="rules-only").policy).iter_files()
+    )
+    config = load_policy_config({"mode": "auto", "membership": "require-membership"})
+    ready = check_policy(docs, config, target=tracked)
+    assert ready.available and ready.decision.ignored and not ready.decision.ignored_for_walk

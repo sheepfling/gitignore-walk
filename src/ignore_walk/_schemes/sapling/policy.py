@@ -204,7 +204,9 @@ class SaplingIgnorePolicy(GitPortablePolicy):
         if membership is None:
             return decision
         path = lexical_target_path(self.root, requested)
-        return replace(decision, membership=membership.get(path))
+        value = membership.get(path)
+        self._check_membership(path, value)
+        return replace(decision, membership=value)
 
     def _load_membership(self) -> dict[Path, Literal["versioned", "unversioned"]]:
         """Capture Sapling status classes for one decision batch or walk."""

@@ -127,7 +127,11 @@ membership value means unknown. It does not mean untracked.
 | Sapling    | `sapling`                         | Working copy status                                          |
 | Jujutsu    | `jujutsu`                         | Saved working-copy tree                                      |
 
-Set `membership-aware = true` with the modes above except Darcs, which
+Automatic discovery chooses these policies by default when the required
+client and permissions are available. See [automatic selection](doctor.md#automatic-selection)
+for strict and client-free alternatives.
+
+For explicit configuration, set `membership-aware = true` with the modes above except Darcs, which
 already includes managed paths in its native result. Other native execution
 modes can be rule queries or inventories with different semantics. Explicit
 walker exclusions and workspace boundaries still apply.

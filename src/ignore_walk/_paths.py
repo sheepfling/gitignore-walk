@@ -26,7 +26,7 @@ def as_path(value: PathInput) -> Path:
 
 
 def executable_missing(
-    executable: str, environment: Mapping[str, str], error: FileNotFoundError
+    executable: str, environment: Mapping[str, str], error: FileNotFoundError | None = None
 ) -> bool:
     # ENOENT can also mean an existing script's interpreter or binary's loader is
     # missing. Likewise, which() conflates absence with lack of execute permission.
@@ -35,7 +35,7 @@ def executable_missing(
         # CreateProcess reports missing programs as ERROR_FILE_NOT_FOUND (2).
         # Missing DLLs (126), bad images (193), and access errors (5) must not fall
         # back. Also reject an identifiable existing executable or script.
-        if getattr(error, "winerror", None) != 2:
+        if error is not None and getattr(error, "winerror", None) != 2:
             return False
         if shutil.which(executable, path=os.pathsep.join(os.get_exec_path(environment))):
             return False

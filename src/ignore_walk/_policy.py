@@ -13,6 +13,7 @@ from typing import ClassVar, Final, Literal, NamedTuple, Protocol
 
 from ._paths import PathInput
 from .capabilities import BackendCapabilities
+from .errors import IgnoreError
 
 DEFAULT_BATCH_SIZE: Final[int] = 256
 
@@ -214,10 +215,22 @@ class IgnorePolicy(ABC):
         root: Resolved root that bounds every target handled by the policy.
         scheme: Stable identifier for the ignore dialect implemented by the policy.
         capabilities: Supported behavior and client requirements of the active backend.
+        membership_required: Reject unknown membership for in-scope regular files.
     """
 
     root: Path
     capabilities: ClassVar[BackendCapabilities]
+    membership_required: bool = False
+
+    def _check_membership(
+        self, path: Path, value: Literal["versioned", "unversioned"] | None
+    ) -> None:
+        if self.membership_required and value is None and path.is_file():
+            raise IgnoreError(
+                f"{self.scheme} did not report membership for {path}",
+                operation="membership-unknown",
+                path=path,
+            )
 
     @property
     def scheme(self) -> str:

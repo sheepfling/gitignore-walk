@@ -5,7 +5,10 @@ Notable user-facing changes are recorded here.
 ## 0.0.3
 
 Use `ignore_walk.selection.discover_policy()` or `mode = "auto"` to detect
-a workspace from the scan directory. Portable matching is the default.
+a workspace from the scan directory. Automatic selection now prefers tracked-file
+membership and can invoke installed clients. For the previous client-free
+behavior, set `membership="rules-only"` or `execution="portable"`. Set
+`membership="require-membership"` to reject missing or unknown status.
 
 For [tracked files that match ignore rules](docs/policies.md#tracked-files-and-ignore-rules),
 use `GitNativePolicy(".", membership_aware=True)` or supply an index snapshot

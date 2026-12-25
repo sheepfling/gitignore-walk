@@ -5,17 +5,20 @@ Import individual scheme modules and call config.select(root) for isolated use.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping
 from typing import Annotated, Final, Literal, TypeAlias
 
-from pydantic import ConfigDict, Field, TypeAdapter
+from pydantic import ConfigDict, Field, TypeAdapter, model_validator
+from typing_extensions import Self
 
 from ._config import PolicyModel
-from ._execution import BackendSelection
-from ._paths import PathInput
+from ._execution import BackendSelection, client_program
+from ._paths import PathInput, executable_missing
 from .breezy import BreezyExecutionConfig, BreezyPolicyConfig, BreezyPolicySelection
 from .darcs import DarcsExecutionConfig, DarcsPolicyConfig, DarcsPolicySelection
-from .discovery import discover_workspace
+from .discovery import Workspace, discover_workspace
+from .errors import IgnoreError
 from .fossil import FossilExecutionConfig, FossilPolicyConfig, FossilPolicySelection
 from .git import (
     GitNativePolicyConfig,
@@ -36,6 +39,7 @@ __all__ = [
     "BackendSelection",
     "Execution",
     "ExplicitPolicyConfig",
+    "MembershipMode",
     "PolicyConfig",
     "PolicySelection",
     "discover_policy",
@@ -66,6 +70,7 @@ ExplicitPolicyConfig: TypeAlias = (
 )
 
 
+MembershipMode: TypeAlias = Literal["rules-only", "prefer-membership", "require-membership"]
 Execution: TypeAlias = Literal["portable", "native", "prefer-native"]
 
 PolicySelection: TypeAlias = (
@@ -90,37 +95,97 @@ class AutoPolicyConfig(PolicyModel):
         Literal["auto"], Field(description="Detect the enclosing workspace scheme.")
     ] = "auto"
     execution: Annotated[
-        Execution,
-        Field(description="How to evaluate rules after detecting the scheme."),
-    ] = "portable"
+        Execution | None,
+        Field(description="Explicit rule evaluator, instead of automatic membership selection."),
+    ] = None
+    membership: Annotated[
+        MembershipMode | None,
+        Field(description="Prefer membership unless an evaluator is selected."),
+    ] = None
+
+    @model_validator(mode="after")
+    def _one_strategy(self) -> Self:
+        if self.execution is not None and self.membership is not None:
+            raise ValueError("Choose either membership or execution for automatic selection")
+        return self
 
     def select(
         self, root: PathInput = ".", *, runtime: PolicyRuntime = DEFAULT_RUNTIME
     ) -> PolicySelection:
         """Bind the detected scheme to the requested scan directory."""
         workspace = discover_workspace(root)
-        mode = f"{workspace.scheme}-{self.execution}"
-        settings: dict[str, object] = {"mode": mode}
-        if workspace.scheme == "git" and self.execution != "portable":
-            settings["allow-subdirectory"] = True
-        config = load_policy_config(settings)
-        if isinstance(config, PerforceExecutionConfig):
-            return config.select(root, runtime=runtime, rule_root=workspace.root)
-        return config.select(root, runtime=runtime)
+        if self.execution is None and self.membership != "rules-only":
+            return _select_membership(
+                workspace, root, runtime, required=self.membership == "require-membership"
+            )
+        return _select_execution(workspace, root, runtime, self.execution or "portable")
+
+
+def _select_execution(
+    workspace: Workspace, root: PathInput, runtime: PolicyRuntime, execution: Execution
+) -> PolicySelection:
+    settings: dict[str, object] = {"mode": f"{workspace.scheme}-{execution}"}
+    if workspace.scheme == "git" and execution != "portable":
+        settings["allow-subdirectory"] = True
+    config = load_policy_config(settings)
+    if isinstance(config, PerforceExecutionConfig):
+        return config.select(root, runtime=runtime, rule_root=workspace.root)
+    return config.select(root, runtime=runtime)
+
+
+def _select_membership(
+    workspace: Workspace, root: PathInput, runtime: PolicyRuntime, *, required: bool
+) -> PolicySelection:
+    scheme = workspace.scheme
+    if scheme == "git":
+        config = GitNativePolicyConfig(allow_subdirectory=True, membership_aware=True)
+    elif scheme == "perforce":
+        config = PerforcePolicyConfig(discover_client_workspace=True, membership_aware=True)
+    elif scheme == "darcs":
+        config = DarcsPolicyConfig()
+    else:
+        config = load_policy_config({"mode": scheme, "membership-aware": True})
+        assert not isinstance(config, AutoPolicyConfig)
+
+    client = config.capabilities.client
+    assert client is not None
+    fallback: Literal["client-missing", "network-disabled"] | None = None
+    if "membership_aware" in client.network_features and not runtime.allow_network:
+        fallback = "network-disabled"
+        message = "Perforce membership requires PolicyRuntime(allow_network=True)"
+    elif executable_missing(
+        client_program(runtime, client),
+        os.environ if runtime.environment is None else runtime.environment,
+    ):
+        fallback = "client-missing"
+        message = client.remedy
+    else:
+        selected = config.select(root, runtime=runtime)
+        selected.policy.membership_required = required
+        return selected
+    if required:
+        raise IgnoreError(message, operation=fallback, client=client, path=root)
+    portable = _select_execution(workspace, root, runtime, "portable")
+    return BackendSelection(mode=portable.mode, policy=portable.policy, fallback_reason=fallback)
 
 
 def discover_policy(
     root: PathInput = ".",
     *,
-    execution: Execution = "portable",
+    membership: MembershipMode | None = None,
+    execution: Execution | None = None,
     runtime: PolicyRuntime = DEFAULT_RUNTIME,
 ) -> PolicySelection:
-    """Select a policy for this folder using the nearest enclosing workspace.
+    """Select a policy for the nearest workspace, preferring tracked-file membership.
 
-    Defaults to client-free evaluation. Raises WorkspaceDiscoveryError when
-    discovery cannot select a unique scheme. Native errors propagate.
+    Choose a membership guarantee or an explicit evaluator. Rules-only uses
+    portable matching. Preferred membership reports missing clients or disabled
+    network access via fallback_reason. Client and workspace errors propagate.
+    Required membership also rejects unknown status for regular files.
     """
-    return AutoPolicyConfig(execution=execution).select(root, runtime=runtime)
+    return AutoPolicyConfig(execution=execution, membership=membership).select(
+        root, runtime=runtime
+    )
 
 
 PolicyConfig: TypeAlias = Annotated[

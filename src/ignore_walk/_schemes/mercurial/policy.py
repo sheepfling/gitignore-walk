@@ -322,6 +322,7 @@ class MercurialIgnorePolicy(IgnorePolicy):
                 diagnostics=sources.diagnostics,
                 membership=membership_value,
             )
+        self._check_membership(path, membership_value)
         return IgnoreDecision(
             path=path,
             ignored=rule is not None,

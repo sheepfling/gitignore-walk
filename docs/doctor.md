@@ -66,7 +66,38 @@ as a Perforce hint. This cannot establish a client view or find custom names.
 concrete backend. Missing or ambiguous evidence raises `WorkspaceDiscoveryError`.
 Inspect its `root` and `candidates`, or use `check_policy` with `AutoPolicyConfig()`
 for diagnostic codes `workspace-not-found` and `ambiguous-workspace`.
-Choose an explicit mode to resolve either case. Discovery never runs clients.
+Choose an explicit mode to resolve either case. Marker discovery alone never runs clients.
+
+Automatic policy selection can run installed clients. It defaults to
+`membership="prefer-membership"`. Use [the backend table](policies.md#tracked-files-and-ignore-rules)
+to see which client supplies tracking status. A missing client or disabled
+Perforce network access selects portable rules. Inspect `selection.fallback_reason`
+or the corresponding doctor diagnostic, `client-missing` or `network-disabled`.
+Only the host can authorize Perforce queries with `PolicyRuntime(allow_network=True)`.
+Invalid checkouts, broken programs and command failures propagate.
+
+```python
+from ignore_walk.diagnostics import check_policy
+from ignore_walk.selection import AutoPolicyConfig
+
+result = check_policy(".", AutoPolicyConfig(), target="README.md")
+for diagnostic in result.diagnostics:
+    print(diagnostic.code, diagnostic.message)
+if result.available:
+    print(result.decision.membership, result.decision.ignored_for_walk)
+```
+
+A client can omit a file from its status output, for example below an
+unversioned Subversion directory. Preferred mode follows the rules for that
+file and doctor reports `membership-unknown` when checking it. With
+`membership="require-membership"`, selection rejects unavailable membership
+and an unknown in-scope regular file raises `IgnoreError` during a query or
+walk. A walk can yield earlier files before it fails. Checking a directory
+does not certify its descendants.
+
+Use `membership="rules-only"` for portable rules without any client. An
+explicit `execution` selects the evaluator directly and cannot be combined
+with `membership`. A native rule query alone need not inspect tracking status.
 
 ## Choose features without probing a repository
 

@@ -548,6 +548,7 @@ class BreezyIgnorePolicy(IgnorePolicy):
                 membership=membership_value,
             )
         winning = _winning_rule(matches)
+        self._check_membership(path, membership_value)
         if winning is None:
             return IgnoreDecision(
                 path=path,

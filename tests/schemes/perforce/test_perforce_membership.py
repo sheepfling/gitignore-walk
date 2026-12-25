@@ -13,7 +13,8 @@ from pathlib import Path
 import pytest
 
 from ignore_walk import IgnoreWalker
-from ignore_walk.perforce import PerforceIgnorePolicy
+from ignore_walk.runtime import PolicyRuntime
+from ignore_walk.selection import discover_policy
 
 
 def _native_path_matches(output: str, expected: Path) -> bool:
@@ -192,11 +193,10 @@ def test_perforce_membership_matches_native_have_and_opened(
         assert "... action add" in opened
         assert _native_path_matches(where, workspace / "pending-add.tmp")
 
-        policy = PerforceIgnorePolicy(
-            workspace,
-            environment=environment,
-            membership_aware=True,
-        )
+        runtime = PolicyRuntime(environment=environment, allow_network=True)
+        policy = discover_policy(workspace, membership="require-membership", runtime=runtime).policy
+        nested = discover_policy(workspace / "cache", runtime=runtime)
+        assert list(IgnoreWalker(nested.policy).iter_files()) == [workspace / "cache/tracked.tmp"]
         names = (
             "tracked.tmp",
             "modified.txt",

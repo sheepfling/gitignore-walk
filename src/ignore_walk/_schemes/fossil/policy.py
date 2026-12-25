@@ -455,6 +455,7 @@ class FossilIgnorePolicy(IgnorePolicy):
                 membership = "versioned"
             elif path.exists():
                 membership = "unversioned"
+        self._check_membership(path, membership)
         return IgnoreDecision(
             path=path,
             ignored=pattern is not None,

@@ -39,7 +39,7 @@ def test_execution_matrix_covers_all_schemes(tmp_path: Path) -> None:
     } <= modes
 
 
-def _rules(root: Path, scheme: str) -> None:
+def _rules(root: Path, scheme: str, *, suffix: str = "tmp") -> None:
     files = {
         "git": ".gitignore",
         "mercurial": ".hgignore",
@@ -53,7 +53,9 @@ def _rules(root: Path, scheme: str) -> None:
     if scheme in files:
         path = root / files[scheme]
         path.parent.mkdir(parents=True, exist_ok=True)
-        pattern = {"mercurial": "glob:*.tmp", "darcs": r"\.tmp$"}.get(scheme, "*.tmp")
+        pattern = {"mercurial": f"glob:*.{suffix}", "darcs": rf"\.{suffix}$"}.get(
+            scheme, f"*.{suffix}"
+        )
         path.write_text(pattern + "\n", encoding="utf-8")
     (root / "hide me.tmp").touch()
     (root / "keep.md").touch()
@@ -231,6 +233,27 @@ def test_native_walk_matches_client_free_fixture(
     if client == "jj":
         assert run("jj", "--ignore-working-copy", "op", "log", "-T", "id") == before
         assert not any(p.is_relative_to(root / ".git") for p in included)
+
+    if client == "p4":
+        # Connected membership uses the disposable server in test_perforce_membership.
+        assert discover_policy(root, runtime=runtime).fallback_reason == "network-disabled"
+        return
+    tracked = root / "keep.md"
+    if client == "jj":
+        run("jj", "status")
+    else:
+        run(client, "add", tracked.name)
+    if client == "svn":
+        run("svn", "propset", "svn:ignore", "*.md", ".")
+    else:
+        _rules(root, scheme, suffix="md")
+    scratch = root / "scratch.md"
+    scratch.touch()
+    automatic = discover_policy(root, runtime=runtime)
+    assert automatic.fallback_reason is None
+    assert automatic.policy.explain(tracked).membership == "versioned"
+    files = set(IgnoreWalker(automatic.policy).iter_files())
+    assert tracked in files and scratch not in files
 
 
 @pytest.mark.parametrize(

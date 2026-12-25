@@ -55,13 +55,18 @@ preserve file formatting. An explicit `initial-excludes` replaces the defaults.
 ```toml
 [ignore]
 mode = "auto"
-execution = "prefer-native"
+membership = "prefer-membership"
 ```
 
 Pass the decoded table to `load_policy_config` and call `config.select(folder)`.
 The same configuration can select different schemes for different folders.
-Omit `execution` for portable evaluation or set it to `"native"` to require
-the client. The result reports the concrete mode, backend and any fallback.
+The default `prefer-membership` selects the [membership policy](policies.md#tracked-files-and-ignore-rules)
+for the detected scheme. Use `rules-only` for client-free evaluation or
+`require-membership` to reject unknown file status.
+
+To select a specific evaluator instead, replace `membership` with `execution`
+(`portable`, `native` or `prefer-native`). Supplying both is a configuration error.
+The result reports the concrete mode, backend and any fallback.
 Choose an explicit scheme for backend-specific settings, including exported
 Subversion properties. See [automatic selection](doctor.md#automatic-selection).
 

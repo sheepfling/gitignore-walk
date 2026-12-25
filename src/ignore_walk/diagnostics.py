@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from shutil import which
 from subprocess import TimeoutExpired
@@ -171,6 +171,16 @@ class PolicyReady:
     @property
     def diagnostics(self) -> tuple[IgnoreDiagnostic, ...]:
         """Return any nonfatal issues reported by the policy."""
+        reason = self.selection.fallback_reason
+        if reason in ("client-missing", "network-disabled"):
+            return (
+                *self.decision.diagnostics,
+                IgnoreDiagnostic(
+                    code=reason,
+                    message="Using portable rules without tracked-file membership.",
+                    source=self.selection.policy.scheme,
+                ),
+            )
         return self.decision.diagnostics
 
 
@@ -203,12 +213,32 @@ def check_policy(
     client = None
     try:
         selection = config.select(root, runtime=runtime)
-        return PolicyReady(selection=selection, decision=selection.policy.explain(target))
+        decision = selection.policy.explain(target)
+        if (
+            isinstance(config, AutoPolicyConfig)
+            and config.execution is None
+            and config.membership in (None, "prefer-membership")
+            and selection.fallback_reason is None
+            and decision.membership is None
+            and decision.reason not in ("baseline-exclusion", "built-in-exclusion")
+            and decision.path.is_file()
+        ):
+            issue = IgnoreDiagnostic(
+                code="membership-unknown",
+                message="The client did not report membership. This file follows ignore rules.",
+                source=str(decision.path),
+            )
+            decision = replace(decision, diagnostics=(*decision.diagnostics, issue))
+        return PolicyReady(selection=selection, decision=decision)
     except IgnoreError as error:
         operation = error.operation
         cause = error.__cause__
         client = error.client
-        if isinstance(cause, FileNotFoundError) and client is not None:
+        if operation in ("membership-unknown", "client-missing", "network-disabled"):
+            diagnostic = IgnoreDiagnostic(
+                code=operation, message=str(error), source=error.path, severity="error"
+            )
+        elif isinstance(cause, FileNotFoundError) and client is not None:
             diagnostic = _missing_client(client, cause.filename)
         elif isinstance(cause, TimeoutExpired):
             diagnostic = IgnoreDiagnostic(

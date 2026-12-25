@@ -36,23 +36,19 @@ from .runtime import DEFAULT_RUNTIME, PolicyRuntime
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class BackendSelection:
-    """Resolved execution mode and policy for an experimental backend."""
+    """Resolved evaluator and reason for any fallback to portable matching."""
 
     mode: str
     policy: IgnorePolicy
+    fallback_reason: Literal["client-missing", "network-disabled", "executable-missing"] | None = (
+        None
+    )
 
     @property
     def backend(self) -> str:
         """Report the actual evaluator, including after a missing-client fallback."""
         kind = "native" if self.policy.capabilities.matching == "native" else "portable"
         return f"{self.policy.scheme}-{kind}"
-
-    @property
-    def fallback_reason(self) -> Literal["executable-missing"] | None:
-        """Identify a requested client that was unavailable at selection time."""
-        if self.mode.endswith("-prefer-native") and self.policy.capabilities.matching == "local":
-            return "executable-missing"
-        return None
 
 
 class ExecutionModel(PolicyModel):
@@ -65,7 +61,7 @@ class ExecutionModel(PolicyModel):
     ] = None
 
 
-def _program(runtime: PolicyRuntime, client: ClientRequirement) -> str:
+def client_program(runtime: PolicyRuntime, client: ClientRequirement) -> str:
     # ClientRequirement.option names the trusted PolicyRuntime field used for
     # launch. Windows CreateProcess errors can omit the attempted filename.
     return executable_path(getattr(runtime, client.option), client.option)
@@ -87,13 +83,13 @@ def select_execution(
             and error.client is not None
             and isinstance(error.__cause__, FileNotFoundError)
             and executable_missing(
-                _program(runtime, error.client),
+                client_program(runtime, error.client),
                 os.environ if runtime.environment is None else runtime.environment,
                 error.__cause__,
             )
         ):
             raise
-        policy = portable()
+        return BackendSelection(mode=mode, policy=portable(), fallback_reason="executable-missing")
     return BackendSelection(mode=mode, policy=policy)
 
 
@@ -225,7 +221,7 @@ class NativePolicy(ScopedPolicy):
         client = self.capabilities.client
         assert client is not None
         self._client = client
-        self._executable = _program(runtime, client)
+        self._executable = client_program(runtime, client)
         if os.path.dirname(self._executable):
             self._executable = os.path.abspath(self._executable)
         self._timeout = timeout

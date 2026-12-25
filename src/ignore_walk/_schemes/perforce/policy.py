@@ -906,6 +906,7 @@ class PerforceIgnorePolicy(IgnorePolicy):
                 membership=membership,
             )
         ignored = rule is not None and not rule.negated
+        self._check_membership(path, membership)
         return IgnoreDecision(
             path=path,
             ignored=ignored,
