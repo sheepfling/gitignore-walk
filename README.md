@@ -20,39 +20,40 @@ Version 0.0.3 changes the public API. See [Migrating from 0.0.2](CHANGELOG.md#mo
 
 ## Choose a matching policy
 
-Git is the primary supported backend. The other eight are experimental.
-For `.gitignore` files in any directory, use `GitPortablePolicy`. To apply the
-user's Git configuration in a checkout, use `GitNativePolicy`.
+All nine backends offer portable and native matching. Git is the primary
+supported backend. The other eight are experimental.
 
-All nine schemes offer `-portable`, `-native` and `-prefer-native` modes.
-Use `load_policy_config({"mode": "mercurial-native"})` to select one by name.
-Portable modes run without a VCS executable. Some need exported settings to
-match a configured workspace. [Compare the modes](docs/policies.md#who-evaluates-the-rules)
-before choosing one for a scan.
+- **Portable** reads local rules without running a VCS client. Some settings,
+  such as Subversion directory properties, must be supplied separately.
+- **Native** asks the installed client to evaluate rules or list files in a
+  workspace. All native modes except Perforce require a workspace.
+- **Prefer native** uses portable matching only if the executable is missing.
 
-The table lists requirements for these policies. A workspace is a checkout or working tree.
-Membership checks tell you whether a file is under version control. Each policy
-links to its import and an example.
+Append the execution mode to the backend name. For example, choose
+`mercurial-portable`, `mercurial-native` or `mercurial-prefer-native` in
+[configuration](docs/configuration.md#choose-an-execution-mode).
 
-| Policy                                                    | Required client | Workspace required | Optional features                                |
-| --------------------------------------------------------- | --------------- | ------------------ | ------------------------------------------------ |
-| [`GitPortablePolicy`](docs/policies.md#git)               | None            | No                 | —                                                |
-| [`GitNativePolicy`](docs/policies.md#git-native-matching) | `git`           | Yes                | —                                                |
-| [`MercurialIgnorePolicy`](docs/policies.md#mercurial)     | None            | No                 | `hg` for configuration and membership            |
-| [`SubversionIgnorePolicy`](docs/policies.md#subversion)   | `svn`           | Yes                | Membership                                       |
-| [`PerforceIgnorePolicy`](docs/policies.md#perforce)       | None            | No                 | `p4` for configuration and workspace queries     |
-| [`FossilIgnorePolicy`](docs/policies.md#fossil)           | `fossil`        | Yes                | Membership requires Fossil JSON support          |
-| [`BreezyIgnorePolicy`](docs/policies.md#breezy)           | `brz`           | Yes                | Membership                                       |
-| [`DarcsBoringPolicy`](docs/policies.md#darcs)             | `darcs`         | Yes                | —                                                |
-| [`SaplingIgnorePolicy`](docs/policies.md#sapling-example) | None            | Yes                | `sl` for membership, `git` for Git configuration |
-| [`JujutsuIgnorePolicy`](docs/policies.md#jujutsu-example) | None            | Yes                | `jj` for membership, `git` for Git configuration |
+In Python, import the policy you need from the backend module. Git names
+both classes after their execution modes. Other backends reuse a class
+that already implements a mode. For example, `MercurialIgnorePolicy` from
+`gitignore_walk.mercurial` reads local rules by default.
 
-- Fossil also requires Python's `sqlite3` module.
-- Perforce reads local P4IGNORE rules without a client. Connected workspace,
-  client-view and membership queries require server access. When selecting from
-  configuration, pass [`PolicyRuntime(allow_network=True)`](docs/configuration.md#trusted-runtime-settings).
-- Sapling and Jujutsu support Git ignore syntax. Sapling reads Git configuration
-  only in Git storage mode.
+| Backend                                     | Portable policy            | Native policy            | Native client |
+| ------------------------------------------- | -------------------------- | ------------------------ | ------------- |
+| [Git](docs/policies.md#git)                 | `GitPortablePolicy`        | `GitNativePolicy`        | `git`         |
+| [Mercurial](docs/policies.md#mercurial)     | `MercurialIgnorePolicy`    | `MercurialNativePolicy`  | `hg`          |
+| [Subversion](docs/policies.md#subversion)   | `SubversionPortablePolicy` | `SubversionNativePolicy` | `svn`         |
+| [Perforce](docs/policies.md#perforce)       | `PerforceIgnorePolicy`     | `PerforceNativePolicy`   | `p4`          |
+| [Fossil](docs/policies.md#fossil)           | `FossilPortablePolicy`     | `FossilNativePolicy`     | `fossil`      |
+| [Breezy](docs/policies.md#breezy)           | `BreezyPortablePolicy`     | `BreezyNativePolicy`     | `brz`         |
+| [Darcs](docs/policies.md#darcs)             | `DarcsPortablePolicy`      | `DarcsBoringPolicy`      | `darcs`       |
+| [Sapling](docs/policies.md#sapling-example) | `SaplingIgnorePolicy`      | `SaplingNativePolicy`    | `sl`          |
+| [Jujutsu](docs/policies.md#jujutsu-example) | `JujutsuIgnorePolicy`      | `JujutsuNativePolicy`    | `jj`          |
+
+Sapling and Jujutsu require a workspace in both modes. Fossil uses Python's
+`sqlite3` module. For optional client configuration and tracked-file checks,
+see [backend-specific policies](docs/policies.md#choosing-between-rules-and-inventory).
+Connected Perforce queries require [network access](docs/configuration.md#trusted-runtime-settings).
 
 ## Quick start
 
