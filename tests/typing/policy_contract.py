@@ -8,7 +8,7 @@ from pathlib import Path
 
 from typing_extensions import assert_type
 
-from gitignore_walk import IgnoreDecision, IgnoreDiagnostic, IgnorePolicy, IgnoreWalker
+from ignore_walk import IgnoreDecision, IgnoreDiagnostic, IgnorePolicy, IgnoreWalker
 
 
 class ExamplePolicy(IgnorePolicy):
@@ -47,7 +47,7 @@ class ExamplePolicy(IgnorePolicy):
 def check_neutral_policy_contract(root: Path) -> None:
     """Check an implementation can consume the shared contract without Git-specific types."""
     policy: IgnorePolicy = ExamplePolicy(root)
-    assert_type(IgnoreWalker(root, policy=policy), IgnoreWalker)
+    assert_type(IgnoreWalker(policy), IgnoreWalker)
     assert_type(policy.scheme, str)
     diagnostic = IgnoreDiagnostic(code="incomplete-source", message="Source unavailable")
     assert_type(diagnostic, IgnoreDiagnostic)

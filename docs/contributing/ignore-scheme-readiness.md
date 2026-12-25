@@ -1,8 +1,8 @@
-# Preparing another ignore scheme
+# Adding or promoting an ignore backend
 
-This project currently supports Git ignore rules only. This note records the extension boundary and
-the evidence needed before adding another VCS format. It does not claim compatibility with another
-VCS and does not add a runtime plugin API.
+Git is the primary backend. The other eight schemes are experimental. Check the
+[backend guide](../policies.md) for supported behavior and the
+[native fixtures](../../tests/oracles/) for the tested client profiles.
 
 ## Keep four responsibilities separate
 
@@ -16,23 +16,16 @@ VCS and does not add a runtime plugin API.
 4. **Traversal** decides which entries to return and whether an ignored directory can be pruned
    without hiding an included descendant.
 
-Implement a new scheme as a policy and a tagged config/selection variant. Keep its matcher and config
-types scheme-specific. Extend the exhaustive config switch, exports, typing contract, and behavior
-tests together. `IgnorePolicy` is the built-in walker boundary, not a third-party policy plugin
-promise.
+Place source discovery, matching, native adapters and the policy under
+`src/ignore_walk/_schemes/<scheme>/`. Expose the policy, configuration model,
+selection record and errors from the public scheme module. Derive scheme errors
+from `IgnoreError`. Use a unique `mode` for each configuration and update both unions
+in `selection.py` and their typing tests. Keep trusted settings in `PolicyRuntime`.
 
-Built-in implementations are grouped under `src/gitignore_walk/_schemes/<scheme>/`. Shared policy
-contracts, selection, and traversal stay directly under `src/gitignore_walk/`. Keep scheme-specific
-parsers, source discovery, native adapters, and policy code inside their scheme package. For Git,
-`native.py` and `portable.py` are the execution backends; the `_ignore_*` and `_patterns.py` modules
-hold Git-dialect parsing and types. Selection remains an explicit typed union and exhaustive switch;
-it is not a dynamic registration mechanism.
-
-`IgnoreDecision.ignored` answers only whether the scheme's ignore rules match. It does not say whether
-the path is already versioned, whether an add command would accept it, or whether traversal can skip
-its subtree. Preserve provenance where available (`scheme`, `source`, line or property, scope,
-reason); report incomplete discovery with diagnostics. Keep traversal pruning as a separate,
-conservative policy capability.
+Keep scheme imports out of the walker. A policy supplies its root and controls
+workspace boundaries. A rule match alone cannot tell the walker whether a file is
+versioned or whether it can safely prune a directory. Preserve rule provenance where
+available and report incomplete discovery through diagnostics.
 
 ## Conformance evidence required
 
@@ -53,15 +46,17 @@ Build focused fixtures for at least:
 - safe pruning, including ignored parents whose descendants can be included;
 - native and portable backends, with unsupported syntax or behavior made explicit.
 
-Add scheme-specific edge cases from that VCS's own documentation and client behavior. For example,
-Mercurial include/subinclude scoping and regex/glob modes, SVN inherited directory properties,
-Perforce's configured ignore-file list, and TFVC nested `.tfignore` rules each require distinct
-discovery and traversal fixtures; they should not be assumed to behave like Git negation.
+Keep backend tests in `tests/schemes/<scheme>/`, shared behavior tests in `tests/`,
+and native inputs and reviewed expectations in `tests/oracles/`. Follow the
+[fixture workflow](../validation.md#native-fixtures-and-generated-output).
 
-## Current research checkpoint
+## Before promoting an experimental backend
 
-The November 7, 2026 research checkpoint exercised seven native Git probes on Git 2.47.3/Linux. It
-confirmed parent blocking versus contents-only exceptions, recursive `**/` behavior, last-match
-precedence, and the difference between ordinary tracked-file handling and `--no-index` ignore-rule
-matching. These probe results describe Git itself; they are not tests of this library. No non-Git VCS
-client was exercised, so future support still needs native conformance evidence.
+- Name the supported client versions and platforms. Publish skips, limitations and
+  known differences in the backend guide alongside the evidence for each profile.
+- Verify discovery, matching, membership and traversal independently. Check both walk
+  orders and prove that pruning preserves included descendants.
+- Exercise missing clients and malformed configuration through the
+  [workspace doctor](../doctor.md). Verify selection and configuration round trips.
+- Run [local and hosted checks](../validation.md) on the release commit, including
+  the native workflow. Review skipped cases before expanding the support claim.

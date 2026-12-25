@@ -1,0 +1,679 @@
+{
+  "schema_version": 1,
+  "source": "vcs-ignore-implementation-research.zip:fixtures/non_git_contract.json",
+  "case_defaults": {"profile": "hg", "evidence_status": "native-observed"},
+  "cases": [
+    {
+      "id": "hg.default-regex",
+      "dimension": "matching",
+      "setup": {"files": {".hgignore": "\\.tmp$\n"}},
+      "query": "a/b.tmp",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.glob-case-sensitive",
+      "dimension": "path-case",
+      "setup": {"files": {".hgignore": "syntax: glob\nMixed.TMP\n"}},
+      "query": "mixed.tmp",
+      "expected_candidate": false,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.glob-undecodable-byte-pattern",
+      "dimension": "path-encoding",
+      "setup": {"files": {}, "files_bytes_hex": {".hgignore": "73796e7461783a20676c6f620a626164ff2e746d700a"}},
+      "query": "bad\udcff.tmp",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.inline-comment",
+      "dimension": "lexing",
+      "setup": {"files": {".hgignore": "syntax: glob\n*.tmp # comment\n"}},
+      "query": "a.tmp",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.escaped-hash",
+      "dimension": "lexing",
+      "setup": {"files": {".hgignore": "syntax: glob\nfoo\\#bar\n"}},
+      "query": "foo#bar",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.trailing-tab",
+      "dimension": "whitespace-and-escapes",
+      "setup": {"files": {".hgignore": "syntax: glob\nfoo\t\n"}},
+      "query": "foo",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.glob-trailing-spaces-are-trimmed",
+      "dimension": "whitespace-and-escapes",
+      "setup": {"files": {".hgignore": "syntax: glob\nfoo   \n"}},
+      "query": "foo",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.regexp-trailing-spaces-are-significant",
+      "dimension": "whitespace-and-escapes",
+      "setup": {"files": {".hgignore": "^foo   $\n"}},
+      "query": "foo   ",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.crlf-line-endings",
+      "dimension": "byte-line-boundaries",
+      "setup": {"files": {".hgignore": "syntax: glob\r\n*.tmp\r\n"}},
+      "query": "a.tmp",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.utf8-bom-before-regexp",
+      "dimension": "byte-line-boundaries",
+      "setup": {"files": {".hgignore": "\ufeff.*\\.tmp$\n"}},
+      "query": "a.tmp",
+      "expected_candidate": false,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.glob-escaped-trailing-space",
+      "dimension": "whitespace-and-escapes",
+      "setup": {"files": {".hgignore": "syntax: glob\nfoo\\ \n"}},
+      "query": "foo ",
+      "expected_candidate": false,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.leading-space",
+      "dimension": "whitespace-and-escapes",
+      "setup": {"files": {".hgignore": "syntax: glob\n foo\n"}},
+      "query": "foo",
+      "expected_candidate": false,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.no-negation",
+      "dimension": "lexing",
+      "setup": {"files": {".hgignore": "syntax: glob\n*.tmp\n!keep.tmp\n"}},
+      "query": "keep.tmp",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.rootglob-scope",
+      "dimension": "scope",
+      "setup": {"files": {".hgignore": "syntax: rootglob\nconfig/*.local\n"}},
+      "query": "other/config/x.local",
+      "expected_candidate": false,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.include-no-rebase",
+      "dimension": "source-inclusion",
+      "setup": {"files": {".hgignore": "include:config/rules\n", "config/rules": "syntax: glob\nbuild/file\n"}},
+      "query": "build/file",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.include-current-root-not-source-dir",
+      "dimension": "source-inclusion",
+      "setup": {"files": {".hgignore": "include:config/rules\n", "config/rules": "syntax: rootglob\nbuild/file\n"}},
+      "query": "build/file",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.nested-subinclude-from-included-source",
+      "dimension": "source-discovery",
+      "setup": {
+        "files": {
+          ".hgignore": "include:config/rules.ignore\n",
+          "config/rules.ignore": "subinclude:nested.ignore\n",
+          "config/nested.ignore": "syntax: glob\nconfig.tmp\n"
+        }
+      },
+      "query": "config/config.tmp",
+      "expected_candidate": null,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.subinclude-rebases",
+      "dimension": "source-inclusion",
+      "setup": {"files": {".hgignore": "subinclude:pkg/rules\n", "pkg/rules": "rootglob:build/*\n"}},
+      "query": "pkg/build/file",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.subinclude-does-not-escape",
+      "dimension": "source-inclusion",
+      "setup": {"files": {".hgignore": "subinclude:pkg/.hgignore\n", "pkg/.hgignore": "syntax: glob\n../build/file\n"}},
+      "query": "build/file",
+      "expected_candidate": false,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.nested-file-not-autoloaded",
+      "dimension": "scope",
+      "setup": {"files": {".hgignore": "syntax: rootglob\na.tmp\n"}},
+      "query": "pkg/a.tmp",
+      "expected_candidate": false,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.included-syntax-resets",
+      "dimension": "source-inclusion",
+      "setup": {"files": {".hgignore": "syntax: glob\ninclude:rules\n", "rules": "syntax: regexp\n.*\\.tmp$\n"}},
+      "query": "a.tmp",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.brace-alternation",
+      "dimension": "glob-extensions",
+      "setup": {"files": {".hgignore": "syntax: glob\n*.{py,txt}\n"}},
+      "query": "a.py",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.embedded-double-star",
+      "dimension": "glob-extensions",
+      "setup": {"files": {".hgignore": "syntax: glob\ntest/**.txt\n"}},
+      "query": "test/deep/a.txt",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.question-crosses-separator-source-profile",
+      "dimension": "glob-extensions",
+      "setup": {"files": {".hgignore": "syntax: glob\na?b\n"}},
+      "query": "a/b",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.unclosed-bracket",
+      "dimension": "glob-extensions",
+      "setup": {"files": {".hgignore": "syntax: glob\nfile[\n"}},
+      "query": "file[",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.parent-match",
+      "dimension": "directory-matching",
+      "setup": {"files": {".hgignore": "^cache$\n"}},
+      "query": "cache/file",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.config-extra-files",
+      "dimension": "configuration",
+      "setup": {
+        "files": {"<home>/work.ignore": "syntax: glob\n*.tmp\n"},
+        "config": {"ui.ignore.work": "<home>/work.ignore"}
+      },
+      "query": "a.tmp",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.config-discovery-named-ignore-entries",
+      "dimension": "configuration",
+      "setup": {
+        "files": {"<home>/first.ignore": "^shared\\.tmp$\n", "<home>/second.ignore": "^shared\\.tmp$\n"},
+        "config": {"ui.ignore.first": "<home>/first.ignore", "ui.ignore.second": "<home>/second.ignore"}
+      },
+      "query": "shared.tmp",
+      "expected_candidate": true,
+      "native_status": "captured",
+      "policy_mode": "client-config"
+    },
+    {
+      "id": "hg.config-discovery-repository-config",
+      "dimension": "configuration",
+      "setup": {
+        "files": {".hg/hgrc": "[ui]\nignore.workspace = workspace.ignore\n", "workspace.ignore": "^workspace\\.tmp$\n"}
+      },
+      "query": "workspace.tmp",
+      "expected_candidate": true,
+      "native_status": "captured",
+      "policy_mode": "client-config"
+    },
+    {
+      "id": "hg.config-discovery-home-relative-path",
+      "dimension": "configuration",
+      "setup": {
+        "files": {"<home>/.project-ignore": "^home\\.tmp$\n"},
+        "config": {"ui.ignore.home": "~/.project-ignore"}
+      },
+      "query": "home.tmp",
+      "expected_candidate": true,
+      "native_status": "captured",
+      "policy_mode": "client-config"
+    },
+    {
+      "id": "hg.config-discovery-environment-variable-path",
+      "dimension": "configuration",
+      "setup": {
+        "files": {"<home>/environment.ignore": "syntax: glob\nenvironment.tmp\n"},
+        "config_by_os": {
+          "posix": {"ui.ignore.environment": "$HG_ORACLE_IGNORE_FILE"},
+          "nt": {"ui.ignore.environment": "%HG_ORACLE_IGNORE_FILE%"}
+        },
+        "environment": {"HG_ORACLE_IGNORE_FILE": "<home>/environment.ignore"}
+      },
+      "query": "environment.tmp",
+      "expected_candidate": true,
+      "native_status": "captured",
+      "policy_mode": "client-config"
+    },
+    {
+      "id": "hg.config-discovery-included-hgrc",
+      "dimension": "configuration",
+      "setup": {
+        "files": {
+          ".hg/hgrc": "%include <home>/ignore-config.rc\n",
+          "<home>/ignore-config.rc": "[ui]\nignore.included = <home>/included.ignore\n",
+          "<home>/included.ignore": "^included\\.tmp$\n"
+        }
+      },
+      "query": "included.tmp",
+      "expected_candidate": true,
+      "native_status": "captured",
+      "policy_mode": "client-config"
+    },
+    {
+      "id": "hg.invalid-syntax-warning",
+      "dimension": "diagnostics",
+      "setup": {"files": {".hgignore": "syntax: nonsense\n.*\\.tmp$\n"}},
+      "query": "a.tmp",
+      "expected_candidate": {"ignored": true, "diagnostic": "invalid syntax; previous syntax retained"},
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.regex-inline-flags-newline",
+      "dimension": "regex-extensions",
+      "setup": {"files": {".hgignore": "(?s)^a.*b$\n"}},
+      "query": "a\nb",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.regex-unanchored-search",
+      "dimension": "regex-extensions",
+      "setup": {"files": {".hgignore": "foo\n"}},
+      "query": "xfooy",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.regex-start-anchor",
+      "dimension": "regex-extensions",
+      "setup": {"files": {".hgignore": "^foo\n"}},
+      "query": "x/foo",
+      "expected_candidate": false,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.regex-scoped-inline-flags",
+      "dimension": "regex-extensions",
+      "setup": {"files": {".hgignore": "(?i-m:foo)\n"}},
+      "query": "FOO",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.regex-ascii-inline-flag",
+      "dimension": "regex-extensions",
+      "setup": {"files": {".hgignore": "(?a)^\\w+$\n"}},
+      "query": "\u00e9",
+      "expected_candidate": false
+    },
+    {
+      "id": "hg.regex-locale-inline-flag",
+      "dimension": "regex-extensions",
+      "setup": {"files": {".hgignore": "(?L)^\\w+$\n"}},
+      "query": "\u00e9",
+      "expected_candidate": false,
+      "expected_candidate_by_os": {"nt": true}
+    },
+    {
+      "id": "hg.regex-verbose-inline-flag",
+      "dimension": "regex-extensions",
+      "setup": {"files": {".hgignore": "(?x)^ f o o $ # trailing regex comment\n"}},
+      "query": "foo",
+      "expected_candidate": true
+    },
+    {
+      "id": "hg.regex-positive-lookahead",
+      "dimension": "regex-extensions",
+      "setup": {"files": {".hgignore": "foo(?=bar)\n"}},
+      "query": "foobar",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.regex-negative-lookahead-rejects",
+      "dimension": "regex-extensions",
+      "setup": {"files": {".hgignore": "foo(?!bar)\n"}},
+      "query": "foobar",
+      "expected_candidate": false,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.regex-negative-lookahead-matches",
+      "dimension": "regex-extensions",
+      "setup": {"files": {".hgignore": "foo(?!bar)\n"}},
+      "query": "foobaz",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.regex-backreference-matches",
+      "dimension": "regex-extensions",
+      "setup": {"files": {".hgignore": "^(a+)-\\1$\n"}},
+      "query": "aa-aa",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.regex-backreference-rejects",
+      "dimension": "regex-extensions",
+      "setup": {"files": {".hgignore": "^(a+)-\\1$\n"}},
+      "query": "aa-ab",
+      "expected_candidate": false,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.regex-word-boundary",
+      "dimension": "regex-extensions",
+      "setup": {"files": {".hgignore": "\\bfoo\\b\n"}},
+      "query": "foo/bar",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.regex-lookbehind",
+      "dimension": "regex-extensions",
+      "setup": {"files": {".hgignore": "(?<=/)foo\n"}},
+      "query": "dir/foo",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.include-cycle",
+      "dimension": "source-inclusion",
+      "setup": {"files": {".hgignore": "include:cycle\n", "cycle": "include:cycle\n"}},
+      "query": "x",
+      "expected_candidate": {"library_error": "include cycle"},
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.glob-escaped-star",
+      "dimension": "glob-extensions",
+      "setup": {"files": {".hgignore": "syntax: glob\nliteral\\*.tmp\n"}},
+      "query": "literal*.tmp",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.glob-character-class",
+      "dimension": "glob-extensions",
+      "setup": {"files": {".hgignore": "syntax: glob\n[!a].tmp\n"}},
+      "query": "b.tmp",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.glob-character-class-rejects",
+      "dimension": "glob-extensions",
+      "setup": {"files": {".hgignore": "syntax: glob\n[!a].tmp\n"}},
+      "query": "a.tmp",
+      "expected_candidate": false,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.even-backslash-comment",
+      "dimension": "whitespace-and-escapes",
+      "setup": {"files": {".hgignore": "syntax: glob\nfoo\\\\#bar\n"}},
+      "query": "foo#bar",
+      "expected_candidate": false,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.odd-backslash-comment",
+      "dimension": "whitespace-and-escapes",
+      "setup": {"files": {".hgignore": "syntax: glob\nfoo\\\\\\#bar\n"}},
+      "query": "foo\\#bar",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.configured-ignore-source-order",
+      "dimension": "configuration",
+      "setup": {
+        "files": {"<home>/first.ignore": "shared\\.tmp$\n", "<home>/second.ignore": "shared\\.tmp$\n"},
+        "config": {"ui.ignore.first": "<home>/first.ignore", "ui.ignore.second": "<home>/second.ignore"}
+      },
+      "query": "shared.tmp",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.workspace-ignore-precedes-configured-source",
+      "dimension": "configuration-precedence",
+      "setup": {
+        "files": {".hgignore": "shared\\.tmp$\n", "<home>/extra.ignore": "shared\\.tmp$\n"},
+        "config": {"ui.ignore.extra": "<home>/extra.ignore"}
+      },
+      "query": "shared.tmp",
+      "expected_candidate": true,
+      "native_status": "captured",
+      "policy_mode": "client-config"
+    },
+    {
+      "id": "hg.default-config-source-precedence",
+      "dimension": "configuration-precedence",
+      "setup": {
+        "use_default_config": true,
+        "files": {
+          ".hgignore": "syntax: glob\ncommon.tmp\n",
+          ".hg/hgrc": "[ui]\nignore.repository = repository.ignore\n",
+          "<home>/.hgrc": "[ui]\nignore.user = user.ignore\n",
+          "<home>/Mercurial.ini": "[ui]\nignore.user = user.ignore\n",
+          "user.ignore": "syntax: glob\ncommon.tmp\n",
+          "repository.ignore": "syntax: glob\ncommon.tmp\n"
+        }
+      },
+      "query": "common.tmp",
+      "expected_candidate": true,
+      "native_status": "captured",
+      "policy_mode": "client-config"
+    },
+    {
+      "id": "hg.glob-unicode-normalization-is-significant",
+      "dimension": "path-normalization",
+      "setup": {"files": {".hgignore": "syntax: glob\ncaf\u00e9.tmp\n"}},
+      "query": "cafe\u0301.tmp",
+      "expected_candidate": false,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.include-symlink-outside-workspace",
+      "dimension": "source-discovery",
+      "setup": {
+        "files": {".hgignore": "include:external.ignore\n"},
+        "outside_files": {".oracle-outside/external.ignore": "syntax: glob\n*.tmp\n"},
+        "symlinks": {"external.ignore": "../.oracle-outside/external.ignore"}
+      },
+      "query": "a.tmp",
+      "expected_candidate": true,
+      "expected_candidate_by_os": {"nt": false},
+      "native_status": "captured",
+      "expected_policy_source_outside_workspace": true,
+      "expected_policy_scope": ".",
+      "expected_policy_discovery_complete_by_os": {"nt": false},
+      "expected_policy_diagnostics_by_os": {"nt": ["source-unavailable"]}
+    },
+    {
+      "id": "hg.include-through-symlinked-directory",
+      "dimension": "source-discovery",
+      "setup": {
+        "files": {".hgignore": "include:alias/rules.ignore\n"},
+        "outside_files": {".oracle-outside/rules.ignore": "syntax: glob\n*.tmp\n"},
+        "symlinks": {"alias": "../.oracle-outside"}
+      },
+      "query": "file.tmp",
+      "expected_candidate": true,
+      "expected_candidate_by_os": {"nt": false},
+      "native_status": "captured",
+      "expected_policy_discovery_complete_by_os": {"nt": false},
+      "expected_policy_diagnostics_by_os": {"nt": ["source-unavailable"]}
+    },
+    {
+      "id": "hg.include-dangling-symlink-source",
+      "dimension": "source-discovery",
+      "setup": {"files": {".hgignore": "include:alias/rules.ignore\n"}, "symlinks": {"alias": "../.oracle-missing"}},
+      "query": "file.tmp",
+      "expected_candidate": false,
+      "expected_policy_discovery_complete": false,
+      "expected_policy_diagnostics": ["source-unavailable"],
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.include-symlink-loop",
+      "dimension": "source-discovery",
+      "setup": {"files": {".hgignore": "include:loop/rules.ignore\n"}, "symlinks": {"loop": "loop"}},
+      "query": "a.tmp",
+      "expected_candidate": false,
+      "expected_policy_discovery_complete": false,
+      "expected_policy_diagnostics": ["source-unavailable"],
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.include-missing-source",
+      "dimension": "source-discovery",
+      "setup": {"files": {".hgignore": "include:missing.ignore\n"}},
+      "query": "x.tmp",
+      "expected_candidate": false,
+      "native_status": "captured",
+      "expected_policy_discovery_complete": false,
+      "expected_policy_diagnostics": ["source-unavailable"]
+    },
+    {
+      "id": "hg.subinclude-missing-source",
+      "dimension": "source-discovery",
+      "setup": {"files": {".hgignore": "subinclude:missing/rules\n"}},
+      "query": "missing/x.tmp",
+      "expected_candidate": false,
+      "native_status": "captured",
+      "expected_policy_discovery_complete": false,
+      "expected_policy_diagnostics": ["source-unavailable"]
+    },
+    {
+      "id": "hg.configured-ignore-missing-source",
+      "dimension": "source-discovery",
+      "setup": {"files": {}, "config": {"ui.ignore.missing": "does-not-exist.ignore"}},
+      "query": "x.tmp",
+      "expected_candidate": false,
+      "native_status": "captured",
+      "expected_policy_discovery_complete": false,
+      "expected_policy_diagnostics": ["source-unavailable"]
+    },
+    {
+      "id": "hg.include-unreadable-source",
+      "dimension": "source-discovery",
+      "setup": {
+        "files": {".hgignore": "include:rules.ignore\n", "rules.ignore": "syntax: glob\n*.tmp\n"},
+        "file_modes": {"rules.ignore": 0}
+      },
+      "query": "a.tmp",
+      "expected_candidate": false,
+      "native_status": "captured",
+      "expected_policy_discovery_complete": false,
+      "expected_policy_diagnostics": ["source-unavailable"]
+    },
+    {
+      "id": "hg.regex-ascii-word-class",
+      "dimension": "regex-byte-semantics",
+      "setup": {"files": {".hgignore": "^\\w+$\n"}},
+      "query": "ascii_12",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.regex-unicode-word-class-is-byte-oriented",
+      "dimension": "regex-byte-semantics",
+      "setup": {"files": {".hgignore": "^\\w+$\n"}},
+      "query": "\u00e9",
+      "expected_candidate": false,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.regex-unicode-digit-class-is-byte-oriented",
+      "dimension": "regex-byte-semantics",
+      "setup": {"files": {".hgignore": "^\\d+$\n", "\u0661": "untracked candidate\n"}},
+      "query": "\u0661",
+      "native_observation_fallback": "status-membership",
+      "native_observation_fallback_known_unknown_paths": [".hgignore"],
+      "expected_candidate": false,
+      "expected_candidate_by_os": {"nt": false},
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.regex-unicode-ignorecase-is-byte-oriented",
+      "dimension": "regex-byte-semantics",
+      "setup": {"files": {".hgignore": "(?i)^\u00e9$\n"}},
+      "query": "\u00c9",
+      "expected_candidate": false,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.regex-unicode-literal-matches-utf8-bytes",
+      "dimension": "regex-byte-semantics",
+      "setup": {"files": {".hgignore": "^\u00e9$\n"}},
+      "query": "\u00e9",
+      "expected_candidate": true,
+      "expected_candidate_by_os": {"nt": false},
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.regex-ascii-ignorecase",
+      "dimension": "regex-byte-semantics",
+      "setup": {"files": {".hgignore": "(?i)^foo$\n"}},
+      "query": "FOO",
+      "expected_candidate": true,
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.glob-one-character-matches-one-byte",
+      "dimension": "glob-byte-semantics",
+      "setup": {"files": {".hgignore": "syntax: glob\n?\n"}},
+      "query": "\u00e9",
+      "expected_candidate": false,
+      "expected_candidate_by_os": {"nt": true},
+      "native_status": "captured"
+    },
+    {
+      "id": "hg.glob-two-characters-match-two-byte-utf8-path",
+      "dimension": "glob-byte-semantics",
+      "setup": {"files": {".hgignore": "syntax: glob\n??\n"}},
+      "query": "\u00e9",
+      "expected_candidate": true,
+      "expected_candidate_by_os": {"nt": false},
+      "native_status": "captured"
+    }
+  ]
+}

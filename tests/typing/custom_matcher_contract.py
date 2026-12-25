@@ -8,7 +8,7 @@ from pathlib import Path
 
 from typing_extensions import assert_type
 
-from gitignore_walk import GitIgnoreMatch, GitIgnoreMatcher, GitIgnorePolicy
+from ignore_walk.git import GitIgnoreMatch, GitIgnoreMatcher, GitPortablePolicy
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,4 +57,4 @@ def check_custom_matcher_contract(root: Path) -> None:
     )
     assert_type(match, GitIgnoreMatch | None)
 
-    GitIgnorePolicy(root, matcher=custom_matcher)
+    GitPortablePolicy(root, matcher=custom_matcher)

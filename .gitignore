@@ -9,7 +9,7 @@ dist/
 .pytest-tmp/
 .test-tmp/
 .ruff_cache/
-.uv-cache-gitignorewalk/
+.uv-cache-ignorewalk/
 .coverage
 .local/
 .tmp/
@@ -17,6 +17,9 @@ dist/
 tmp/
 temp/
 .rumdl_cache/
+# Native captures stay local. Only cases and reviewed expectations belong in Git.
+tests/oracles/*/results/
+tests/oracles/*/*.local*.json
 
 # macOS metadata
 .DS_Store

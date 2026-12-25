@@ -1,47 +1,118 @@
-# gitignore-walk
+# ignore-walk
 
-**Evaluate Git-ignore rules, explain matching decisions, and traverse directory trees from Python.**
+`ignore-walk` walks a directory tree and filters files using version control
+ignore rules. Automatic discovery keeps tracked files when the client reports
+their status, even inside ignored directories. Untracked files follow the rules.
+You can also list ignored files or ask which rule matched a path.
 
-`gitignore-walk` is a Python 3.10+ library for tools that need predictable, inspectable file
-discovery. It supports nested `.gitignore` rules, batch matching, rule provenance, and directory
-traversal with optional ignore filtering.
+The same walker supports Git, Mercurial, Subversion, Perforce, Fossil,
+Breezy, Darcs, Sapling and Jujutsu.
 
-Two policies let applications choose whether to use the bundled evaluator or Git itself:
+## Installation
 
-- **`GitIgnorePolicy` — Portable Python.** A bundled Git-ignore parser and matcher with no
-  third-party runtime dependencies. Works without launching Git, even outside a repository.
-- **`GitStandardPolicy` — Git-native.** Delegates matching to Git itself, respecting configured
-  global excludes, repository configuration, and Git-specific behavior.
+The package requires Python 3.10 or newer. Installing it with pip also installs
+Pydantic (`>=2.10,<3`), the only direct Python dependency.
 
-Both work with `IgnoreWalker`; choose the policy that fits the application's configuration needs.
+All backends ship in one wheel. There are no backend-specific pip extras.
+Install any required command-line clients separately.
 
-The shared API uses scheme-neutral names: `IgnorePolicy`, `IgnoreWalker`, `IgnoreDecision`,
-`IgnoreTrace`, `IgnoreTraceMatch`, and `IgnoreWalkEntry`. Git-specific behavior stays in policies
-such as `GitIgnorePolicy` and `GitStandardPolicy`.
+To try this checkout, run `python -m pip install .` from the repository root.
+After 0.0.3 is published, install it from PyPI with
+`python -m pip install ignore-walk==0.0.3`.
 
-This release supports Git ignore rules only; Mercurial's `.hgignore` and other VCS ignore formats
-are not supported yet. Future formats should have their own policy and tagged config so selecting
-or falling back between resolvers never silently changes the ignore grammar. This is a built-in
-extension path, not a runtime plugin registry. The [contributor checklist for another ignore
-scheme](docs/contributing/ignore-scheme-readiness.md) records the architecture boundary and the
-conformance evidence required before adding one.
+Moving from `gitignore-walk`? Change the dependency to `ignore-walk` and import
+from `ignore_walk`. Version 0.0.3 also changes the policy and walker APIs.
+See [Migrating from 0.0.2](CHANGELOG.md#moving-from-002-to-003).
 
-Designed for repository analyzers, code indexers, documentation generators, linters, and build tools.
+## Choose a matching policy
+
+All nine backends offer portable and native matching. Git is the primary
+supported backend. The other eight are experimental.
+
+For most repository scans, start with [`discover_policy()`](#detect-the-workspace).
+It keeps files the client identifies as tracked, even when an ignore rule
+matches. Use `membership="require-membership"` if missing tracking information
+should stop the scan.
+
+Choose an explicit matching mode when you need more control.
+
+- **Portable** reads local rules without running a VCS client. It was fastest
+  in the [walk benchmarks](docs/validation.md#compare-complete-walks) and suits
+  scans where ignore rules alone decide which files to keep. Supply settings
+  such as Subversion directory properties separately.
+- **Native** uses the installed client's own matching or file listing behavior.
+  Whether it includes tracked files that match ignore rules depends on the
+  backend. All native modes except Perforce require a workspace.
+- **Prefer native** uses portable matching only if the executable is missing.
+
+Append the execution mode to the backend name. For example, choose
+`mercurial-portable`, `mercurial-native` or `mercurial-prefer-native` in
+[configuration](docs/configuration.md#choose-an-execution-mode).
+
+In Python, import the policy you need from the backend module. Git names
+both classes after their execution modes. Other backends reuse a class
+that already implements a mode. For example, `MercurialIgnorePolicy` from
+`ignore_walk.mercurial` reads local rules by default.
+
+| Backend                                     | Portable policy            | Native policy            | Native client |
+| ------------------------------------------- | -------------------------- | ------------------------ | ------------- |
+| [Git](docs/policies.md#git)                 | `GitPortablePolicy`        | `GitNativePolicy`        | `git`         |
+| [Mercurial](docs/policies.md#mercurial)     | `MercurialIgnorePolicy`    | `MercurialNativePolicy`  | `hg`          |
+| [Subversion](docs/policies.md#subversion)   | `SubversionPortablePolicy` | `SubversionNativePolicy` | `svn`         |
+| [Perforce](docs/policies.md#perforce)       | `PerforceIgnorePolicy`     | `PerforceNativePolicy`   | `p4`          |
+| [Fossil](docs/policies.md#fossil)           | `FossilPortablePolicy`     | `FossilNativePolicy`     | `fossil`      |
+| [Breezy](docs/policies.md#breezy)           | `BreezyPortablePolicy`     | `BreezyNativePolicy`     | `brz`         |
+| [Darcs](docs/policies.md#darcs)             | `DarcsPortablePolicy`      | `DarcsBoringPolicy`      | `darcs`       |
+| [Sapling](docs/policies.md#sapling-example) | `SaplingIgnorePolicy`      | `SaplingNativePolicy`    | `sl`          |
+| [Jujutsu](docs/policies.md#jujutsu-example) | `JujutsuIgnorePolicy`      | `JujutsuNativePolicy`    | `jj`          |
+
+Sapling and Jujutsu require a workspace in both modes. Fossil uses Python's
+`sqlite3` module. For optional client configuration and tracked-file checks,
+see [backend-specific policies](docs/policies.md#choosing-between-rules-and-inventory).
+Connected Perforce queries require [network access](docs/configuration.md#trusted-runtime-settings).
 
 ## Quick start
 
-These examples use the scheme-neutral development API. From this checkout, run
-`python -m pip install .` with Python 3.10 or newer. The published 0.0.x series uses
-`GitIgnoreWalker` for traversal.
+### Detect the workspace
+
+Run this inside a checkout. Discovery looks upward from the current directory.
+The walker stays inside the directory you started in.
+
+```python
+from ignore_walk import IgnoreWalker
+from ignore_walk.selection import discover_policy
+
+selection = discover_policy()
+if selection.fallback_reason:
+    print("Using portable rules only", selection.fallback_reason)
+for path in IgnoreWalker(selection.policy).iter_files():
+    print(path.relative_to(selection.policy.root))
+```
+
+By default, `discover_policy()` can run a VCS client. In Git worktrees it
+reads Git settings and the index, then matches rules locally. This avoids
+running `git check-ignore` in every directory. If the client is
+missing or Perforce network access is disabled, the walker uses portable
+rules and reports the reason. Other client errors propagate.
+
+- Use `discover_policy(membership="rules-only")` for a client-free scan.
+- Use `discover_policy(membership="require-membership")` to fail if a
+  regular file's tracking status is unknown.
+
+To choose a particular rule evaluator instead, pass `execution="portable"`,
+`"native"` or `"prefer-native"`. See [automatic selection](docs/doctor.md#automatic-selection)
+for workspace detection and diagnostics. For a plain directory, choose a policy directly.
 
 ### List files in a project
 
 Run this from the directory you want to scan.
 
 ```python
-from gitignore_walk import IgnoreWalker
+from ignore_walk import IgnoreWalker
+from ignore_walk.git import GitPortablePolicy
 
-walker = IgnoreWalker(".")
+policy = GitPortablePolicy(".")
+walker = IgnoreWalker(policy)
 for path in walker.iter_files():
     print(path.relative_to(walker.root))
 ```
@@ -53,20 +124,82 @@ results. To scan just an existing `src` directory, use `walker.iter_files(top="s
 ### Check one path
 
 ```python
-from gitignore_walk import is_gitignored
+from ignore_walk.git import GitPortablePolicy
 
-print(is_gitignored(".", "build/output.log"))
+print(GitPortablePolicy(".").is_ignored("build/output.log"))
 ```
 
 `True` means the path is ignored. The file doesn't have to exist. For repeated checks,
-reuse a `GitIgnorePolicy` or the walker's `policy` attribute.
+reuse a `GitPortablePolicy` or the walker's `policy` attribute.
+
+### Explain a match
+
+```python
+from ignore_walk.git import GitPortablePolicy
+
+decision = GitPortablePolicy(".").explain("build/output.log")
+print(decision.ignored, decision.pattern, decision.source, decision.line)
+```
+
+### Keep tracked files that match ignore rules
+
+Automatic Git selection already keeps tracked files. Explicit Git policies
+default to checking rules without the index. If you add
+`build/` to `.gitignore` after committing `build/guide.md`, a rule-only walk
+skips that file. To keep it and still skip untracked files in `build/`, run
+this at the worktree root.
+
+```python
+from ignore_walk import IgnoreWalker
+from ignore_walk.git import GitNativePolicy
+
+policy = GitNativePolicy(".", membership_aware=True)
+for path in IgnoreWalker(policy).iter_files():
+    print(path.relative_to(policy.root))
+```
+
+For that tracked guide, `policy.explain("build/guide.md")` reports
+`ignored=True`, `membership="versioned"` and `ignored_for_walk=False`.
+See [tracked files across backends](docs/policies.md#tracked-files-and-ignore-rules)
+and the [worked example](docs/usage.md#understand-why-a-path-is-ignored).
+
+### Switch backends
+
+You can also choose a policy explicitly. For example, to read `.hgignore` without running
+`hg`, change the policy passed to the walker.
+
+```python
+from ignore_walk import IgnoreWalker
+from ignore_walk.mercurial import MercurialIgnorePolicy
+
+policy = MercurialIgnorePolicy(".")
+for path in IgnoreWalker(policy).iter_files():
+    print(path.relative_to(policy.root))
+```
+
+To let an application choose the evaluator, pass a mode from configuration.
+In a Mercurial workspace, this example asks `hg` to match rules when installed.
+
+```python
+from ignore_walk import IgnoreWalker
+from ignore_walk.selection import load_policy_config
+
+config = load_policy_config({"mode": "mercurial-prefer-native"})
+selection = config.select(".")
+print(selection.backend, selection.fallback_reason)
+for path in IgnoreWalker(selection.policy).iter_files():
+    print(path.relative_to(selection.policy.root))
+```
+
+Only a missing executable triggers fallback. A broken client or invalid workspace
+raises an error. For a directory without a repository, use `mercurial-portable`.
 
 ### Try rules without creating files
 
 This example has the same result in any directory. It checks only the rules you supply.
 
 ```python
-from gitignore_walk import matches_gitignore, parse_gitignore
+from ignore_walk.git import matches_gitignore, parse_gitignore
 
 rules = parse_gitignore(["*.log", "!keep.log"], source="example")
 for name in ["debug.log", "keep.log", "main.py"]:
@@ -82,373 +215,56 @@ main.py False
 Use `is_directory=True` when the candidate is a directory. For rules stored in a single
 string, pass `text.splitlines()` to `parse_gitignore`.
 
-The walker creates its portable policy automatically. Pass an existing policy when you need to
-share one or use Git-native matching; the automatically created policy is also available as
-`walker.policy` for individual queries and explanations.
+## Configuration
 
-The portable policy evaluates applicable rules from:
+Applications can read a policy from TOML or YAML. For example, save this as
+`project.toml` to use case-insensitive portable Git matching.
 
-- Root and nested `.gitignore` files.
-- Repository `info/exclude`, when discoverable.
-- The conventional user-global Git ignore file.
-- Explicit caller-provided `initial_excludes`.
+```toml
+[ignore]
+mode = "git-portable"
+case-sensitive = false
+```
 
-It discovers an enclosing repository by walking upward, including worktree `.git` files, but does
-not require a repository.
-
-The matcher evaluates the patterns itself without launching Git. It intentionally does not
-interpret Git configuration such as custom `core.excludesFile` paths or conditional includes.
-
-### Git-native matching
-
-When you need Git's actual configured ignore behavior:
+Pass the decoded table to `load_policy_config`. This example uses Python 3.11's
+`tomllib`. On Python 3.10, use your application's TOML reader.
 
 ```python
-from gitignore_walk import GitStandardPolicy, IgnoreWalker
+import tomllib
+from pathlib import Path
 
-policy = GitStandardPolicy("/path/to/checkout")
+from ignore_walk.selection import load_policy_config
 
-for decision in policy.explain_many(
-    [
-        "build/output.txt",
-        "docs/guide.md",
-    ]
-):
-    print(
-        decision.path,
-        decision.ignored,
-        decision.source,
-        decision.line,
-        decision.pattern,
-    )
-
-walker = IgnoreWalker(policy.root, policy=policy)
-
-for path in walker.iter_files():
-    print(path)
+project = tomllib.loads(Path("project.toml").read_text(encoding="utf-8"))
+config = load_policy_config(project["ignore"])
+policy = config.select(".").policy
+print(policy.is_ignored("build/output.log"))
 ```
 
-This policy uses `git check-ignore --no-index` and requires an installed Git executable and a
-non-bare working tree.
+See [configuration](docs/configuration.md) for YAML, Pydantic integration and
+executable overrides.
 
-It honors Git configuration, including `core.excludesFile`, linked worktrees, and configuration includes.
+## Check local dependencies
 
-Because matching uses `--no-index`, tracked files can still match ignore rules. **Ignore-rule
-evaluation is not the same as Git status.**
-
-### Prefer Git with an explicit fallback
-
-Fallback is opt-in. Use `PreferGitPolicyConfig` only when portable behavior is acceptable if Git is
-missing. The default `select_policy(root)` stays portable, while `GitPolicyConfig` requires Git and
-never falls back. Pass the preferred config to `select_policy` to allow the missing-Git fallback:
+`inspect_workspace` looks for workspace markers and clients on `PATH` without
+running VCS commands.
 
 ```python
-import logging
+from ignore_walk.diagnostics import inspect_workspace
 
-from gitignore_walk import IgnoreWalker, PreferGitPolicyConfig, select_policy
-
-selection = select_policy("/path/to/checkout", PreferGitPolicyConfig())
-if selection.fallback_reason is not None:
-    logging.getLogger(__name__).warning(
-        "Using %s after fallback: %s", selection.backend, selection.fallback_reason
-    )
-walker = IgnoreWalker(selection.policy.root, policy=selection.policy)
+for backend in inspect_workspace(".").backends:
+    print(backend.config.mode, backend.available)
+    for issue in backend.diagnostics:
+        print(issue.message)
 ```
 
-`PortablePolicyConfig` always selects the portable resolver. `GitPolicyConfig` requires Git.
-`PreferGitPolicyConfig` tries Git first and uses the portable resolver only when the executable is
-confirmed missing. All three accept `initial_excludes` and an optional complete `environment`;
-the Git configs also accept `git_executable` and `timeout`.
-
-Selection happens immediately, before iteration. The result's `mode` records the requested config;
-`backend` records the resolver actually selected. It is `"git"` or `"portable"`, and checking it
-narrows `policy` to `GitStandardPolicy` or `GitIgnorePolicy` for static type checkers. The
-`fallback_reason` is `"git-executable-missing"` only on fallback, otherwise `None`. The library
-does not log automatically; inspect `backend` or `fallback_reason` and report it at the level your
-application needs. The returned policy never switches backends during queries or walks. Permissions,
-timeouts, invalid repositories, broken configuration, and later subprocess failures remain errors.
-An existing executable whose interpreter/loader is missing is not a missing Git.
-
-Calling `select_policy(root)` is equivalent to passing `PortablePolicyConfig()`. Existing policy
-constructors and the walker's portable default are unchanged.
-
-`environment` is a complete environment, not an overlay. Both the selector and `GitIgnorePolicy`
-use supplied HOME/USERPROFILE and XDG_CONFIG_HOME for conventional global ignores without consulting
-ambient variables. An explicit environment without these locations has no conventional global file.
-Omitting the portable policy's environment retains its existing ambient discovery behavior.
-
-Fallback handles ancestor/nested `.gitignore`, discoverable `info/exclude`, and conventional global
-ignores. It **does not read Git configuration**, including custom `core.excludesFile` or includes,
-so its results can differ from native Git. Use strict Git mode when these settings are required.
-
-## Understand why a path is ignored
-
-Consider a repository with two ignore files:
-
-```text
-project/
-├── .gitignore
-├── build/
-│   └── output.log
-└── src/
-    ├── .gitignore
-    ├── debug.log
-    └── keep.log
-```
-
-The root `.gitignore` contains:
-
-```gitignore
-*.log
-```
-
-And `src/.gitignore` contains:
-
-```gitignore
-!keep.log
-```
-
-The root rule ignores `.log` files. The nested rule makes `src/keep.log` eligible for inclusion again.
-
-Using the Git-native policy:
-
-```python
-policy = GitStandardPolicy("/path/to/project")
-
-for path in (
-    "build/output.log",
-    "src/debug.log",
-    "src/keep.log",
-):
-    decision = policy.explain(path)
-    print(path, decision.ignored, decision.pattern)
-```
-
-Expected results:
-
-```text
-build/output.log True *.log
-src/debug.log True *.log
-src/keep.log False !keep.log
-```
-
-The detailed explanation also identifies the matching rule's origin:
-
-| Path               | Ignored | Source           | Line |
-| ------------------ | ------- | ---------------- | ---- |
-| `build/output.log` | Yes     | `.gitignore`     | 1    |
-| `src/debug.log`    | Yes     | `.gitignore`     | 1    |
-| `src/keep.log`     | No      | `src/.gitignore` | 1    |
-
-`IgnoreDecision` identifies the `scheme`, final `ignored` result, source and matched rule. It can
-also carry a source `line` or `property_name`, effective `scope`, policy-defined `reason`, and
-non-fatal discovery `diagnostics`. `discovery_complete` tells callers whether all applicable sources
-were found. Git policies identify their scheme as `"git"`; their source-read failures raise errors,
-so successful decisions have complete discovery.
-`ignored` describes the scheme's ignore-rule result, not version-control membership or add/commit
-eligibility. Git-native queries use `--no-index`, so tracked paths are still evaluated against rules.
-
-For overlay diagnostics, use `policy.trace(path)`. It returns the effective decision and the
-matching rule from each applicable source in precedence order, with `effective=True` on the rule
-that determined the result. The portable policy traces its configured layers and parent-directory
-blocking rules. `GitStandardPolicy` reports Git's winning rule, but sets `complete=False` because
-Git's check-ignore interface does not expose every shadowed matching rule. This trace completeness
-flag is separate from `decision.discovery_complete`, which describes source discovery.
-
-This distinction matters when explaining *why* a file was selected, not just whether it matched an
-ignore rule.
-
-## Choose a matching policy
-
-| Capability                     | Portable Python   | Git-native |
-| ------------------------------ | ----------------- | ---------- |
-| Requires Git                   | No                | Yes        |
-| Works outside Git repositories | Yes               | No         |
-| Nested `.gitignore`            | Yes               | Yes        |
-| Repository `info/exclude`      | When discoverable | Yes        |
-| Conventional global ignores    | Yes               | Yes        |
-| Custom `core.excludesFile`     | No                | Yes        |
-| Git configuration includes     | No                | Yes        |
-| Batch matching                 | Yes               | Yes        |
-| Match explanations             | Yes               | Yes        |
-| Filtered traversal             | Yes               | Yes        |
-
-**Choose portable** when your application needs a self-contained matcher, may run outside
-repositories, or needs predictable Python-only evaluation.
-
-**Choose Git-native** when the user's Git configuration is part of the required behavior.
-
-The policies have intentional compatibility differences. `GitStandardPolicy` never silently falls
-back to portable matching.
-
-## Traverse and filter directory trees
-
-`IgnoreWalker` supports `os.walk`-style traversal:
-
-```python
-walker = IgnoreWalker("/path/to/project")
-
-for directory, dir_names, file_names in walker.walk():
-    print(directory, file_names)
-```
-
-The `selection` parameter controls which entries are returned:
-
-| Value        | Behavior                           |
-| ------------ | ---------------------------------- |
-| `"included"` | Select unignored entries (default) |
-| `"ignored"`  | Select ignored entries             |
-| `"all"`      | Traverse without ignore filtering  |
-
-For top-down unfiltered or unignored walks, modify `dir_names` to prevent descent:
-
-```python
-for directory, dir_names, file_names in walker.walk():
-    dir_names[:] = [name for name in dir_names if name != "generated"]
-```
-
-`walk()` yields `IgnoreWalkEntry` named tuples, supporting both named attributes and familiar
-three-value unpacking.
-
-`iter_files()` provides a simpler interface when only file paths are needed.
-
-Policies exclude `.git` files and directories by default, including nested repository metadata.
-`initial_excludes` replaces this baseline: use `initial_excludes=()` to remove it, or include
-`.git` alongside any other hard exclusions you supply. Use `selection="all"` to bypass ignore
-filtering. Other hidden files follow the active policy.
-
-Ignored-only traversal still visits necessary unignored parents to locate ignored descendants. Its
-filtered directory list does not control pruning.
-
-## Matching and lower-level APIs
-
-Both policies support individual and batch queries:
-
-```python
-policy.is_ignored("build/output.log")
-
-policy.is_ignored_many(
-    [
-        "src/main.py",
-        "build/output.log",
-        "docs/guide.md",
-    ]
-)
-
-policy.explain("build/output.log")
-```
-
-Other available interfaces include:
-
-| API                                                   | Purpose                                              |
-| ----------------------------------------------------- | ---------------------------------------------------- |
-| `is_gitignored(root, target)`                         | Portable one-shot query                              |
-| `parse_gitignore(lines, source=...)`                  | Parse ignore rules into an immutable `GitIgnoreSpec` |
-| `matches_gitignore(spec, relative, is_directory=...)` | Evaluate a parsed specification                      |
-| `IgnoreWalker.walk()`                                 | Directory traversal with optional filtering          |
-| `IgnoreWalker.iter_files()`                           | File-only traversal                                  |
-| `IgnorePolicy.explain_many()`                         | Return a mutable list of detailed decisions          |
-| `IgnorePolicy.is_ignored_many()`                      | Return a mutable list of ignore decisions            |
-| `IgnorePolicy.iter_explain()`                         | Lazily yield detailed decisions                      |
-| `IgnorePolicy.iter_ignored()`                         | Lazily yield ignore decisions                        |
-
-Both policies implement `IgnorePolicy`. Lazy methods consume targets as they run: the portable
-policy caches each ignore file when first read, and the Git-native policy queries up to `batch_size`
-targets per Git process (256 by default). Git can observe changes between batches. Errors are raised
-when iteration reaches the affected target or batch; neither mode freezes the filesystem.
-
-`IgnoreWalker` asks its policy whether an ignored directory is safe to prune. The policy contract
-defaults to keeping it traversable, since another ignore scheme may allow included descendants.
-
-## Important behavior
-
-A few details are worth knowing before integrating the library:
-
-**Roots and paths.** Relative queries use the policy root. Missing targets are allowed. Targets
-outside that root are rejected, and unknown nonexistent targets are treated as files.
-
-**Baseline exclusions.** Both policies treat `initial_excludes` as hard exclusions. A positive
-baseline match cannot be overridden by later Git-ignore negation rules.
-
-**Symlinks.** Discovered symlinks are omitted from traversal. Following symlinks is unsupported.
-Explicit point-query behavior differs between policies in certain cases.
-
-**Filesystem consistency.** Operations may cache discovered rules or execute Git in batches. They do
-not provide an atomic snapshot of a changing directory tree.
-
-**Errors.** Matching, decoding, configuration, and subprocess failures are reported rather than
-silently ignored. The Git-native policy does not automatically fall back to portable evaluation.
-
-**Platform differences.** Pathname interpretation and filesystem behavior can differ between POSIX
-and Windows, particularly for filenames Windows cannot ordinarily represent.
-
-These boundaries are covered by differential and platform-specific tests. See [validation](docs/validation.md)
-for local test commands and the latest verification results.
-
-The library is not a filesystem security boundary.
-
-## Development
-
-From the repository root, create a Python 3.12 virtual environment and install the development
-tools. The commands use that environment's Python directly, so activation is optional.
-
-```sh
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -e '.[dev]'
-.venv/bin/python -m scripts.ci all
-```
-
-In Windows PowerShell:
-
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
-.\.venv\Scripts\python.exe -m scripts.ci all
-```
-
-If `.venv` already exists, verify it uses Python 3.12 before reusing it. Run the last command before
-pushing. It runs the same full local check as CI: tests, Ruff lint and format checks, strict Pyright,
-Markdown checks, and package validation. See [local and CI verification](docs/validation.md) for the
-phases, how to diagnose a failure, and the interpreter/platform matrix used by hosted CI.
-
-GitHub Actions delegates each matrix entry to this same runner: other platform and Python entries
-run `test`, while Ubuntu Python 3.12 runs `all`. That job is the hosted counterpart to the complete
-local pre-push run.
-
-When editing Markdown, apply safe formatting fixes before the final check:
-
-```sh
-rumdl check --fix .
-python -m mdrepo fix .  # Python 3.11+
-python -m scripts.ci all
-```
-
-Or test across supported Python interpreters installed locally:
-
-```sh
-python -m scripts.ci matrix
-```
-
-| Command   | Purpose                                                      |
-| --------- | ------------------------------------------------------------ |
-| `test`    | Unit and differential verification on the active interpreter |
-| `quality` | Ruff, strict Pyright, and Markdown checks                    |
-| `package` | Wheel/sdist build, Twine validation, isolated wheel import   |
-| `all`     | All checks for the active interpreter                        |
-| `matrix`  | Test across locally installed supported interpreters         |
-| `local`   | Windows interpreter matrix and Linux Docker matrix           |
-
-GitHub Actions covers Python 3.10, 3.12, and 3.15 on Ubuntu, plus Python 3.12 on Windows and macOS.
-
-Tests isolate Git configuration and HOME/XDG settings. Differential fixtures compare portable
-matching with Git's own evaluator.
-
-See [validation](docs/validation.md) for local CI details and verified results.
-
-## References
-
-Matching behavior is informed by Git's official documentation:
-
-- [gitignore](https://git-scm.com/docs/gitignore)
-- [git check-ignore](https://git-scm.com/docs/git-check-ignore)
-- [git config](https://git-scm.com/docs/git-config)
+`available` reports whether the default policy's local dependencies are present.
+To check a specific workspace and its settings, use
+[`check_policy`](docs/doctor.md).
+
+## More examples and verification
+
+- [Traverse directories, prune walks and trace matching rules](docs/usage.md)
+- [Backend options, limitations and native-client comparisons](docs/policies.md)
+- [Local checks and release verification](docs/validation.md)
+- [Backend implementation and release checklist](docs/contributing/ignore-scheme-readiness.md)

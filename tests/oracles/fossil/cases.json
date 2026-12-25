@@ -1,0 +1,346 @@
+{
+  "schema_version": 1,
+  "source": "vcs-ignore-implementation-research.zip and isolated Fossil client probes",
+  "case_defaults": {"evidence_status": "native-observed"},
+  "cases": [
+    {
+      "id": "fossil.star-crosses-slash",
+      "dimension": "glob",
+      "setup": {"ignore_glob": "*.tmp"},
+      "query": "a/b.tmp",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.whole-path",
+      "dimension": "scope",
+      "setup": {"ignore_glob": "foo"},
+      "query": "a/foo",
+      "expected_candidate": false
+    },
+    {
+      "id": "fossil.quoted-spaces",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "\"two words.tmp\",*.bak"},
+      "query": "two words.tmp",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.hash-leading-pattern",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "#literal"},
+      "query": "#literal",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.backslash-hash-is-data",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "\\#literal"},
+      "query": "#literal",
+      "expected_candidate": false
+    },
+    {
+      "id": "fossil.backslash-hash-matches-literally",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "\\#literal"},
+      "query": "\\#literal",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.class-caret",
+      "dimension": "glob",
+      "setup": {"ignore_glob": "[^a]"},
+      "query": "b",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.no-bang-negation",
+      "dimension": "reducer",
+      "setup": {"ignore_glob": "*.tmp,!keep.tmp"},
+      "query": "keep.tmp",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.versioned-replaces",
+      "dimension": "discovery",
+      "setup": {"global_ignore_glob": "*.tmp", "versioned_ignore_glob": "*.bak", "local_ignore_glob": "*.tmp"},
+      "query": "a.tmp",
+      "expected_candidate": false
+    },
+    {
+      "id": "fossil.global-setting-used",
+      "dimension": "discovery",
+      "setup": {"global_ignore_glob": "*.tmp"},
+      "query": "a.tmp",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.local-replaces-global",
+      "dimension": "discovery",
+      "setup": {"global_ignore_glob": "*.tmp", "local_ignore_glob": "*.bak"},
+      "query": "a.tmp",
+      "expected_candidate": false
+    },
+    {
+      "id": "fossil.malformed-quotes",
+      "dimension": "lexing",
+      "setup": {
+        "probes": [
+          {"value": "\"unterminated", "query": "unterminated", "expected_candidate": true},
+          {"value": "\"a\"b", "query": "a", "expected_candidate": true},
+          {"value": "\"a\"b", "query": "b", "expected_candidate": true},
+          {"value": "\"a\"b", "query": "ab", "expected_candidate": false},
+          {"value": "\"a\"b", "query": "a\"b", "expected_candidate": false},
+          {"value": "a\\ b", "query": "a b", "expected_candidate": false},
+          {"value": "a\\ b", "query": "a\\ b", "expected_candidate": false},
+          {"value": "a,,b", "query": "a", "expected_candidate": true},
+          {"value": "a,,b", "query": "b", "expected_candidate": true}
+        ]
+      },
+      "query": null,
+      "expected_candidate": null
+    },
+    {
+      "id": "fossil.ascii-whitespace-separators",
+      "dimension": "lexing",
+      "setup": {
+        "probes": [
+          {"value": "one\ttwo", "query": "one", "expected_candidate": true},
+          {"value": "one\ttwo", "query": "two", "expected_candidate": true},
+          {"value": "one\ntwo", "query": "one", "expected_candidate": true},
+          {"value": "one\ntwo", "query": "two", "expected_candidate": true},
+          {"value": "one\u000btwo", "query": "one", "expected_candidate": true},
+          {"value": "one\u000btwo", "query": "two", "expected_candidate": true},
+          {"value": "one\ftwo", "query": "one", "expected_candidate": true},
+          {"value": "one\ftwo", "query": "two", "expected_candidate": true},
+          {"value": "one\rtwo", "query": "one", "expected_candidate": true},
+          {"value": "one\rtwo", "query": "two", "expected_candidate": true},
+          {"value": "one two", "query": "one", "expected_candidate": true},
+          {"value": "one two", "query": "two", "expected_candidate": true},
+          {"value": " \tname\f ", "query": "name", "expected_candidate": true},
+          {"value": " \t\"name\"\f ", "query": "name", "expected_candidate": true},
+          {"value": " \t\n\u000b\f\r", "query": "visible.txt", "expected_candidate": false}
+        ]
+      },
+      "query": null,
+      "expected_candidate": null
+    },
+    {
+      "id": "fossil.directory-inheritance",
+      "dimension": "traversal",
+      "setup": {
+        "ignore_glob": "cache",
+        "files": {
+          "cache/first.txt": "ignored\n",
+          "cache/nested/second.tmp": "ignored\n",
+          "cacheable/visible.txt": "visible\n",
+          "visible.txt": "visible\n"
+        }
+      },
+      "query": "cache/a.tmp",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.quoted-comma",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "\"two,words.tmp\""},
+      "query": "two,words.tmp",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.single-quoted-spaces",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "'two words.tmp'"},
+      "query": "two words.tmp",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.non-ascii-space-is-data",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "one\u00a0two"},
+      "query": "one\u00a0two",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.non-ascii-space-does-not-separate",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "one\u00a0two"},
+      "query": "two",
+      "expected_candidate": false
+    },
+    {
+      "id": "fossil.quoted-trailing-space",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "\"name \""},
+      "query": "name ",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.opposite-quote-inside-quoted-pattern",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "\"name'part\""},
+      "query": "name'part",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.quote-is-literal-after-pattern-start",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "pre\"fix"},
+      "query": "pre\"fix",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.range-class-hit",
+      "dimension": "glob",
+      "setup": {"ignore_glob": "[a-c].tmp"},
+      "query": "b.tmp",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.range-class-miss",
+      "dimension": "glob",
+      "setup": {"ignore_glob": "[a-c].tmp"},
+      "query": "z.tmp",
+      "expected_candidate": false
+    },
+    {
+      "id": "fossil.question-mark-unicode",
+      "dimension": "glob",
+      "setup": {"ignore_glob": "caf?.tmp"},
+      "query": "caf\u00e9.tmp",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.case-sensitive",
+      "dimension": "glob",
+      "setup": {"ignore_glob": "*.TMP"},
+      "query": "file.tmp",
+      "expected_candidate": false
+    },
+    {
+      "id": "fossil.class-bang-matches-a",
+      "dimension": "glob",
+      "setup": {"ignore_glob": "[!a].tmp"},
+      "query": "a.tmp",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.class-bang-does-not-match-b",
+      "dimension": "glob",
+      "setup": {"ignore_glob": "[!a].tmp"},
+      "query": "b.tmp",
+      "expected_candidate": false
+    },
+    {
+      "id": "fossil.class-caret-negates",
+      "dimension": "glob",
+      "setup": {"ignore_glob": "[^a].tmp"},
+      "query": "b.tmp",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.class-caret-excludes",
+      "dimension": "glob",
+      "setup": {"ignore_glob": "[^a].tmp"},
+      "query": "a.tmp",
+      "expected_candidate": false
+    },
+    {
+      "id": "fossil.unmatched-open-class",
+      "dimension": "glob",
+      "setup": {"ignore_glob": "file["},
+      "query": "file[",
+      "expected_candidate": false
+    },
+    {
+      "id": "fossil.unmatched-close-class",
+      "dimension": "glob",
+      "setup": {"ignore_glob": "file]"},
+      "query": "file]",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.unicode-line-separator-is-data",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "one\u2028two"},
+      "query": "one\u2028two",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.unicode-line-separator-does-not-split",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "one\u2028two"},
+      "query": "two",
+      "expected_candidate": false
+    },
+    {
+      "id": "fossil.unicode-paragraph-separator-is-data",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "one\u2029two"},
+      "query": "one\u2029two",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.unicode-paragraph-separator-does-not-split",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "one\u2029two"},
+      "query": "two",
+      "expected_candidate": false
+    },
+    {
+      "id": "fossil.unicode-next-line-is-data",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "one\u0085two"},
+      "query": "one\u0085two",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.unicode-next-line-does-not-split",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "one\u0085two"},
+      "query": "two",
+      "expected_candidate": false
+    },
+    {
+      "id": "fossil.unicode-file-separator-is-data",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "one\u001ctwo"},
+      "query": "one\u001ctwo",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.unicode-file-separator-does-not-split",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "one\u001ctwo"},
+      "query": "two",
+      "expected_candidate": false
+    },
+    {
+      "id": "fossil.nonascii-space-leading-is-data",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "\u00a0name"},
+      "query": "\u00a0name",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.nonascii-space-leading-not-trimmed",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "\u00a0name"},
+      "query": "name",
+      "expected_candidate": false
+    },
+    {
+      "id": "fossil.nonascii-space-trailing-is-data",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "name\u00a0"},
+      "query": "name\u00a0",
+      "expected_candidate": true
+    },
+    {
+      "id": "fossil.nonascii-space-trailing-not-trimmed",
+      "dimension": "lexing",
+      "setup": {"ignore_glob": "name\u00a0"},
+      "query": "name",
+      "expected_candidate": false
+    }
+  ]
+}
