@@ -43,6 +43,13 @@ results fail the run. Git's `native+index` row uses native matching with the
 same tracking requirement as automatic Git. Vary the file and directory counts
 before generalizing timings to an application.
 
+In the [PR #8 measurements](https://github.com/sheepfling/ignore-walk/pull/8)
+on macOS ARM64 with Python 3.12, portable matching had the lowest median time
+on all nine backends for the 204-file control. With `--overlap`, portable
+matching omitted the four tracked files on every backend. Automatic selection
+kept all four on every backend. Compare timings only when the returned paths
+meet your application's requirements.
+
 ## Native fixtures and generated output
 
 Keep each regression input and its expected behavior together in

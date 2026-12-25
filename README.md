@@ -29,10 +29,20 @@ See [Migrating from 0.0.2](CHANGELOG.md#moving-from-002-to-003).
 All nine backends offer portable and native matching. Git is the primary
 supported backend. The other eight are experimental.
 
-- **Portable** reads local rules without running a VCS client. Some settings,
-  such as Subversion directory properties, must be supplied separately.
-- **Native** asks the installed client to evaluate rules or list files in a
-  workspace. All native modes except Perforce require a workspace.
+For most repository scans, start with [`discover_policy()`](#detect-the-workspace).
+It keeps files the client identifies as tracked, even when an ignore rule
+matches. Use `membership="require-membership"` if missing tracking information
+should stop the scan.
+
+Choose an explicit matching mode when you need more control.
+
+- **Portable** reads local rules without running a VCS client. It was fastest
+  in the [walk benchmarks](docs/validation.md#compare-complete-walks) and suits
+  scans where ignore rules alone decide which files to keep. Supply settings
+  such as Subversion directory properties separately.
+- **Native** uses the installed client's own matching or file listing behavior.
+  Whether it includes tracked files that match ignore rules depends on the
+  backend. All native modes except Perforce require a workspace.
 - **Prefer native** uses portable matching only if the executable is missing.
 
 Append the execution mode to the backend name. For example, choose
