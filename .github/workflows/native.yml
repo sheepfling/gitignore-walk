@@ -71,7 +71,7 @@ jobs:
           retention-days: 7
   native-linux:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -216,7 +216,7 @@ jobs:
             --volume "$RUNNER_TEMP/native:/output" \
             --workdir /workspace \
             debian:13-slim \
-            bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mercurial python3 util-linux && su -s /bin/sh nobody -c "python3 -m tests.oracles.hg.run --output /tmp/hg-7.0.1-linux-aarch64.json" && cp /tmp/hg-7.0.1-linux-aarch64.json /output/hg-7.0.1-linux-aarch64.json && PYTHONPATH=/workspace/src python3 -m tests.oracles.hg.trust --hg /usr/bin/hg --output /output/hg-trust-7.0.1-linux-aarch64.json && PYTHONPATH=/workspace/src python3 -m tests.oracles.hg.sparse_refresh --hg /usr/bin/hg --output /output/hg-sparse-refresh-7.0.1-linux-aarch64.json'
+            bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mercurial python3 python3-pydantic util-linux && su -s /bin/sh nobody -c "python3 -m tests.oracles.hg.run --output /tmp/hg-7.0.1-linux-aarch64.json" && cp /tmp/hg-7.0.1-linux-aarch64.json /output/hg-7.0.1-linux-aarch64.json && PYTHONPATH=/workspace/src python3 -m tests.oracles.hg.trust --hg /usr/bin/hg --output /output/hg-trust-7.0.1-linux-aarch64.json && PYTHONPATH=/workspace/src python3 -m tests.oracles.hg.sparse_refresh --hg /usr/bin/hg --output /output/hg-sparse-refresh-7.0.1-linux-aarch64.json'
           python - <<'PY'
           import json
           import os

@@ -336,3 +336,18 @@ def test_launch_failure_without_filename_checks_configured_program(tmp_path: Pat
         program.touch()
         with pytest.raises(IgnoreError):
             config.select(tmp_path, runtime=runtime)
+
+
+@pytest.mark.parametrize(
+    "results", [b"0 keep.md\n1 1 file.tmp\n", b"0 0 keep.md\n1 1 1 file.tmp\n"]
+)
+def test_fossil_glob_output_preserves_numeric_filename_prefixes(
+    tmp_path: Path, results: bytes
+) -> None:
+    (tmp_path / ".fslckout").touch()
+    responses = [
+        subprocess.CompletedProcess([], 0, output, b"") for output in (b"fossil", b"*.tmp", results)
+    ]
+    with patch("subprocess.run", side_effect=responses):
+        policy = load_policy_config({"mode": "fossil-native"}).select(tmp_path).policy
+        assert policy.is_ignored_many(["keep.md", "1 file.tmp"]) == [False, True]

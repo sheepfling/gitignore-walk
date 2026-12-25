@@ -35,8 +35,13 @@ class FossilNativePolicy(QueryPolicy):
         ignored: set[str] = set()
         for name, line in zip(names, results, strict=True):
             match, _, rest = line.partition(b" ")
+            # Fossil 2.23 reports one numeric column, 2.28 reports two.
+            # Check the whole path first because it may start with digits and a space.
+            expected = os.fsencode(name)
             second, _, reported = rest.partition(b" ")
-            if not match.isdigit() or not second.isdigit() or reported != os.fsencode(name):
+            if not match.isdigit() or not (
+                rest == expected or (second.isdigit() and reported == expected)
+            ):
                 raise self._error(
                     "Unrecognized Fossil glob result", operation="test-glob", path=name
                 )
