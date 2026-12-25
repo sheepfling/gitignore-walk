@@ -8,18 +8,18 @@ from unittest.mock import patch
 
 import pytest
 
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.diagnostics import check_policy, inspect_workspace
-from gitignore_walk.discovery import discover_workspaces
-from gitignore_walk.git import (
+from ignore_walk import IgnoreWalker
+from ignore_walk.diagnostics import check_policy, inspect_workspace
+from ignore_walk.discovery import discover_workspaces
+from ignore_walk.git import (
     GitNativePolicyConfig,
     GitPortablePolicyConfig,
     GitPreferNativePolicyConfig,
 )
-from gitignore_walk.jujutsu import JujutsuPolicyConfig
-from gitignore_walk.mercurial import MercurialPolicyConfig
-from gitignore_walk.runtime import PolicyRuntime
-from gitignore_walk.subversion import SubversionPolicyConfig
+from ignore_walk.jujutsu import JujutsuPolicyConfig
+from ignore_walk.mercurial import MercurialPolicyConfig
+from ignore_walk.runtime import PolicyRuntime
+from ignore_walk.subversion import SubversionPolicyConfig
 
 
 def test_colocated_and_enclosing_workspaces(tmp_path: Path) -> None:
@@ -44,7 +44,7 @@ def test_inspection_is_offline_and_distinguishes_optional_clients(tmp_path: Path
         (tmp_path / name).touch()
     with (
         patch("subprocess.run") as run,
-        patch("gitignore_walk.diagnostics.which", return_value=None),
+        patch("ignore_walk.diagnostics.which", return_value=None),
     ):
         report = inspect_workspace(tmp_path)
         run.assert_not_called()
@@ -112,9 +112,9 @@ def test_sqlite_free_python_can_inspect_other_schemes(tmp_path: Path) -> None:
     script = """
 import sys
 sys.modules['sqlite3'] = None
-from gitignore_walk.diagnostics import check_policy, inspect_workspace
-from gitignore_walk.fossil import FossilPolicyConfig
-from gitignore_walk.git import GitPortablePolicyConfig
+from ignore_walk.diagnostics import check_policy, inspect_workspace
+from ignore_walk.fossil import FossilPolicyConfig
+from ignore_walk.git import GitPortablePolicyConfig
 
 report = inspect_workspace(".")
 status = next(item for item in report.backends if item.scheme == "fossil")
@@ -133,7 +133,7 @@ assert check_policy(".", GitPortablePolicyConfig()).available
 def test_optional_git_is_independent_of_membership(tmp_path: Path) -> None:
     (tmp_path / ".jj").mkdir()
     with patch(
-        "gitignore_walk.diagnostics.which",
+        "ignore_walk.diagnostics.which",
         side_effect=lambda name: "/bin/git" if name == "git" else None,
     ):
         report = inspect_workspace(tmp_path)
@@ -156,7 +156,7 @@ def test_optional_git_is_independent_of_membership(tmp_path: Path) -> None:
 
 def test_subversion_setup_advice_is_available_offline_and_on_failure(tmp_path: Path) -> None:
     (tmp_path / ".svn").mkdir()
-    with patch("gitignore_walk.diagnostics.which", return_value=None):
+    with patch("ignore_walk.diagnostics.which", return_value=None):
         report = inspect_workspace(tmp_path)
     svn = next(b for b in report.backends if b.scheme == "subversion")
     assert svn.client == "svn" and svn.client_required and not svn.available

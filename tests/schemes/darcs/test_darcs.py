@@ -10,15 +10,15 @@ from typing import Any
 
 import pytest
 
-from gitignore_walk import IgnoreWalker
-from gitignore_walk._schemes.darcs import policy as darcs_policy_module
-from gitignore_walk.darcs import (
+from ignore_walk import IgnoreWalker
+from ignore_walk._schemes.darcs import policy as darcs_policy_module
+from ignore_walk.darcs import (
     DarcsBoringError,
     DarcsBoringPolicy,
     DarcsPolicyConfig,
     DarcsPolicySelection,
 )
-from gitignore_walk.runtime import PolicyRuntime
+from ignore_walk.runtime import PolicyRuntime
 from tests.oracles.cases import ORACLES, load_inventory
 
 DARCS_ORACLE_CASES = load_inventory(ORACLES / "darcs" / "cases.json")["cases"]

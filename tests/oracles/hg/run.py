@@ -223,7 +223,7 @@ def _capture_case(case: Mapping[str, Any], executable: str) -> dict[str, Any]:
             "exit_code": None,
             "result": "skipped",
         }
-    with tempfile.TemporaryDirectory(prefix="gitignore-walk-hg-oracle-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ignore-walk-hg-oracle-") as temporary:
         temp = Path(temporary)
         home = temp / "home"
         home.mkdir()
@@ -423,7 +423,7 @@ def capture(cases_path: Path, output_path: Path, hg_executable: str) -> int:
     captured = [_capture_case(case, executable) for case in cases]
     any_init_failures = _has_init_failures(captured)
     version_lines = version.stdout.splitlines()
-    with tempfile.TemporaryDirectory(prefix="gitignore-walk-hg-profile-") as profile_temp:
+    with tempfile.TemporaryDirectory(prefix="ignore-walk-hg-profile-") as profile_temp:
         profile_root = Path(profile_temp)
         profile_home = profile_root / "home"
         profile_home.mkdir()

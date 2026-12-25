@@ -10,13 +10,13 @@ from types import ModuleType
 
 import pytest
 
-from gitignore_walk._schemes.subversion import _config
-from gitignore_walk._schemes.subversion._glob import (
+from ignore_walk._schemes.subversion import _config
+from ignore_walk._schemes.subversion._glob import (
     matches_svn_glob,
     split_svn_property_patterns,
 )
-from gitignore_walk.runtime import PolicyRuntime
-from gitignore_walk.subversion import (
+from ignore_walk.runtime import PolicyRuntime
+from ignore_walk.subversion import (
     SubversionIgnoreError,
     SubversionIgnorePolicy,
     SubversionPolicyConfig,
@@ -125,7 +125,7 @@ def test_policy_parses_native_property_snapshot_without_a_client(
         )
         return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr=b"")
 
-    monkeypatch.setattr("gitignore_walk._schemes.subversion.policy.subprocess.run", run)
+    monkeypatch.setattr("ignore_walk._schemes.subversion.policy.subprocess.run", run)
     policy = SubversionIgnorePolicy(tmp_path, environment={})
 
     decisions = policy.explain_many(["root.tmp", "pkg/deep/file.cache", "pkg/root.tmp"])
@@ -172,7 +172,7 @@ def test_policy_loads_inherited_global_ignores_above_the_working_copy(
         )
         return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr=b"")
 
-    monkeypatch.setattr("gitignore_walk._schemes.subversion.policy.subprocess.run", run)
+    monkeypatch.setattr("ignore_walk._schemes.subversion.policy.subprocess.run", run)
     policy = SubversionIgnorePolicy(tmp_path, environment={})
     trace = policy.trace("root.tmp")
 
@@ -210,7 +210,7 @@ def test_explicit_runtime_config_patterns_keep_provenance_and_reach_svn_commands
         )
         return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr=b"")
 
-    monkeypatch.setattr("gitignore_walk._schemes.subversion.policy.subprocess.run", run)
+    monkeypatch.setattr("ignore_walk._schemes.subversion.policy.subprocess.run", run)
     policy = SubversionIgnorePolicy(tmp_path, config_dir=config_dir, environment={})
 
     assert policy.explain("artifact.runtime-cache").ignored
@@ -260,7 +260,7 @@ def test_malformed_runtime_config_reports_config_file_context(
             stdout = b"<status/>"
         return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr=b"")
 
-    monkeypatch.setattr("gitignore_walk._schemes.subversion.policy.subprocess.run", run)
+    monkeypatch.setattr("ignore_walk._schemes.subversion.policy.subprocess.run", run)
 
     with pytest.raises(SubversionIgnoreError) as raised:
         SubversionIgnorePolicy(tmp_path, config_dir=config_dir, environment={})
@@ -431,7 +431,7 @@ def test_explicit_empty_runtime_setting_disables_builtin_global_ignores(
         )
         return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr=b"")
 
-    monkeypatch.setattr("gitignore_walk._schemes.subversion.policy.subprocess.run", run)
+    monkeypatch.setattr("ignore_walk._schemes.subversion.policy.subprocess.run", run)
     policy = SubversionIgnorePolicy(tmp_path, config_dir=config_dir, environment={})
 
     assert not policy.is_ignored("image.pyc")
@@ -451,7 +451,7 @@ def test_selector_builds_the_tagged_subversion_policy(
         )
         return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr=b"")
 
-    monkeypatch.setattr("gitignore_walk._schemes.subversion.policy.subprocess.run", run)
+    monkeypatch.setattr("ignore_walk._schemes.subversion.policy.subprocess.run", run)
     config_dir = tmp_path / "svn-config"
     config_dir.mkdir()
     selection = SubversionPolicyConfig(config_dir=config_dir, membership_aware=True).select(
@@ -479,7 +479,7 @@ def test_native_property_discovery_errors_keep_operation_context(
             return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr=b"")
         return subprocess.CompletedProcess(command, 1, stdout=b"", stderr=b"property read failed")
 
-    monkeypatch.setattr("gitignore_walk._schemes.subversion.policy.subprocess.run", run)
+    monkeypatch.setattr("ignore_walk._schemes.subversion.policy.subprocess.run", run)
 
     with pytest.raises(SubversionIgnoreError) as raised:
         SubversionIgnorePolicy(tmp_path, environment={})

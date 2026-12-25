@@ -9,10 +9,10 @@ from typing import Any
 
 import pytest
 
-from gitignore_walk import IgnoreWalker
-from gitignore_walk._schemes.fossil import policy as fossil_policy_module
-from gitignore_walk._schemes.fossil.policy import _matches_glob, parse_glob_list
-from gitignore_walk.fossil import FossilIgnorePolicy, FossilPortablePolicy
+from ignore_walk import IgnoreWalker
+from ignore_walk._schemes.fossil import policy as fossil_policy_module
+from ignore_walk._schemes.fossil.policy import _matches_glob, parse_glob_list
+from ignore_walk.fossil import FossilIgnorePolicy, FossilPortablePolicy
 from tests.oracles.cases import ORACLES, load_inventory
 
 ORACLE_ROOT = ORACLES / "fossil"

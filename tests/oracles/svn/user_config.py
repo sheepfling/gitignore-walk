@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from gitignore_walk.subversion import SubversionIgnorePolicy
+from ignore_walk.subversion import SubversionIgnorePolicy
 
 
 def _run(command: Sequence[str], *, cwd: Path, environment: dict[str, str]) -> bytes:
@@ -42,7 +42,7 @@ def capture(
     if svn is None or svnadmin is None:
         raise FileNotFoundError("svn and svnadmin are required")
 
-    with tempfile.TemporaryDirectory(prefix="gitignore-walk-svn-user-config-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ignore-walk-svn-user-config-") as temporary:
         root = Path(temporary)
         home = root / "home"
         user_config = home / ".subversion" / "config"

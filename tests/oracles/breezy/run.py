@@ -208,7 +208,7 @@ def _add_anchor(
 
 
 def _capture_case(case: Mapping[str, Any], executable: str) -> dict[str, Any]:
-    with tempfile.TemporaryDirectory(prefix="gitignore-walk-brz-oracle-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ignore-walk-brz-oracle-") as temporary:
         base = Path(temporary)
         home = base / "home"
         home.mkdir()
@@ -340,7 +340,7 @@ def capture(cases_path: Path, output_path: Path, brz_name: str) -> int:
     else:
         version = _invoke([executable, "--version"], cwd=Path.cwd(), environment=os.environ)
         version_text = version.stdout.splitlines()
-        with tempfile.TemporaryDirectory(prefix="gitignore-walk-brz-defaults-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="ignore-walk-brz-defaults-") as temporary:
             home = Path(temporary)
             environment = {
                 "HOME": str(home),

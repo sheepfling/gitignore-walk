@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from gitignore_walk.git import GitNativePolicy, GitPortablePolicy
+from ignore_walk.git import GitNativePolicy, GitPortablePolicy
 from tests.oracles.cases import ORACLES
 
 CASE_FILE = ORACLES / "git" / "checkpoint_cases.json"

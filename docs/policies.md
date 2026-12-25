@@ -4,7 +4,7 @@ Use a policy directly for a single tree. To reuse settings across roots, constru
 configuration and call `config.select(root)`. Its `policy` works with the same
 [walker and query methods](usage.md) for every scheme.
 
-For [application configuration](configuration.md), `gitignore_walk.selection` exports the
+For [application configuration](configuration.md), `ignore_walk.selection` exports the
 `PolicyConfig` and `PolicySelection` unions. This optional module imports every backend.
 Import individual policy modules to load only the implementation you use.
 
@@ -58,7 +58,7 @@ For typed construction, import the scheme's execution configuration directly.
 For example, in a Mercurial repository:
 
 ```python
-from gitignore_walk.mercurial import MercurialExecutionConfig
+from ignore_walk.mercurial import MercurialExecutionConfig
 
 config = MercurialExecutionConfig(mode="mercurial-native")
 selection = config.select(".")
@@ -111,8 +111,8 @@ text protocols reject line breaks in names when a result would be ambiguous.
 ## Git
 
 ```python
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.git import GitPortablePolicy
+from ignore_walk import IgnoreWalker
+from ignore_walk.git import GitPortablePolicy
 
 walker = IgnoreWalker(GitPortablePolicy("."))
 for path in walker.iter_files():
@@ -147,8 +147,8 @@ matcher controls its own case handling. Choose `GitNativePolicy` to honor Git's
 When you need Git's actual configured ignore behavior:
 
 ```python
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.git import GitNativePolicy
+from ignore_walk import IgnoreWalker
+from ignore_walk.git import GitNativePolicy
 
 policy = GitNativePolicy(".")
 
@@ -191,8 +191,8 @@ Use `GitNativePolicyConfig` when Git is required.
 ```python
 import logging
 
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.git import GitPreferNativePolicyConfig
+from ignore_walk import IgnoreWalker
+from ignore_walk.git import GitPreferNativePolicyConfig
 
 selection = GitPreferNativePolicyConfig().select(".")
 if selection.fallback_reason is not None:
@@ -236,8 +236,8 @@ or use `read_client_config=True` to discover `ui.ignore` files with `hg config`.
 rules take precedence. Configuration lookup failures are reported to the caller.
 
 ```python
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.mercurial import MercurialPolicyConfig
+from ignore_walk import IgnoreWalker
+from ignore_walk.mercurial import MercurialPolicyConfig
 
 selection = MercurialPolicyConfig().select(".")
 walker = IgnoreWalker(selection.policy)
@@ -340,8 +340,8 @@ The policy also asks `svn proplist --show-inherited-props` for `svn:global-ignor
 repository ancestors above the working-copy root; the source URL is retained in each decision.
 
 ```python
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.subversion import SubversionPolicyConfig
+from ignore_walk import IgnoreWalker
+from ignore_walk.subversion import SubversionPolicyConfig
 
 selection = SubversionPolicyConfig(
     global_ignores=["*.local-cache"],
@@ -372,8 +372,8 @@ effective configured or built-in set.
 List files using local P4IGNORE rules, without contacting the server.
 
 ```python
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.perforce import PerforceIgnorePolicy
+from ignore_walk import IgnoreWalker
+from ignore_walk.perforce import PerforceIgnorePolicy
 
 walker = IgnoreWalker(PerforceIgnorePolicy("."))
 for path in walker.iter_files():
@@ -431,8 +431,8 @@ checkout root from `_FOSSIL_` or `.fslckout`, asks Fossil for the effective sett
 versioned/local/global precedence), and evaluates patterns locally with SQLite `GLOB` semantics:
 
 ```python
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.fossil import FossilPolicyConfig
+from ignore_walk import IgnoreWalker
+from ignore_walk.fossil import FossilPolicyConfig
 
 selection = FossilPolicyConfig().select(".")
 walker = IgnoreWalker(selection.policy)
@@ -477,8 +477,8 @@ client's version-specific built-in ignore rules, then evaluates those defaults a
 standard user ignore file and the working tree's root `.bzrignore`:
 
 ```python
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.breezy import BreezyPolicyConfig
+from ignore_walk import IgnoreWalker
+from ignore_walk.breezy import BreezyPolicyConfig
 
 selection = BreezyPolicyConfig().select(".")
 walker = IgnoreWalker(selection.policy)
@@ -529,8 +529,8 @@ reference](https://www.breezy-vcs.org/doc/en/user-reference/patterns-help.html),
 List managed files and candidates for addition. This requires `darcs` on `PATH`.
 
 ```python
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.darcs import DarcsBoringPolicy
+from ignore_walk import IgnoreWalker
+from ignore_walk.darcs import DarcsBoringPolicy
 
 walker = IgnoreWalker(DarcsBoringPolicy("."))
 for path in walker.iter_files():
@@ -558,8 +558,8 @@ alongside a configured `boringfile`. The policy delegates this behavior to Darcs
 ### Sapling example
 
 ```python
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.sapling import SaplingIgnorePolicy
+from ignore_walk import IgnoreWalker
+from ignore_walk.sapling import SaplingIgnorePolicy
 
 walker = IgnoreWalker(SaplingIgnorePolicy("."))
 for path in walker.iter_files():
@@ -569,8 +569,8 @@ for path in walker.iter_files():
 ### Jujutsu example
 
 ```python
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.jujutsu import JujutsuIgnorePolicy
+from ignore_walk import IgnoreWalker
+from ignore_walk.jujutsu import JujutsuIgnorePolicy
 
 walker = IgnoreWalker(JujutsuIgnorePolicy("."))
 for path in walker.iter_files():
@@ -644,7 +644,7 @@ to the 0.46.0+ behavior. To match Jujutsu 0.45.1, set
 Enable Git system/user config discovery when you need the configured `core.excludesFile`:
 
 ```python
-from gitignore_walk.jujutsu import JujutsuPolicyConfig
+from ignore_walk.jujutsu import JujutsuPolicyConfig
 
 selection = JujutsuPolicyConfig(read_git_config=True).select(".")
 print(selection.policy.is_ignored("debug.log"))

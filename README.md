@@ -1,8 +1,11 @@
-# gitignore-walk
+# ignore-walk
 
-`gitignore-walk` is a Python library for walking directory trees, checking whether
-a path is ignored and explaining which rules matched. The same walker works with
-Git, Mercurial, Subversion, Perforce, Fossil, Breezy, Darcs, Sapling and Jujutsu.
+`ignore-walk` walks a directory tree and filters files using version control
+ignore rules. By default, it includes untracked files that match no ignore
+rule. You can also list ignored files or ask which rule matched a path.
+
+The same walker supports Git, Mercurial, Subversion, Perforce, Fossil,
+Breezy, Darcs, Sapling and Jujutsu.
 
 ## Installation
 
@@ -14,9 +17,11 @@ Install any required command-line clients separately.
 
 To try this checkout, run `python -m pip install .` from the repository root.
 After 0.0.3 is published, install it from PyPI with
-`python -m pip install gitignore-walk==0.0.3`.
+`python -m pip install ignore-walk==0.0.3`.
 
-Version 0.0.3 changes the public API. See [Migrating from 0.0.2](CHANGELOG.md#moving-from-002-to-003).
+Moving from `gitignore-walk`? Change the dependency to `ignore-walk` and import
+from `ignore_walk`. Version 0.0.3 also changes the policy and walker APIs.
+See [Migrating from 0.0.2](CHANGELOG.md#moving-from-002-to-003).
 
 ## Choose a matching policy
 
@@ -36,7 +41,7 @@ Append the execution mode to the backend name. For example, choose
 In Python, import the policy you need from the backend module. Git names
 both classes after their execution modes. Other backends reuse a class
 that already implements a mode. For example, `MercurialIgnorePolicy` from
-`gitignore_walk.mercurial` reads local rules by default.
+`ignore_walk.mercurial` reads local rules by default.
 
 | Backend                                     | Portable policy            | Native policy            | Native client |
 | ------------------------------------------- | -------------------------- | ------------------------ | ------------- |
@@ -63,8 +68,8 @@ Run this inside a checkout. Discovery looks upward from the current directory.
 The walker stays inside the directory you started in.
 
 ```python
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.selection import discover_policy
+from ignore_walk import IgnoreWalker
+from ignore_walk.selection import discover_policy
 
 selection = discover_policy()
 print(selection.backend)
@@ -83,8 +88,8 @@ policy directly.
 Run this from the directory you want to scan.
 
 ```python
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.git import GitPortablePolicy
+from ignore_walk import IgnoreWalker
+from ignore_walk.git import GitPortablePolicy
 
 policy = GitPortablePolicy(".")
 walker = IgnoreWalker(policy)
@@ -99,7 +104,7 @@ results. To scan just an existing `src` directory, use `walker.iter_files(top="s
 ### Check one path
 
 ```python
-from gitignore_walk.git import GitPortablePolicy
+from ignore_walk.git import GitPortablePolicy
 
 print(GitPortablePolicy(".").is_ignored("build/output.log"))
 ```
@@ -110,7 +115,7 @@ reuse a `GitPortablePolicy` or the walker's `policy` attribute.
 ### Explain a match
 
 ```python
-from gitignore_walk.git import GitPortablePolicy
+from ignore_walk.git import GitPortablePolicy
 
 decision = GitPortablePolicy(".").explain("build/output.log")
 print(decision.ignored, decision.pattern, decision.source, decision.line)
@@ -126,8 +131,8 @@ You can also choose a policy explicitly. For example, to read `.hgignore` withou
 `hg`, change the policy passed to the walker.
 
 ```python
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.mercurial import MercurialIgnorePolicy
+from ignore_walk import IgnoreWalker
+from ignore_walk.mercurial import MercurialIgnorePolicy
 
 policy = MercurialIgnorePolicy(".")
 for path in IgnoreWalker(policy).iter_files():
@@ -138,8 +143,8 @@ To let an application choose the evaluator, pass a mode from configuration.
 In a Mercurial workspace, this example asks `hg` to match rules when installed.
 
 ```python
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.selection import load_policy_config
+from ignore_walk import IgnoreWalker
+from ignore_walk.selection import load_policy_config
 
 config = load_policy_config({"mode": "mercurial-prefer-native"})
 selection = config.select(".")
@@ -156,7 +161,7 @@ raises an error. For a directory without a repository, use `mercurial-portable`.
 This example has the same result in any directory. It checks only the rules you supply.
 
 ```python
-from gitignore_walk.git import matches_gitignore, parse_gitignore
+from ignore_walk.git import matches_gitignore, parse_gitignore
 
 rules = parse_gitignore(["*.log", "!keep.log"], source="example")
 for name in ["debug.log", "keep.log", "main.py"]:
@@ -190,7 +195,7 @@ Pass the decoded table to `load_policy_config`. This example uses Python 3.11's
 import tomllib
 from pathlib import Path
 
-from gitignore_walk.selection import load_policy_config
+from ignore_walk.selection import load_policy_config
 
 project = tomllib.loads(Path("project.toml").read_text(encoding="utf-8"))
 config = load_policy_config(project["ignore"])
@@ -207,7 +212,7 @@ executable overrides.
 running VCS commands.
 
 ```python
-from gitignore_walk.diagnostics import inspect_workspace
+from ignore_walk.diagnostics import inspect_workspace
 
 for backend in inspect_workspace(".").backends:
     print(backend.config.mode, backend.available)

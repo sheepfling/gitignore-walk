@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from gitignore_walk.darcs import DarcsPortablePolicy
+from ignore_walk.darcs import DarcsPortablePolicy
 from tests.oracles.cases import ORACLES, load_inventory
 from tests.oracles.darcs.run import _global_boring_path, _paths_from_annotated_lines
 

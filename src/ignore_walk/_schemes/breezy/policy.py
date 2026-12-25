@@ -288,7 +288,7 @@ class BreezyIgnorePolicy(IgnorePolicy):
 
     def _load_default_patterns(self) -> tuple[str, ...]:
         """Read version-specific default rules without touching the caller's Breezy config."""
-        with tempfile.TemporaryDirectory(prefix="gitignore-walk-brz-defaults-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="ignore-walk-brz-defaults-") as temporary:
             environment = self._isolated_environment(Path(temporary))
             result = self._run_brz(
                 ("ignore", "--no-plugins", "--default-rules"), environment, cwd=self.workspace_root
@@ -303,7 +303,7 @@ class BreezyIgnorePolicy(IgnorePolicy):
 
     def _load_client_python_version(self) -> tuple[int, int]:
         """Read the Python runtime used by Breezy for version-sensitive regex syntax."""
-        with tempfile.TemporaryDirectory(prefix="gitignore-walk-brz-version-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="ignore-walk-brz-version-") as temporary:
             environment = self._isolated_environment(Path(temporary))
             try:
                 result = self._run_brz(("--version",), environment, cwd=self.workspace_root)

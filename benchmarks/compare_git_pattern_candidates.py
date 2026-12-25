@@ -15,7 +15,7 @@ from statistics import median
 from timeit import repeat
 from typing import Final
 
-from gitignore_walk.git import parse_gitignore
+from ignore_walk.git import parse_gitignore
 
 _DEFAULT_RULE_COUNT: Final = 2_000
 _DEFAULT_TARGET_COUNT: Final = 1_000

@@ -2,12 +2,12 @@
 
 from pathlib import Path
 
-from gitignore_walk._schemes.git._ignore_file import (
+from ignore_walk._schemes.git._ignore_file import (
     DEFAULT_MATCHER,
     _last_matching_pattern,
     parse_gitignore,
 )
-from gitignore_walk.git import GitPortablePolicy
+from ignore_walk.git import GitPortablePolicy
 
 
 def test_candidate_groups_preserve_last_matching_rule_order(tmp_path: Path) -> None:

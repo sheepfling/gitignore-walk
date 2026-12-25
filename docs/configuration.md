@@ -32,8 +32,8 @@ TOML reader, such as `tomli`.
 import tomllib
 from pathlib import Path
 
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.selection import dump_policy_config, load_policy_config
+from ignore_walk import IgnoreWalker
+from ignore_walk.selection import dump_policy_config, load_policy_config
 
 project = tomllib.loads(Path("project.toml").read_text(encoding="utf-8"))
 config = load_policy_config(project["ignore"])
@@ -101,7 +101,7 @@ schema for ignore settings. No second list of backend names is needed.
 ```python
 from pydantic import BaseModel, ConfigDict
 
-from gitignore_walk.selection import PolicyConfig
+from ignore_walk.selection import PolicyConfig
 
 
 class ProjectSettings(BaseModel):
@@ -125,9 +125,9 @@ Keep executable paths, the subprocess environment and connected Perforce
 permission in application code. The settings table rejects these keys.
 
 ```python
-from gitignore_walk.diagnostics import check_policy
-from gitignore_walk.runtime import PolicyRuntime
-from gitignore_walk.subversion import SubversionPolicyConfig
+from ignore_walk.diagnostics import check_policy
+from ignore_walk.runtime import PolicyRuntime
+from ignore_walk.subversion import SubversionPolicyConfig
 
 runtime = PolicyRuntime(svn_executable="/opt/bin/svn")
 result = check_policy(".", SubversionPolicyConfig(), runtime=runtime)

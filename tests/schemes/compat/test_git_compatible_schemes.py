@@ -11,11 +11,11 @@ from pathlib import Path
 
 import pytest
 
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.git import GitIgnoreError, GitPortablePolicy
-from gitignore_walk.jujutsu import JujutsuIgnorePolicy, JujutsuPolicyConfig, JujutsuPolicySelection
-from gitignore_walk.runtime import PolicyRuntime
-from gitignore_walk.sapling import SaplingIgnorePolicy, SaplingPolicyConfig, SaplingPolicySelection
+from ignore_walk import IgnoreWalker
+from ignore_walk.git import GitIgnoreError, GitPortablePolicy
+from ignore_walk.jujutsu import JujutsuIgnorePolicy, JujutsuPolicyConfig, JujutsuPolicySelection
+from ignore_walk.runtime import PolicyRuntime
+from ignore_walk.sapling import SaplingIgnorePolicy, SaplingPolicyConfig, SaplingPolicySelection
 from tests.oracles.cases import ORACLES
 
 _SOURCE_EXPECTATIONS = {

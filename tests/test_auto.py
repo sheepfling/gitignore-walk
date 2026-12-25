@@ -8,11 +8,11 @@ from unittest.mock import patch
 import pytest
 from pydantic import ValidationError
 
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.diagnostics import check_policy
-from gitignore_walk.discovery import WorkspaceDiscoveryError, discover_workspace
-from gitignore_walk.runtime import PolicyRuntime
-from gitignore_walk.selection import (
+from ignore_walk import IgnoreWalker
+from ignore_walk.diagnostics import check_policy
+from ignore_walk.discovery import WorkspaceDiscoveryError, discover_workspace
+from ignore_walk.runtime import PolicyRuntime
+from ignore_walk.selection import (
     AutoPolicyConfig,
     discover_policy,
     dump_policy_config,

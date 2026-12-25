@@ -13,8 +13,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.fossil import FossilIgnorePolicy
+from ignore_walk import IgnoreWalker
+from ignore_walk.fossil import FossilIgnorePolicy
 from tests.oracles._platform import distribution
 
 
@@ -36,7 +36,7 @@ def _run(
 
 
 def _capture(fossil: str) -> dict[str, Any]:
-    with tempfile.TemporaryDirectory(prefix="gitignore-walk-fossil-nested-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ignore-walk-fossil-nested-") as temporary:
         root = Path(temporary).resolve()
         home = root / "home"
         home.mkdir()

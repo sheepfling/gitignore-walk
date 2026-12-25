@@ -14,10 +14,10 @@ from unittest.mock import patch
 
 import pytest
 
-from gitignore_walk import IgnoreDecision, IgnoreDiagnostic, IgnoreError, IgnorePolicy, IgnoreWalker
-from gitignore_walk._environment import EnvVar
-from gitignore_walk._schemes.git import portable as _portable
-from gitignore_walk.git import (
+from ignore_walk import IgnoreDecision, IgnoreDiagnostic, IgnoreError, IgnorePolicy, IgnoreWalker
+from ignore_walk._environment import EnvVar
+from ignore_walk._schemes.git import portable as _portable
+from ignore_walk.git import (
     GitIgnoreError,
     GitIgnoreSpec,
     GitNativePolicy,
@@ -28,8 +28,8 @@ from gitignore_walk.git import (
     matches_gitignore,
     parse_gitignore,
 )
-from gitignore_walk.mercurial import MercurialIgnoreError
-from gitignore_walk.runtime import PolicyRuntime
+from ignore_walk.mercurial import MercurialIgnoreError
+from ignore_walk.runtime import PolicyRuntime
 
 
 class RepositoryCase:
@@ -1351,7 +1351,7 @@ class TestPolicySelection(RepositoryCase):
         selection = GitPreferNativePolicyConfig().select(
             self.root,
             runtime=PolicyRuntime(
-                git_executable="gitignore-walk-missing-test-program",
+                git_executable="ignore-walk-missing-test-program",
                 environment={"PATH": str(empty_path)},
             ),
         )
@@ -1405,7 +1405,7 @@ class TestPolicySelection(RepositoryCase):
 
     def test_explicit_home_precedes_windows_userprofile(self):
         profile = self.base / "different-profile"
-        with patch("gitignore_walk._util.is_windows", return_value=True):
+        with patch("ignore_walk._util.is_windows", return_value=True):
             path = _portable._default_global_excludes_path(
                 {EnvVar.HOME: str(self.home), EnvVar.USERPROFILE: str(profile)}
             )
@@ -1458,13 +1458,13 @@ import sys
 module = importlib.import_module(sys.argv[1])
 for name in module.__all__:
     getattr(module, name)
-prefix = "gitignore_walk._schemes."
+prefix = "ignore_walk._schemes."
 loaded = {
     name.removeprefix(prefix).split(".")[0] for name in sys.modules if name.startswith(prefix)
 }
 assert loaded == set(sys.argv[2:]), loaded
 """
-    target = f"gitignore_walk.{module}" if module else "gitignore_walk"
+    target = f"ignore_walk.{module}" if module else "ignore_walk"
     subprocess.run(
         [sys.executable, "-c", script, target, *sorted(expected)],
         env={

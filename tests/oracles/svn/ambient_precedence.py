@@ -20,7 +20,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from gitignore_walk.subversion import SubversionIgnorePolicy
+from ignore_walk.subversion import SubversionIgnorePolicy
 
 SYSTEM_CONFIG = Path("/etc/subversion/config")
 SYSTEM_MARKER = "global-ignores = *.system-only-hide"
@@ -52,7 +52,7 @@ def capture(output: Path) -> dict[str, Any]:
     if svn is None or svnadmin is None:
         raise FileNotFoundError("svn and svnadmin are required")
 
-    with tempfile.TemporaryDirectory(prefix="gitignore-walk-svn-ambient-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ignore-walk-svn-ambient-") as temporary:
         root = Path(temporary)
         home = root / "home"
         user_config = home / ".subversion" / "config"

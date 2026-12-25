@@ -17,7 +17,7 @@ Git is the primary backend. The other eight schemes are experimental. Check the
    without hiding an included descendant.
 
 Place source discovery, matching, native adapters and the policy under
-`src/gitignore_walk/_schemes/<scheme>/`. Expose the policy, configuration model,
+`src/ignore_walk/_schemes/<scheme>/`. Expose the policy, configuration model,
 selection record and errors from the public scheme module. Derive scheme errors
 from `IgnoreError`. Use a unique `mode` for each configuration and update both unions
 in `selection.py` and their typing tests. Keep trusted settings in `PolicyRuntime`.

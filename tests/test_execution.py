@@ -11,10 +11,10 @@ from unittest.mock import patch
 import pytest
 from pydantic import ValidationError
 
-from gitignore_walk import IgnoreError, IgnoreWalker
-from gitignore_walk.diagnostics import check_policy, inspect_workspace
-from gitignore_walk.runtime import PolicyRuntime
-from gitignore_walk.selection import discover_policy, load_policy_config
+from ignore_walk import IgnoreError, IgnoreWalker
+from ignore_walk.diagnostics import check_policy, inspect_workspace
+from ignore_walk.runtime import PolicyRuntime
+from ignore_walk.selection import discover_policy, load_policy_config
 
 _CLIENTS = {
     "git": "git",

@@ -37,7 +37,7 @@ def _write_target(root: Path, relative: str) -> None:
 
 
 def _capture_case(case: Mapping[str, Any], fossil: str) -> dict[str, Any]:
-    with tempfile.TemporaryDirectory(prefix="gitignore-walk-fossil-oracle-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ignore-walk-fossil-oracle-") as temporary:
         temporary_root = Path(temporary)
         home = temporary_root / "home"
         home.mkdir()

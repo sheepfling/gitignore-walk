@@ -118,7 +118,7 @@ def _capture_case(case: Mapping[str, Any], p4: str, p4d: str) -> dict[str, Any]:
             "reason": "Windows cannot create a filename containing a newline.",
         }
     setup = case["setup"]
-    with tempfile.TemporaryDirectory(prefix="gitignore-walk-p4-oracle-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ignore-walk-p4-oracle-") as temporary:
         temp = Path(temporary).resolve()
         server_root = temp / "server"
         home = temp / "home"

@@ -10,9 +10,9 @@ from typing import Literal
 
 import pytest
 
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.runtime import PolicyRuntime
-from gitignore_walk.sapling import SaplingPolicyConfig
+from ignore_walk import IgnoreWalker
+from ignore_walk.runtime import PolicyRuntime
+from ignore_walk.sapling import SaplingPolicyConfig
 
 
 @pytest.mark.parametrize("topdown", [True, False])
@@ -69,7 +69,7 @@ def test_sapling_membership_walker_matches_native_status(
         "removed.tmp",
         "cache/tracked.txt",
     )
-    sl("commit", "-m", "membership fixture", "-u", "gitignore-walk test")
+    sl("commit", "-m", "membership fixture", "-u", "ignore-walk test")
     broken_link = root / "broken-link"
     try:
         broken_link.symlink_to("missing-target.txt")

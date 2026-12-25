@@ -81,7 +81,7 @@ def capture(executable: str) -> dict[str, Any]:
             True,
         ),
     ):
-        with tempfile.TemporaryDirectory(prefix="gitignore-walk-sapling-pattern-sl-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="ignore-walk-sapling-pattern-sl-") as temporary:
             base = Path(temporary)
             home = base / "home"
             _prepare_sapling_oracle_home(home)

@@ -117,7 +117,7 @@ def _start_svnserve(
 def _capture_case(
     case: Mapping[str, Any], svn: str, svnadmin: str, svnserve_name: str
 ) -> dict[str, Any]:
-    with tempfile.TemporaryDirectory(prefix="gitignore-walk-svn-oracle-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ignore-walk-svn-oracle-") as temporary:
         setup = case["setup"]
         temp = Path(temporary)
         repository = temp / "repository"

@@ -47,7 +47,7 @@ def _run(
 
 def _capture_status(svn: str, svnadmin: str) -> dict[str, Any]:
     """Create a disposable repository, produce status states, and capture native XML."""
-    with tempfile.TemporaryDirectory(prefix="gitignore-walk-svn-transitions-") as directory:
+    with tempfile.TemporaryDirectory(prefix="ignore-walk-svn-transitions-") as directory:
         temporary = Path(directory)
         repository = temporary / "repository"
         root = temporary / "working-copy"

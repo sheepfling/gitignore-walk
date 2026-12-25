@@ -13,17 +13,17 @@ from typing import Any, Literal
 
 import pytest
 
-from gitignore_walk import IgnoreDecision, IgnoreWalker, WalkSelection
-from gitignore_walk._schemes import mercurial as mercurial_scheme
-from gitignore_walk._schemes.mercurial import _ignore_loader as mercurial_loader_module
-from gitignore_walk._schemes.mercurial import policy as mercurial_policy_module
-from gitignore_walk.mercurial import (
+from ignore_walk import IgnoreDecision, IgnoreWalker, WalkSelection
+from ignore_walk._schemes import mercurial as mercurial_scheme
+from ignore_walk._schemes.mercurial import _ignore_loader as mercurial_loader_module
+from ignore_walk._schemes.mercurial import policy as mercurial_policy_module
+from ignore_walk.mercurial import (
     MercurialIgnoreError,
     MercurialIgnorePolicy,
     MercurialPolicyConfig,
     MercurialPolicySelection,
 )
-from gitignore_walk.runtime import PolicyRuntime
+from ignore_walk.runtime import PolicyRuntime
 from tests.oracles.cases import ORACLES, load_inventory
 from tests.oracles.hg.run import (
     _case_config,
@@ -822,7 +822,7 @@ def test_client_config_discovery_expands_environment_variables_in_ignore_paths(
     ignore_file = home / "environment.ignore"
     ignore_file.write_text("syntax: glob\nenvironment.tmp\n", encoding="utf-8")
     hgrc = home / "hgrc"
-    variable = "GITIGNORE_WALK_HG_IGNORE"
+    variable = "IGNORE_WALK_HG_IGNORE"
     hgrc_value = f"%{variable}%" if os.name == "nt" else f"${variable}"
     hgrc.write_text(f"[ui]\nignore.environment = {hgrc_value}\n", encoding="utf-8")
     environment = os.environ.copy()
@@ -944,7 +944,7 @@ def test_nested_hg_workspace_is_not_traversed(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(
-    os.environ.get("GITIGNORE_WALK_HG") is None and shutil.which("hg") is None,
+    os.environ.get("IGNORE_WALK_HG") is None and shutil.which("hg") is None,
     reason="Mercurial client is not installed",
 )
 @pytest.mark.parametrize("topdown", [True, False], ids=["topdown", "bottomup"])
@@ -952,7 +952,7 @@ def test_membership_aware_policy_tracks_ignore_file_status_transitions(
     tmp_path: Path, topdown: bool
 ) -> None:
     """Refresh membership as an ignored path moves between tracked and untracked states."""
-    hg_executable = os.environ.get("GITIGNORE_WALK_HG") or shutil.which("hg")
+    hg_executable = os.environ.get("IGNORE_WALK_HG") or shutil.which("hg")
     assert hg_executable is not None
     repo = _HgRepo(tmp_path, executable=hg_executable)
     root = repo.root
@@ -960,7 +960,7 @@ def test_membership_aware_policy_tracks_ignore_file_status_transitions(
     tracked = root / "tracked.tmp"
     tracked.write_text("ignored while untracked\n", encoding="utf-8")
     repo.run("add", ".hgignore", "tracked.tmp")
-    repo.run("commit", "-m", "add ignored tracked file", "-u", "gitignore-walk test")
+    repo.run("commit", "-m", "add ignored tracked file", "-u", "ignore-walk test")
 
     selection = MercurialPolicyConfig(membership_aware=True).select(
         root, runtime=PolicyRuntime(hg_executable=hg_executable, environment=repo.environment)
@@ -992,7 +992,7 @@ def test_membership_aware_policy_tracks_ignore_file_status_transitions(
     assert walked("ignored") == set()
     assert walked("all") == {".hgignore", "tracked.tmp"}
 
-    repo.run("commit", "-m", "forget ignored tracked file", "-u", "gitignore-walk test")
+    repo.run("commit", "-m", "forget ignored tracked file", "-u", "ignore-walk test")
     assert repo.status() == {".hgignore": "C", "tracked.tmp": "I"}
     forgotten = policy.explain("tracked.tmp")
     assert forgotten.ignored
@@ -1010,7 +1010,7 @@ def test_membership_aware_policy_tracks_ignore_file_status_transitions(
     assert walked("ignored") == set()
     assert walked("all") == {".hgignore", "tracked.tmp"}
 
-    repo.run("commit", "-m", "re-add ignored tracked file", "-u", "gitignore-walk test")
+    repo.run("commit", "-m", "re-add ignored tracked file", "-u", "ignore-walk test")
     assert repo.status() == {".hgignore": "C", "tracked.tmp": "C"}
     committed = policy.explain("tracked.tmp")
     assert committed.ignored
@@ -1049,7 +1049,7 @@ def test_membership_aware_policy_tracks_ignore_file_status_transitions(
     assert walked("ignored") == set()
     assert walked("all") == {".hgignore", "visible.txt"}
 
-    repo.run("commit", "-m", "rename ignored tracked file", "-u", "gitignore-walk test")
+    repo.run("commit", "-m", "rename ignored tracked file", "-u", "ignore-walk test")
     assert repo.status() == {".hgignore": "C", "visible.txt": "C"}
     committed_source = policy.explain("tracked.tmp")
     committed_target = policy.explain("visible.txt")
@@ -1087,7 +1087,7 @@ def test_membership_aware_policy_matches_native_status_classes(
     )
     if dangling_link_created:
         repo.run("add", "dangling-link")
-    repo.run("commit", "-m", "add tracked files", "-u", "gitignore-walk test")
+    repo.run("commit", "-m", "add tracked files", "-u", "ignore-walk test")
     (root / "staged.tmp").write_text("staged\n", encoding="utf-8")
     repo.run("add", "staged.tmp")
     (root / "ignored.tmp").write_text("ignored\n", encoding="utf-8")
@@ -1195,7 +1195,7 @@ def test_membership_aware_policy_matches_native_status_classes(
 
 
 @pytest.mark.skipif(
-    os.environ.get("GITIGNORE_WALK_HG") is None and shutil.which("hg") is None,
+    os.environ.get("IGNORE_WALK_HG") is None and shutil.which("hg") is None,
     reason="Mercurial client is not installed",
 )
 @pytest.mark.parametrize("topdown", [True, False], ids=["topdown", "bottomup"])
@@ -1203,7 +1203,7 @@ def test_membership_aware_walker_descends_into_ignored_directory(
     tmp_path: Path, topdown: bool
 ) -> None:
     """Retain tracked descendants while still selecting ignored unversioned files."""
-    hg_executable = os.environ.get("GITIGNORE_WALK_HG") or shutil.which("hg")
+    hg_executable = os.environ.get("IGNORE_WALK_HG") or shutil.which("hg")
     assert hg_executable is not None
     repo = _HgRepo(tmp_path, executable=hg_executable)
     root = repo.root
@@ -1214,7 +1214,7 @@ def test_membership_aware_walker_descends_into_ignored_directory(
     untracked = root / "cache" / "untracked.txt"
     untracked.write_text("ignored\n", encoding="utf-8")
     repo.run("add", ".hgignore", "cache/tracked.txt")
-    repo.run("commit", "-m", "track a file below an ignored directory", "-u", "gitignore-walk test")
+    repo.run("commit", "-m", "track a file below an ignored directory", "-u", "ignore-walk test")
 
     native_records = repo.status()
     assert native_records == {
@@ -1261,11 +1261,11 @@ def test_sparse_excluded_versioned_paths_keep_unknown_membership(
     sparse_file.write_text("tracked before sparse exclusion\n", encoding="utf-8")
     (root / "visible.txt").write_text("visible\n", encoding="utf-8")
     repo.run("add", "sparse/tracked.tmp", "visible.txt")
-    repo.run("commit", "-m", "add files", "-u", "gitignore-walk test")
+    repo.run("commit", "-m", "add files", "-u", "ignore-walk test")
 
     (root / ".hgignore").write_text("syntax: glob\nsparse/tracked.tmp\n", encoding="utf-8")
     repo.run("add", ".hgignore")
-    repo.run("commit", "-m", "ignore the sparse file", "-u", "gitignore-walk test")
+    repo.run("commit", "-m", "ignore the sparse file", "-u", "ignore-walk test")
     sparse_untracked = root / "sparse" / "untracked.txt"
     sparse_untracked.write_text("untracked and outside the sparse profile\n", encoding="utf-8")
     repo.run("debugsparse", "--exclude", "glob:sparse/**")
@@ -1352,7 +1352,7 @@ def test_sparse_symlink_status_membership_stays_separate_from_regular_file_walk(
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text("target\n", encoding="utf-8")
     repo.run("add", ".hgignore", ".hgsparse", "inside/target.txt", "outside/target.txt")
-    repo.run("commit", "-m", "add sparse symlink fixture", "-u", "gitignore-walk test")
+    repo.run("commit", "-m", "add sparse symlink fixture", "-u", "ignore-walk test")
     repo.run("debugsparse", "--enable-profile", ".hgsparse")
 
     inside = root / "inside"
@@ -1412,7 +1412,7 @@ def test_sparse_add_expands_membership_for_an_out_of_profile_path(
         path.write_text(f"{relative}\n", encoding="utf-8")
     (root / ".hgsparse").write_text("[include]\nincluded/**\n", encoding="utf-8")
     repo.run("add", ".hgsparse", "included/visible.txt", "deferred/old.txt")
-    repo.run("commit", "-m", "add sparse fixture", "-u", "gitignore-walk test")
+    repo.run("commit", "-m", "add sparse fixture", "-u", "ignore-walk test")
     initial_revision = repo.run("log", "-r", ".", "-T", "{node}").stdout.decode()
     repo.run("debugsparse", "--enable-profile", ".hgsparse")
 
@@ -1449,7 +1449,7 @@ def test_sparse_add_expands_membership_for_an_out_of_profile_path(
     assert ignored_walk == set()
     assert all_walk == set(added_records)
 
-    repo.run("commit", "-m", "add file outside sparse profile", "-u", "gitignore-walk test")
+    repo.run("commit", "-m", "add file outside sparse profile", "-u", "ignore-walk test")
     added_revision = repo.run("log", "-r", ".", "-T", "{node}").stdout.decode()
     committed_records = repo.status()
     assert committed_records == {
@@ -1502,7 +1502,7 @@ def test_committed_sparse_profile_update_changes_native_walk_membership(
     sparse_profile = root / ".hgsparse"
     sparse_profile.write_text("[include]\none/**\ntwo/**\n[exclude]\ntwo/**\n", encoding="utf-8")
     repo.run("add", ".hgignore", ".hgsparse", "one/a.tmp", "two/b.tmp", "two/excluded.tmp")
-    repo.run("commit", "-m", "add sparse profile fixture", "-u", "gitignore-walk test")
+    repo.run("commit", "-m", "add sparse profile fixture", "-u", "ignore-walk test")
     for relative in (
         "one/ignored.tmp",
         "one/untracked.txt",
@@ -1549,7 +1549,7 @@ def test_committed_sparse_profile_update_changes_native_walk_membership(
     assert policy.explain("two/untracked.txt").membership is None
 
     sparse_profile.write_text("[include]\ntwo/**\n[exclude]\ntwo/excluded.tmp\n", encoding="utf-8")
-    repo.run("commit", "-m", "switch sparse profile", "-u", "gitignore-walk test")
+    repo.run("commit", "-m", "switch sparse profile", "-u", "ignore-walk test")
 
     updated_records = repo.status()
     assert updated_records == {
@@ -1637,7 +1637,7 @@ def test_sparse_profile_source_omitted_from_status_stays_membership_unknown(
         "app/visible.txt",
         "hidden/unavailable.txt",
     )
-    repo.run("commit", "-m", "add sparse profile include fixture", "-u", "gitignore-walk test")
+    repo.run("commit", "-m", "add sparse profile include fixture", "-u", "ignore-walk test")
     repo.run("debugsparse", "--enable-profile", ".hgsparse")
 
     assert (root / "app/visible.txt").exists()
@@ -1747,7 +1747,7 @@ def test_sparse_special_files_match_but_stay_out_of_native_file_walks(topdown: b
         (active / "visible.txt").write_text("versioned regular file\n", encoding="utf-8")
         (active / "tracked.tmp").write_text("ignored but versioned\n", encoding="utf-8")
         repo.run("add", ".hgignore", ".hgsparse", "active/visible.txt", "active/tracked.tmp")
-        repo.run("commit", "-m", "add sparse special-file fixture", "-u", "gitignore-walk test")
+        repo.run("commit", "-m", "add sparse special-file fixture", "-u", "ignore-walk test")
         repo.run("debugsparse", "--enable-profile", ".hgsparse")
 
         try:

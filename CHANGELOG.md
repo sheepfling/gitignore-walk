@@ -4,10 +4,14 @@ Notable user-facing changes are recorded here.
 
 ## 0.0.3
 
-Use `gitignore_walk.selection.discover_policy()` or `mode = "auto"` to detect
+Use `ignore_walk.selection.discover_policy()` or `mode = "auto"` to detect
 a workspace from the scan directory. Portable matching is the default.
 
 ### Moving from 0.0.2 to 0.0.3
+
+Replace the `gitignore-walk` dependency with `ignore-walk==0.0.3` and change the
+import prefix from `gitignore_walk` to `ignore_walk`. These are separate PyPI
+projects. Upgrading the old package will not switch your application to the new one.
 
 **Breaking API change.** Version 0.0.3 replaces the Git-specific walker with a shared
 walker that takes an explicit policy. Pin `gitignore-walk==0.0.2` until you migrate
@@ -26,9 +30,9 @@ applications that import the old names. Both versions support Python 3.10 and ne
 Replace `is_gitignored(root, target)` with `GitPortablePolicy(root).is_ignored(target)`.
 All backends use the same [query methods](docs/usage.md#matching-and-lower-level-apis).
 
-Import shared types such as `IgnoreWalker` from `gitignore_walk`. Import Git policies,
-matchers, parser functions and Git errors from `gitignore_walk.git`. Other schemes follow
-the same convention, for example `from gitignore_walk.mercurial import MercurialIgnorePolicy`.
+Import shared types such as `IgnoreWalker` from `ignore_walk`. Import Git policies,
+matchers, parser functions and Git errors from `ignore_walk.git`. Other schemes follow
+the same convention, for example `from ignore_walk.mercurial import MercurialIgnorePolicy`.
 
 Construct the policy once and pass it to `IgnoreWalker(policy)`. The walker takes no root,
 matcher or exclusion arguments. Use `IgnoreWalker(GitPortablePolicy("."))` for portable Git.
@@ -70,7 +74,7 @@ for runnable Git and Mercurial examples.
   the application boundary. Pass executable paths, a complete environment and permission
   for connected Perforce queries separately through `PolicyRuntime`.
 - Use `config.select(root)` for a single scheme. Use the `PolicyConfig` and `PolicySelection`
-  unions in `gitignore_walk.selection` when handling multiple schemes.
+  unions in `ignore_walk.selection` when handling multiple schemes.
   Each `-prefer-native` mode falls back only if its executable is missing.
 - The short `mercurial` mode matches locally. Reading the configured `ui.ignore` list is
   opt-in and requires the `hg` executable. Ignore decisions describe rule matches, not tracked or

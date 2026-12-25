@@ -8,19 +8,19 @@ from unittest.mock import patch
 import pytest
 from pydantic import ValidationError
 
-from gitignore_walk import IgnoreError, IgnoreWalker
-from gitignore_walk.breezy import BreezyIgnoreError, BreezyPolicyConfig
-from gitignore_walk.darcs import DarcsBoringError, DarcsPolicyConfig
-from gitignore_walk.diagnostics import check_policy
-from gitignore_walk.fossil import FossilIgnoreError, FossilPolicyConfig
-from gitignore_walk.git import GitIgnoreError, GitNativePolicyConfig, GitPortablePolicyConfig
-from gitignore_walk.jujutsu import JujutsuIgnoreError, JujutsuPolicyConfig
-from gitignore_walk.mercurial import MercurialIgnoreError, MercurialPolicyConfig
-from gitignore_walk.perforce import PerforceIgnoreError, PerforcePolicyConfig
-from gitignore_walk.runtime import PolicyRuntime
-from gitignore_walk.sapling import SaplingIgnoreError, SaplingPolicyConfig
-from gitignore_walk.selection import PolicyConfig, PolicySelection
-from gitignore_walk.subversion import SubversionIgnoreError, SubversionPolicyConfig
+from ignore_walk import IgnoreError, IgnoreWalker
+from ignore_walk.breezy import BreezyIgnoreError, BreezyPolicyConfig
+from ignore_walk.darcs import DarcsBoringError, DarcsPolicyConfig
+from ignore_walk.diagnostics import check_policy
+from ignore_walk.fossil import FossilIgnoreError, FossilPolicyConfig
+from ignore_walk.git import GitIgnoreError, GitNativePolicyConfig, GitPortablePolicyConfig
+from ignore_walk.jujutsu import JujutsuIgnoreError, JujutsuPolicyConfig
+from ignore_walk.mercurial import MercurialIgnoreError, MercurialPolicyConfig
+from ignore_walk.perforce import PerforceIgnoreError, PerforcePolicyConfig
+from ignore_walk.runtime import PolicyRuntime
+from ignore_walk.sapling import SaplingIgnoreError, SaplingPolicyConfig
+from ignore_walk.selection import PolicyConfig, PolicySelection
+from ignore_walk.subversion import SubversionIgnoreError, SubversionPolicyConfig
 
 
 @pytest.mark.parametrize(

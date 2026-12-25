@@ -76,7 +76,7 @@ def temp_root() -> Path:
 
 
 def test_temp() -> Path:
-    return temp_root() / "gitignore-walk-ci"
+    return temp_root() / "ignore-walk-ci"
 
 
 def setup_env() -> None:
@@ -455,10 +455,7 @@ def _docker_linux_matrix(docker: str, version: str) -> int:
         f"export {EnvVar.DEBIAN_FRONTEND}=noninteractive",
         "apt-get update -qq",
         "apt-get install -y -qq git libatomic1 mercurial subversion >/dev/null",
-        (
-            "python -m pip install --disable-pip-version-check "
-            "-e '.[dev]' >/tmp/gitignore-walk-pip.log"
-        ),
+        ("python -m pip install --disable-pip-version-check -e '.[dev]' >/tmp/ignore-walk-pip.log"),
         "python -m scripts.ci test",
     ]
     if version == "3.12":
@@ -502,7 +499,7 @@ def _find_python(version: str) -> str:
     ROOT = project_root()
     if uv:
         environment = os.environ.copy()
-        environment.setdefault(EnvVar.UV_CACHE_DIR, str(ROOT / ".uv-cache-gitignorewalk"))
+        environment.setdefault(EnvVar.UV_CACHE_DIR, str(ROOT / ".uv-cache-ignorewalk"))
         result = subprocess.run(
             [uv, "python", "find", version],
             cwd=ROOT,
@@ -538,7 +535,7 @@ def _quality() -> int:
                 # Measure this package. Pydantic metaclass internals have incomplete types.
                 "--ignoreexternal",
                 "--verifytypes",
-                "gitignore_walk",
+                "ignore_walk",
             ],
         ),
         ("Markdown style (rumdl)", ["rumdl", "check", "."]),
@@ -819,10 +816,15 @@ def _package() -> int:
         environment.pop(EnvVar.PYTHONHOME, None)
         environment[EnvVar.PYTHONPATH] = str(install_dir)
         smoke = (
-            "import gitignore_walk.selection; "
-            "path = gitignore_walk.__file__; "
-            "assert any(part.casefold() == 'site-packages' "
-            "for part in __import__('pathlib').Path(path).parts), path; "
+            "from importlib.metadata import distribution; "
+            "from pathlib import Path; "
+            "import ignore_walk.selection; "
+            "package = Path('site-packages/ignore_walk').resolve(); "
+            "assert distribution('ignore-walk').locate_file('ignore_walk') == package; "
+            "path = Path(ignore_walk.__file__); "
+            "assert path.parent == package, path; "
+            "assert (package / 'py.typed').is_file(); "
+            "assert not (package.parent / 'gitignore_walk').exists(); "
             "print(path)"
         )
         return _run(

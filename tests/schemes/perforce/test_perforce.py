@@ -11,15 +11,15 @@ from typing import Any
 
 import pytest
 
-from gitignore_walk import IgnoreWalker
-from gitignore_walk._schemes.perforce import policy as perforce_policy_module
-from gitignore_walk.perforce import (
+from ignore_walk import IgnoreWalker
+from ignore_walk._schemes.perforce import policy as perforce_policy_module
+from ignore_walk.perforce import (
     PerforceIgnoreError,
     PerforceIgnorePolicy,
     PerforcePolicyConfig,
     PerforcePolicySelection,
 )
-from gitignore_walk.runtime import PolicyRuntime
+from ignore_walk.runtime import PolicyRuntime
 from tests.oracles.cases import ORACLES, load_inventory
 
 ORACLE_ROOT = ORACLES / "perforce"
@@ -98,11 +98,11 @@ def test_perforce_windows_path_normalization_preserves_escaped_hash(
 
 
 @pytest.mark.skipif(
-    sys.platform != "win32" or "GITIGNORE_WALK_P4_CAPTURE" not in os.environ,
+    sys.platform != "win32" or "IGNORE_WALK_P4_CAPTURE" not in os.environ,
     reason="requires the captured Windows Perforce oracle profile",
 )
 def test_perforce_windows_path_policy_matches_native_capture(tmp_path: Path) -> None:
-    capture_path = Path(os.environ["GITIGNORE_WALK_P4_CAPTURE"])
+    capture_path = Path(os.environ["IGNORE_WALK_P4_CAPTURE"])
     capture = json.loads(capture_path.read_text(encoding="utf-8"))
     assert capture["status"] == "captured"
     observations = {case["id"]: case for case in capture["cases"]}

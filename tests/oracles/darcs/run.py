@@ -78,7 +78,7 @@ def _global_boring_path(environment: Mapping[str, str], *, windows: bool | None 
 
 
 def _capture_case(case: Mapping[str, Any], executable: str) -> dict[str, Any]:
-    with tempfile.TemporaryDirectory(prefix="gitignore-walk-darcs-oracle-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ignore-walk-darcs-oracle-") as temporary:
         base = Path(temporary)
         home = base / "home"
         home.mkdir()

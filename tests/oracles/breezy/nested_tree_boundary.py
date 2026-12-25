@@ -14,8 +14,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.breezy import BreezyIgnorePolicy
+from ignore_walk import IgnoreWalker
+from ignore_walk.breezy import BreezyIgnorePolicy
 from tests.oracles._platform import distribution
 
 
@@ -37,7 +37,7 @@ def _run(
 
 
 def _capture(brz: str) -> dict[str, Any]:
-    with tempfile.TemporaryDirectory(prefix="gitignore-walk-brz-nested-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ignore-walk-brz-nested-") as temporary:
         root = Path(temporary).resolve()
         home = root / "home"
         home.mkdir()

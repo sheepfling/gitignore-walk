@@ -43,7 +43,7 @@ def run_source_precedence(brz: str, output: Path) -> int:
 
     cases_path = Path(__file__).with_name("cases.json")
     cases_data = json.loads(cases_path.read_text(encoding="utf-8"))
-    with tempfile.TemporaryDirectory(prefix="gitignore-walk-brz-source-order-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ignore-walk-brz-source-order-") as temporary:
         scoped_cases_path = Path(temporary) / "cases.json"
         scoped_cases_path.write_text(
             json.dumps(_cases_for_profile(cases_data, profile), indent=2) + "\n",

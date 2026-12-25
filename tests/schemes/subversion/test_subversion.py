@@ -14,8 +14,8 @@ from typing import Any, Literal
 
 import pytest
 
-from gitignore_walk import IgnoreWalker, WalkSelection
-from gitignore_walk.subversion import SubversionIgnorePolicy
+from ignore_walk import IgnoreWalker, WalkSelection
+from ignore_walk.subversion import SubversionIgnorePolicy
 from tests.oracles.cases import ORACLES
 
 ORACLE_ROOT = ORACLES / "svn"

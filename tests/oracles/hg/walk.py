@@ -45,7 +45,7 @@ def _capture_case(case: Mapping[str, Any], executable: str) -> dict[str, Any]:
             "add_exit_codes": [],
             "exit_code": 0,
         }
-    with tempfile.TemporaryDirectory(prefix="gitignore-walk-hg-walk-oracle-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ignore-walk-hg-walk-oracle-") as temporary:
         temp = Path(temporary)
         home = temp / "home"
         home.mkdir()

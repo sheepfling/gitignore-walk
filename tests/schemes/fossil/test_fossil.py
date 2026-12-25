@@ -11,10 +11,10 @@ from unittest.mock import patch
 
 import pytest
 
-from gitignore_walk import IgnoreWalker
-from gitignore_walk._schemes.fossil.policy import _matches_glob, parse_glob_list
-from gitignore_walk.fossil import FossilIgnoreError, FossilIgnorePolicy, FossilPolicyConfig
-from gitignore_walk.runtime import PolicyRuntime
+from ignore_walk import IgnoreWalker
+from ignore_walk._schemes.fossil.policy import _matches_glob, parse_glob_list
+from ignore_walk.fossil import FossilIgnoreError, FossilIgnorePolicy, FossilPolicyConfig
+from ignore_walk.runtime import PolicyRuntime
 
 
 def test_fossil_glob_list_uses_quotes_and_separators() -> None:
@@ -67,7 +67,7 @@ def test_fossil_hash_is_pattern_data_not_a_comment(
         assert command[1:] == ["settings", "ignore-glob", "--value"]
         return subprocess.CompletedProcess(command, 0, setting.encode(), b"")
 
-    monkeypatch.setattr("gitignore_walk._schemes.fossil.policy.subprocess.run", captured_setting)
+    monkeypatch.setattr("ignore_walk._schemes.fossil.policy.subprocess.run", captured_setting)
     policy = FossilIgnorePolicy(root, environment={"PATH": ""})
 
     assert policy.explain(target).ignored is expected

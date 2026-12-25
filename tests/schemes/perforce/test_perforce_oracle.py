@@ -9,9 +9,9 @@ from typing import Any
 
 import pytest
 
-from gitignore_walk import IgnoreWalker
-from gitignore_walk._schemes.perforce import policy as perforce_policy_module
-from gitignore_walk.perforce import PerforceIgnorePolicy
+from ignore_walk import IgnoreWalker
+from ignore_walk._schemes.perforce import policy as perforce_policy_module
+from ignore_walk.perforce import PerforceIgnorePolicy
 from tests.oracles.cases import ORACLES, load_inventory
 from tests.oracles.perforce.run import _add_ignored
 

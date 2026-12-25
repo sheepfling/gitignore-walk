@@ -9,7 +9,7 @@ dist/
 .pytest-tmp/
 .test-tmp/
 .ruff_cache/
-.uv-cache-gitignorewalk/
+.uv-cache-ignorewalk/
 .coverage
 .local/
 .tmp/

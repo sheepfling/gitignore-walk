@@ -10,8 +10,8 @@
 
 ## Repository map
 
-- `src/gitignore_walk/` contains the scheme-neutral policy contracts, resolver selection, and
-  walker. Built-in dialect implementations live under `src/gitignore_walk/_schemes/<scheme>/`;
+- `src/ignore_walk/` contains the scheme-neutral policy contracts, resolver selection, and
+  walker. Built-in dialect implementations live under `src/ignore_walk/_schemes/<scheme>/`;
   Git's portable and native implementations are in `_schemes/git/`, and Mercurial's portable
   implementation is in `_schemes/mercurial/`.
 - `tests/test_policies.py` covers shared and Git behavior. Backend suites live under

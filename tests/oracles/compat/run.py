@@ -99,7 +99,7 @@ def _capture_sapling(
     skip_pattern_probes: bool = False,
     pattern_skip_reason: str | None = None,
 ) -> dict[str, Any]:
-    with tempfile.TemporaryDirectory(prefix=f"gitignore-walk-sapling-{mode}-") as temporary:
+    with tempfile.TemporaryDirectory(prefix=f"ignore-walk-sapling-{mode}-") as temporary:
         base = Path(temporary)
         home = base / "home"
         _prepare_sapling_oracle_home(home)
@@ -203,7 +203,7 @@ def _capture_jj(
     *,
     expected_follow_symlink: bool = False,
 ) -> dict[str, Any]:
-    with tempfile.TemporaryDirectory(prefix=f"gitignore-walk-jj-{mode}-") as temporary:
+    with tempfile.TemporaryDirectory(prefix=f"ignore-walk-jj-{mode}-") as temporary:
         base = Path(temporary)
         home = base / "home"
         _prepare_jj_home(home)
@@ -355,7 +355,7 @@ def _capture_symlinked_gitignore_sapling(
 ) -> dict[str, Any]:
     """Capture Sapling's handling of a nested symlinked `.gitignore`."""
     mode_id = f"sapling.{mode}-mode"
-    with tempfile.TemporaryDirectory(prefix=f"gitignore-walk-symlink-{mode_id}-") as temporary:
+    with tempfile.TemporaryDirectory(prefix=f"ignore-walk-symlink-{mode_id}-") as temporary:
         base = Path(temporary)
         home = base / "home"
         _prepare_sapling_oracle_home(home)
@@ -388,7 +388,7 @@ def _capture_symlinked_gitignore_jj(
 ) -> dict[str, Any]:
     """Capture Jujutsu's handling of a nested symlinked `.gitignore`."""
     mode_id = f"jj.{mode}"
-    with tempfile.TemporaryDirectory(prefix=f"gitignore-walk-symlink-{mode_id}-") as temporary:
+    with tempfile.TemporaryDirectory(prefix=f"ignore-walk-symlink-{mode_id}-") as temporary:
         base = Path(temporary)
         home = base / "home"
         _prepare_jj_home(home)
@@ -428,9 +428,7 @@ def _capture_environment(
     source: Literal["global", "count"],
 ) -> dict[str, Any]:
     """Probe each Git configuration override in a fresh workspace."""
-    with tempfile.TemporaryDirectory(
-        prefix=f"gitignore-walk-{client}-{source}-{mode}-"
-    ) as temporary:
+    with tempfile.TemporaryDirectory(prefix=f"ignore-walk-{client}-{source}-{mode}-") as temporary:
         base = Path(temporary)
         home = base / "home"
         if client == "sapling":
@@ -969,7 +967,7 @@ def _write_files(root: Path, files: Mapping[str, str]) -> None:
 
 
 def _version(executable: str) -> str:
-    with tempfile.TemporaryDirectory(prefix="gitignore-walk-compat-version-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ignore-walk-compat-version-") as temporary:
         result = subprocess.run(
             [executable, "--version"],
             cwd=temporary,
@@ -1008,7 +1006,7 @@ def _capture_sapling_workspace_boundary(
     executable: str, probe: Mapping[str, Any], fixture: Mapping[str, Any]
 ) -> dict[str, Any]:
     """Capture whether Sapling enters a nested workspace using the same storage marker."""
-    with tempfile.TemporaryDirectory(prefix="gitignore-walk-sapling-boundary-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ignore-walk-sapling-boundary-") as temporary:
         base = Path(temporary)
         root = base / "workspace"
         root.mkdir()
@@ -1067,7 +1065,7 @@ def _capture_jujutsu_workspace_boundary(
     executable: str, probe: Mapping[str, Any], fixture: Mapping[str, Any]
 ) -> dict[str, Any]:
     """Capture whether Jujutsu enters a nested `.jj` workspace in a parent file list."""
-    with tempfile.TemporaryDirectory(prefix="gitignore-walk-jj-boundary-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ignore-walk-jj-boundary-") as temporary:
         base = Path(temporary)
         root = base / "workspace"
         root.mkdir()
@@ -1239,7 +1237,7 @@ def capture_jj_symlink_profile(jj: str, *, expected_follow_symlink: bool) -> dic
 def capture_linked_worktree_profile(sapling: str | None, jj: str) -> dict[str, Any]:
     """Compare Git, Sapling, and colocated Jujutsu excludes in a linked Git worktree."""
     fixture = json.loads(Path(__file__).with_name("cases.json").read_text(encoding="utf-8"))
-    with tempfile.TemporaryDirectory(prefix="gitignore-walk-linked-worktree-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ignore-walk-linked-worktree-") as temporary:
         base = Path(temporary)
         home = base / "home"
         if sapling is not None:

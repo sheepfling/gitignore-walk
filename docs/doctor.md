@@ -13,7 +13,7 @@ and put it on `PATH` or pass a [trusted runtime](configuration.md#trusted-runtim
 Run this from the directory you want to inspect. No VCS command runs.
 
 ```python
-from gitignore_walk.diagnostics import inspect_workspace
+from ignore_walk.diagnostics import inspect_workspace
 
 report = inspect_workspace(".")
 for workspace in report.workspaces:
@@ -51,7 +51,7 @@ or set svn_executable to its absolute path in PolicyRuntime.
 ```
 
 To inspect only metadata without importing the adapters, use
-`gitignore_walk.discovery.discover_workspaces(".")`. It looks upward and returns
+`ignore_walk.discovery.discover_workspaces(".")`. It looks upward and returns
 the nearest markers first. A colocated Jujutsu and Git workspace has two candidates.
 
 ## Automatic selection
@@ -62,7 +62,7 @@ so select Sapling explicitly for Git storage without a Sapling marker.
 When there is no metadata, the nearest `.p4ignore` or `p4ignore.txt` serves
 as a Perforce hint. This cannot establish a client view or find custom names.
 
-`gitignore_walk.selection.discover_policy()` applies these rules and selects a
+`ignore_walk.selection.discover_policy()` applies these rules and selects a
 concrete backend. Missing or ambiguous evidence raises `WorkspaceDiscoveryError`.
 Inspect its `root` and `candidates`, or use `check_policy` with `AutoPolicyConfig()`
 for diagnostic codes `workspace-not-found` and `ambiguous-workspace`.
@@ -74,7 +74,7 @@ Use the configuration class directly when you already know the backend.
 This example asks how to enable Jujutsu membership and Git configuration.
 
 ```python
-from gitignore_walk.jujutsu import JujutsuPolicyConfig
+from ignore_walk.jujutsu import JujutsuPolicyConfig
 
 for client in JujutsuPolicyConfig.capabilities.clients:
     print(client.command, client.option, ", ".join(client.features))
@@ -102,13 +102,13 @@ to describe the active backend.
 Run this example at a project root. Change `target` to the document in question.
 The application uses a Mercurial workspace policy and keeps its own include rules
 in Git pattern syntax. To use portable Git instead, import `GitPortablePolicyConfig`
-from `gitignore_walk.git` and change the configuration alone.
+from `ignore_walk.git` and change the configuration alone.
 
 ```python
-from gitignore_walk import IgnoreError, IgnoreWalker
-from gitignore_walk.diagnostics import check_policy
-from gitignore_walk.git import matches_gitignore, parse_gitignore
-from gitignore_walk.mercurial import MercurialPolicyConfig
+from ignore_walk import IgnoreError, IgnoreWalker
+from ignore_walk.diagnostics import check_policy
+from ignore_walk.git import matches_gitignore, parse_gitignore
+from ignore_walk.mercurial import MercurialPolicyConfig
 
 config = MercurialPolicyConfig()
 result = check_policy(".", config, target="docs/guide.md")

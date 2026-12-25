@@ -60,7 +60,7 @@ def _raw_result(result: subprocess.CompletedProcess[bytes]) -> dict[str, Any]:
 
 
 def _capture(fossil: str) -> dict[str, Any]:
-    with tempfile.TemporaryDirectory(prefix="gitignore-walk-fossil-membership-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ignore-walk-fossil-membership-") as temporary:
         temp_root = Path(temporary)
         home = temp_root / "home"
         home.mkdir()

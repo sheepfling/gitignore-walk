@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from gitignore_walk.mercurial import MercurialIgnorePolicy
+from ignore_walk.mercurial import MercurialIgnorePolicy
 
 
 def _run(
@@ -93,7 +93,7 @@ def capture(hg: str, output: Path) -> int:
         tracked_path.write_text("tracked before sparse exclusion\n", encoding="utf-8")
         for command_result in (
             run("add", "two/b.txt"),
-            run("commit", "-m", "sparse refresh probe", "-u", "gitignore-walk oracle"),
+            run("commit", "-m", "sparse refresh probe", "-u", "ignore-walk oracle"),
             run("debugsparse", "--exclude", "glob:two/**"),
         ):
             if command_result.returncode != 0:

@@ -12,21 +12,21 @@ from unittest.mock import patch
 
 import pytest
 
-from gitignore_walk import IgnoreWalker
-from gitignore_walk._schemes.breezy import policy as breezy_policy_module
-from gitignore_walk._schemes.breezy.policy import (
+from ignore_walk import IgnoreWalker
+from ignore_walk._schemes.breezy import policy as breezy_policy_module
+from ignore_walk._schemes.breezy.policy import (
     _compile_python_regex,
     _compile_rule,
     _glob_to_regex,
     _parse_client_python_version,
 )
-from gitignore_walk.breezy import (
+from ignore_walk.breezy import (
     BreezyIgnoreError,
     BreezyIgnorePolicy,
     BreezyPolicyConfig,
     BreezyPortablePolicy,
 )
-from gitignore_walk.runtime import PolicyRuntime
+from ignore_walk.runtime import PolicyRuntime
 from tests.oracles.cases import ORACLES, load_inventory
 
 ORACLE_ROOT = ORACLES / "breezy"
@@ -399,7 +399,7 @@ def test_membership_aware_policy_matches_native_versioned_listing(
             "BRZ_HOME": str(home / "brz-home"),
             "BRZ_PLUGIN_PATH": "",
             "BRZ_LOG": os.devnull,
-            "BRZ_EMAIL": "gitignore-walk test <test@example.invalid>",
+            "BRZ_EMAIL": "ignore-walk test <test@example.invalid>",
             "PATH": str(Path(brz).parent),
             "LC_ALL": "C",
             "LANG": "C",

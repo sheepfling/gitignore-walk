@@ -15,7 +15,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-from gitignore_walk.subversion import SubversionIgnorePolicy
+from ignore_walk.subversion import SubversionIgnorePolicy
 
 _REGISTRY_ROOT = r"Software\Tigris.org\Subversion\Config\Miscellany"
 _VALUE_NAME = "global-ignores"
@@ -97,7 +97,7 @@ def capture(output: Path, *, allow_registry_mutation: bool) -> dict[str, Any]:
     if svn is None or svnadmin is None:
         raise FileNotFoundError("svn and svnadmin must be available on PATH")
 
-    with tempfile.TemporaryDirectory(prefix="gitignore-walk-svn-registry-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ignore-walk-svn-registry-") as temporary:
         root = Path(temporary)
         appdata = root / "appdata"
         programdata = root / "programdata"

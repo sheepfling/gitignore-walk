@@ -77,7 +77,7 @@ def _policy_probe(
 ) -> dict[str, Any]:
     code = (
         "import json, os; "
-        "from gitignore_walk.mercurial import MercurialIgnorePolicy; "
+        "from ignore_walk.mercurial import MercurialIgnorePolicy; "
         "env = {key: os.environ[key] for key in "
         "('HOME', 'HGRCPATH', 'HGPLAIN', 'LC_ALL', 'PATH')}; "
         "policy = MercurialIgnorePolicy(os.environ['HG_TRUST_REPO'], "
@@ -215,7 +215,7 @@ def capture(output: Path, hg: str) -> int:
     if skip_reason is not None:
         return _write_skipped(output, skip_reason)
 
-    with tempfile.TemporaryDirectory(prefix="gitignore-walk-hg-trust-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ignore-walk-hg-trust-") as temporary:
         temp = Path(temporary)
         temp.chmod(0o755)
         home = temp / "home"

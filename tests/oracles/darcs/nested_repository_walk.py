@@ -14,8 +14,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.darcs import DarcsBoringPolicy
+from ignore_walk import IgnoreWalker
+from ignore_walk.darcs import DarcsBoringPolicy
 from tests.oracles._platform import distribution
 
 
@@ -49,7 +49,7 @@ def _candidate_paths(output: str) -> list[str]:
 
 
 def _capture(darcs: str, container_image: str | None) -> dict[str, Any]:
-    with tempfile.TemporaryDirectory(prefix="gitignore-walk-darcs-nested-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ignore-walk-darcs-nested-") as temporary:
         root = Path(temporary).resolve()
         home = root / "home"
         home.mkdir()

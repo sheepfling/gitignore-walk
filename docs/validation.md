@@ -59,7 +59,7 @@ tools. Git is needed for the tests that compare results against Git's own ignore
 1. Tests (`pytest tests -q`), including Git comparisons when Git is installed.
 2. Ruff lint (`ruff check .`) and formatting (`ruff format --check .`).
 3. Strict type checking (`pyright`) and public API completeness
-   (`pyright --verifytypes gitignore_walk --ignoreexternal`). The completeness score covers
+   (`pyright --verifytypes ignore_walk --ignoreexternal`). The completeness score covers
    first-party declarations, excluding Pydantic internals. Strict checking still covers
    application calls to Pydantic and the consumer examples in `tests/typing`.
 4. Markdown style (`rumdl check .`) and, when installed, repository policy
@@ -215,3 +215,15 @@ gh workflow run native.yml --ref main
 Check that both successful runs have the candidate commit SHA. Review skips and the
 [backend limitations](policies.md#who-evaluates-the-rules) before publishing.
 The tag run checks the tagged revision. Neither workflow publishes packages.
+
+### First release under the new name
+
+Publish 0.0.3 as `ignore-walk`. Leave `gitignore-walk` 0.0.1 and 0.0.2
+available for existing pins. A dependency upgrade alone cannot move consumers
+between projects. See the [migration guide](../CHANGELOG.md#moving-from-002-to-003).
+
+Build the release from a clean checkout of the verified `v0.0.3` tag into
+an empty output directory. Check that both distributions report the name
+`ignore-walk` and version `0.0.3`. After publication, install
+`ignore-walk==0.0.3` from PyPI in a fresh environment and verify
+`from ignore_walk import IgnoreWalker` before updating downstream pins.

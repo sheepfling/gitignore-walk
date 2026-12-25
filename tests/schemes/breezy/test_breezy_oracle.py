@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.breezy import BreezyPortablePolicy
+from ignore_walk import IgnoreWalker
+from ignore_walk.breezy import BreezyPortablePolicy
 from tests.oracles.breezy.run import (
     _capture_profile_name,
     _client_python_version,

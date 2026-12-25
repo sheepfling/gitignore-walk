@@ -7,13 +7,13 @@ from typing import Literal
 
 from typing_extensions import assert_type
 
-from gitignore_walk import IgnoreDecision, IgnoreWalker
-from gitignore_walk.breezy import BreezyIgnorePolicy, BreezyPolicyConfig, BreezyPolicySelection
-from gitignore_walk.capabilities import BackendCapabilities, ClientRequirement
-from gitignore_walk.darcs import DarcsBoringPolicy, DarcsPolicyConfig, DarcsPolicySelection
-from gitignore_walk.diagnostics import PolicyFailure, PolicyReady, check_policy, inspect_workspace
-from gitignore_walk.fossil import FossilIgnorePolicy, FossilPolicyConfig, FossilPolicySelection
-from gitignore_walk.git import (
+from ignore_walk import IgnoreDecision, IgnoreWalker
+from ignore_walk.breezy import BreezyIgnorePolicy, BreezyPolicyConfig, BreezyPolicySelection
+from ignore_walk.capabilities import BackendCapabilities, ClientRequirement
+from ignore_walk.darcs import DarcsBoringPolicy, DarcsPolicyConfig, DarcsPolicySelection
+from ignore_walk.diagnostics import PolicyFailure, PolicyReady, check_policy, inspect_workspace
+from ignore_walk.fossil import FossilIgnorePolicy, FossilPolicyConfig, FossilPolicySelection
+from ignore_walk.git import (
     GitNativePolicy,
     GitNativePolicyConfig,
     GitNativePolicySelection,
@@ -22,20 +22,20 @@ from gitignore_walk.git import (
     GitPortablePolicySelection,
     GitPreferNativePolicyConfig,
 )
-from gitignore_walk.jujutsu import JujutsuIgnorePolicy, JujutsuPolicyConfig, JujutsuPolicySelection
-from gitignore_walk.mercurial import (
+from ignore_walk.jujutsu import JujutsuIgnorePolicy, JujutsuPolicyConfig, JujutsuPolicySelection
+from ignore_walk.mercurial import (
     MercurialIgnorePolicy,
     MercurialPolicyConfig,
     MercurialPolicySelection,
 )
-from gitignore_walk.perforce import (
+from ignore_walk.perforce import (
     PerforceIgnorePolicy,
     PerforcePolicyConfig,
     PerforcePolicySelection,
 )
-from gitignore_walk.runtime import PolicyRuntime
-from gitignore_walk.sapling import SaplingIgnorePolicy, SaplingPolicyConfig, SaplingPolicySelection
-from gitignore_walk.selection import (
+from ignore_walk.runtime import PolicyRuntime
+from ignore_walk.sapling import SaplingIgnorePolicy, SaplingPolicyConfig, SaplingPolicySelection
+from ignore_walk.selection import (
     AutoPolicyConfig,
     BackendSelection,
     PolicyConfig,
@@ -43,7 +43,7 @@ from gitignore_walk.selection import (
     dump_policy_config,
     load_policy_config,
 )
-from gitignore_walk.subversion import (
+from ignore_walk.subversion import (
     SubversionIgnorePolicy,
     SubversionPolicyConfig,
     SubversionPolicySelection,

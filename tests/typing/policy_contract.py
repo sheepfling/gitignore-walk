@@ -8,7 +8,7 @@ from pathlib import Path
 
 from typing_extensions import assert_type
 
-from gitignore_walk import IgnoreDecision, IgnoreDiagnostic, IgnorePolicy, IgnoreWalker
+from ignore_walk import IgnoreDecision, IgnoreDiagnostic, IgnorePolicy, IgnoreWalker
 
 
 class ExamplePolicy(IgnorePolicy):

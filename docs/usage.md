@@ -35,7 +35,7 @@ The root rule ignores `.log` files. The nested rule makes `src/keep.log` eligibl
 Run this from the root of the Git checkout shown above.
 
 ```python
-from gitignore_walk.git import GitNativePolicy
+from ignore_walk.git import GitNativePolicy
 
 policy = GitNativePolicy(".")
 
@@ -88,8 +88,8 @@ ignore rule.
 `IgnoreWalker` supports `os.walk`-style traversal:
 
 ```python
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.git import GitPortablePolicy
+from ignore_walk import IgnoreWalker
+from ignore_walk.git import GitPortablePolicy
 
 walker = IgnoreWalker(GitPortablePolicy("."))
 
@@ -152,8 +152,8 @@ For a one-shot check, construct the policy for your workspace and call `is_ignor
 These examples assume separate Git and Mercurial roots.
 
 ```python
-from gitignore_walk.git import GitPortablePolicy
-from gitignore_walk.mercurial import MercurialIgnorePolicy
+from ignore_walk.git import GitPortablePolicy
+from ignore_walk.mercurial import MercurialIgnorePolicy
 
 git_ignored = GitPortablePolicy("git-project").is_ignored("build/output.log")
 hg_ignored = MercurialIgnorePolicy("hg-project").is_ignored("build/output.log")
@@ -173,7 +173,7 @@ on the backend. Use `IgnoreWalker(policy).iter_files()` for files or
 
 For Git patterns supplied directly by your application, use
 `parse_gitignore(lines, source=...)` and `matches_gitignore(spec, relative, is_directory=...)`
-from `gitignore_walk.git`. These functions operate on Git syntax without workspace discovery.
+from `ignore_walk.git`. These functions operate on Git syntax without workspace discovery.
 
 All built-in policies implement `IgnorePolicy`. Lazy methods consume targets as they run: Git's
 portable policy caches each ignore file when first read, the Mercurial policy reads one source

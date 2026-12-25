@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-from gitignore_walk.breezy import BreezyIgnorePolicy
+from ignore_walk.breezy import BreezyIgnorePolicy
 
 _CSIDL_APPDATA = 0x001A
 _MARKER_PATTERN = "*.default-appdata-probe"
@@ -116,7 +116,7 @@ def capture(output: Path) -> dict[str, Any]:
         global_ignore.parent.mkdir(parents=True, exist_ok=True)
         fixture_bytes = (_MARKER_PATTERN + "\n").encode("utf-8")
         global_ignore.write_bytes(fixture_bytes)
-        with tempfile.TemporaryDirectory(prefix="gitignore-walk-brz-appdata-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="ignore-walk-brz-appdata-") as temporary:
             working_tree = Path(temporary) / "tree"
             working_tree.mkdir()
             init = _run(

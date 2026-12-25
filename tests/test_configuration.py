@@ -8,11 +8,11 @@ from unittest.mock import patch
 import pytest
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
-from gitignore_walk import IgnoreWalker
-from gitignore_walk.diagnostics import check_policy
-from gitignore_walk.git import GitPortablePolicyConfig
-from gitignore_walk.runtime import PolicyRuntime
-from gitignore_walk.selection import PolicyConfig, dump_policy_config, load_policy_config
+from ignore_walk import IgnoreWalker
+from ignore_walk.diagnostics import check_policy
+from ignore_walk.git import GitPortablePolicyConfig
+from ignore_walk.runtime import PolicyRuntime
+from ignore_walk.selection import PolicyConfig, dump_policy_config, load_policy_config
 
 
 class _RepoSettings(BaseModel):
