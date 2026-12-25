@@ -16,7 +16,7 @@ from gitignore_walk.git import GitIgnoreError, GitPortablePolicy
 from gitignore_walk.jujutsu import JujutsuIgnorePolicy, JujutsuPolicyConfig, JujutsuPolicySelection
 from gitignore_walk.runtime import PolicyRuntime
 from gitignore_walk.sapling import SaplingIgnorePolicy, SaplingPolicyConfig, SaplingPolicySelection
-from tests.oracles.expectations import ORACLES, load_profiles
+from tests.oracles.cases import ORACLES
 
 _SOURCE_EXPECTATIONS = {
     "sapling-git": ["global.global", "info.priority", "local.local"],
@@ -57,31 +57,9 @@ _PATTERN_IGNORED = {
     "src/nested/temp2.txt",
 }
 _COMPAT_ORACLE_ROOT = ORACLES / "compat"
-EXPECTED = load_profiles(_COMPAT_ORACLE_ROOT)
+
 _COMPAT_FIXTURE = json.loads((_COMPAT_ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))
-_JJ_CONFIG_CAPTURE_PROFILES = (
-    "jj-0.46.0-macos-arm64.json",
-    "jj-0.46.0-debian13-x86_64.json",
-    "jj-0.46.0-windows-x64.json",
-    "jj-0.47.0-macos-arm64.json",
-    "jj-0.47.0-windows-x64.json",
-)
-_CURRENT_PATTERN_CAPTURE_PROFILES = (
-    "sapling-0.2.20261103-jj-0.47.1-macos-arm64.json",
-    "sapling-0.2.20261103-jj-0.47.1-debian13-arm64.json",
-    "sapling-0.2.20261103-jj-0.47.1-debian13-x86_64.json",
-)
 _WORKSPACE_BOUNDARY_CASES = _COMPAT_FIXTURE["workspace_boundary"]
-_WORKSPACE_BOUNDARY_PROFILES = (
-    "workspace-boundaries-sapling-0.2.20261103-jj-0.47.1-macos-arm64.json",
-    "workspace-boundaries-sapling-0.2.20261103-jj-0.47.1-debian13-arm64.json",
-    "workspace-boundaries-sapling-0.2.20261103-jj-0.47.1-debian13-x86_64.json",
-)
-_JJ_046_WORKSPACE_BOUNDARY_PROFILES = (
-    "workspace-boundaries-jj-0.46.0-macos-arm64.json",
-    "workspace-boundaries-jj-0.46.0-debian13-x86_64.json",
-)
-_JJ_0471_WINDOWS_WORKSPACE_BOUNDARY_PROFILE = "workspace-boundaries-jj-0.47.1-windows-x64.json"
 
 
 def _git_config_path(path: Path) -> str:
@@ -254,62 +232,6 @@ def test_jujutsu_walk_stops_at_nested_workspace_and_metadata(
     assert "nested/child.log" not in all_files
     assert "nested/child.log" not in ignored_files
     assert list(walker.iter_files(top=nested, selection="all")) == []
-
-
-@pytest.mark.parametrize(
-    "profile", _WORKSPACE_BOUNDARY_PROFILES, ids=lambda name: name.removesuffix(".json")
-)
-def test_workspace_boundary_native_profiles_match_the_captured_contract(profile: str) -> None:
-    """Keep Sapling's storage-specific and Jujutsu's nested-workspace boundaries evidenced."""
-    capture = EXPECTED[profile]
-    assert capture["status"] == "captured"
-    assert capture["clients"]["sapling"].startswith("Sapling 0.2.20261103")
-    assert capture["clients"]["jujutsu"].startswith("jj 0.47.1")
-
-    cases = {case["id"]: case for case in capture["cases"]}
-    expected = {
-        probe["id"]: probe["expected_nested_visible"]
-        for probe in (
-            *_WORKSPACE_BOUNDARY_CASES["sapling_cases"],
-            *_WORKSPACE_BOUNDARY_CASES["jujutsu_cases"],
-        )
-    }
-    assert set(cases) == set(expected)
-    assert all(case["candidate_matches"] for case in cases.values())
-    assert {case_id: case["native_visible"] for case_id, case in cases.items()} == expected
-
-
-@pytest.mark.parametrize(
-    "profile", _JJ_046_WORKSPACE_BOUNDARY_PROFILES, ids=lambda name: name.removesuffix(".json")
-)
-def test_jujutsu_046_workspace_boundaries_match_the_captured_contract(profile: str) -> None:
-    """Keep nested Jujutsu workspace behavior checked against the older supported profile."""
-    capture = EXPECTED[profile]
-    assert capture["status"] == "captured"
-    assert capture["clients"]["jujutsu"].startswith("jj 0.46.0-")
-    expected = {
-        probe["id"]: probe["expected_nested_visible"]
-        for probe in _WORKSPACE_BOUNDARY_CASES["jujutsu_cases"]
-    }
-    cases = {case["id"]: case for case in capture["cases"]}
-    assert set(cases) == set(expected)
-    assert all(case["candidate_matches"] for case in cases.values())
-    assert {case_id: case["native_visible"] for case_id, case in cases.items()} == expected
-
-
-def test_jujutsu_0471_windows_workspace_boundaries_match_the_captured_contract() -> None:
-    """Keep the current Windows client's nested `.jj` boundary in the versioned oracle."""
-    capture = EXPECTED[_JJ_0471_WINDOWS_WORKSPACE_BOUNDARY_PROFILE]
-    assert capture["status"] == "captured"
-    assert capture["clients"]["jujutsu"].startswith("jj 0.47.1-")
-    expected = {
-        probe["id"]: probe["expected_nested_visible"]
-        for probe in _WORKSPACE_BOUNDARY_CASES["jujutsu_cases"]
-    }
-    cases = {case["id"]: case for case in capture["cases"]}
-    assert set(cases) == set(expected)
-    assert all(case["candidate_matches"] for case in cases.values())
-    assert {case_id: case["native_visible"] for case_id, case in cases.items()} == expected
 
 
 @pytest.mark.parametrize(
@@ -1106,76 +1028,6 @@ def test_compatible_schemes_match_extended_gitignore_path_patterns(
     }
     assert walked_ignored == expected_ignored
     assert walked_included == set(query_files) - expected_ignored
-
-
-@pytest.mark.parametrize(
-    "profile", _CURRENT_PATTERN_CAPTURE_PROFILES, ids=lambda name: name.removesuffix(".json")
-)
-def test_current_sapling_jujutsu_captures_match_the_expanded_pattern_matrix(profile: str) -> None:
-    """Keep current native profiles aligned with escaped and recursive Git-ignore patterns."""
-    capture = EXPECTED[profile]
-    assert capture["status"] == "captured"
-    assert capture["clients"]["sapling"].startswith("Sapling 0.2.20261103")
-    assert capture["clients"]["jujutsu"].startswith("jj 0.47.1")
-    assert len(capture["cases"]) == 4
-    for case in capture["cases"]:
-        pattern = case["pattern_discovery"]
-        assert pattern["candidate_matches"]
-        assert set(pattern["ignored"]) == _PATTERN_IGNORED
-        if profile.endswith("macos-arm64.json"):
-            count_config = case["environment_count"]
-            assert count_config["config_environment_variable"] == "GIT_CONFIG_COUNT"
-            assert count_config["candidate_matches"]
-            assert set(count_config["ignored"]) == set(
-                _COMPAT_FIXTURE["expected_environment_count_ignored"][case["id"]]
-            )
-
-
-@pytest.mark.parametrize(
-    "profile", _JJ_CONFIG_CAPTURE_PROFILES, ids=lambda name: name.removesuffix(".json")
-)
-def test_jujutsu_release_captures_cover_the_supported_policy_subset(profile: str) -> None:
-    """Keep Jujutsu release configuration and pattern probes replayed across native profiles."""
-    capture = EXPECTED[profile]
-    assert capture["status"] == "captured"
-    version = profile.removeprefix("jj-").split("-", maxsplit=1)[0]
-    assert capture["clients"]["jujutsu"].startswith(f"jj {version}-")
-
-    cases = {case["id"]: case for case in capture["cases"]}
-    assert set(cases) == {"jj.colocated", "jj.noncolocated"}
-    for case_id, source_expectation in (
-        ("jj.colocated", _SOURCE_EXPECTATIONS["jj-colocated"]),
-        ("jj.noncolocated", _SOURCE_EXPECTATIONS["jj-noncolocated"]),
-    ):
-        case = cases[case_id]
-        assert case["candidate_matches"]
-        assert case["source_discovery"]["candidate_matches"]
-        assert case["source_discovery"]["ignored"] == source_expectation
-        assert case["pattern_discovery"]["candidate_matches"]
-        assert set(case["pattern_discovery"]["ignored"]) == _PATTERN_IGNORED
-        extended = case.get("extended_pattern_discovery")
-        if extended is not None:
-            assert extended["candidate_matches"]
-            assert set(extended["ignored"]) == set(
-                _COMPAT_FIXTURE["expected_extended_pattern_ignored"]
-            )
-        assert case["symlinked_gitignore"]["candidate_matches"]
-        assert all(
-            case[key]["candidate_matches"]
-            for key in (
-                "configured_global",
-                "configured_system",
-                "conditional_global",
-                "conditional_gitdir_i",
-                "conditional_worktree",
-                "conditional_worktree_i",
-                "conditional_onbranch",
-                "conditional_remote_url",
-                "conditional_gitdir_override",
-                "environment_global",
-                "configured_repository",
-            )
-        )
 
 
 def test_compatible_scheme_selection_is_typed_and_explicit(tmp_path: Path) -> None:

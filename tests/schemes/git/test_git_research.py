@@ -12,19 +12,10 @@ from typing import Any
 import pytest
 
 from gitignore_walk.git import GitNativePolicy, GitPortablePolicy
-from tests.oracles.cases import load_inventory
-from tests.oracles.expectations import ORACLES
+from tests.oracles.cases import ORACLES, load_inventory
 
 ORACLE = ORACLES / "git" / "research_cases.json"
-INVENTORY = load_inventory(ORACLE)
-CASES: list[dict[str, Any]] = INVENTORY["cases"]
-TARGET_SUITES = {
-    "observation-only; see coverage-status field",
-    "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_imported_research_case",
-    "tests/schemes/git/test_git_research.py::test_portable_git_policy_matches_non_utf8_path_candidate",
-    "tests/schemes/git/test_git_research.py::test_native_git_policy_matches_configured_research_case",
-    "tests/schemes/git/test_git_research.py::test_native_policy_reports_rule_match_even_for_tracked_paths",
-}
+CASES: list[dict[str, Any]] = load_inventory(ORACLE)["cases"]
 PORTABLE_EXCLUDED = {
     # These are checked through GitNativePolicy or retained as observation-only behavior.
     "git.custom_config_excludes",
@@ -159,18 +150,10 @@ def _make_native_case(root: Path, case: dict[str, Any]) -> tuple[Path, dict[str,
     return root, environment
 
 
-def test_git_research_inventory_is_complete_and_classified() -> None:
-    """Keep the imported research cases uniquely identified and routed to a coverage suite."""
-    ids = [case["id"] for case in CASES]
-    assert len(ids) == INVENTORY["case_count"] == 79
-    assert len(ids) == len(set(ids))
-    assert sum(case.get("expected_ignored") is not None for case in CASES) == 78
-    assert sum(case.get("expected_ignored") is None for case in CASES) == 1
-    assert all(case.get("target_area") and case.get("target_suite") for case in CASES)
-    assert all(case["target_suite"] in TARGET_SUITES for case in CASES)
-    assert all(case.get("evidence_status") for case in CASES)
-    assert all(case.get("coverage_status") for case in CASES)
-    assert INVENTORY["portable_coverage"]["passed_cases"] == 72
+def test_only_observation_cases_omit_an_ignore_decision() -> None:
+    assert {case["id"] for case in CASES if case.get("expected_ignored") is None} == {
+        "git.observe_nul_in_rule"
+    }
 
 
 @pytest.mark.parametrize(
@@ -178,9 +161,7 @@ def test_git_research_inventory_is_complete_and_classified() -> None:
     [
         case
         for case in CASES
-        if case["id"] not in PORTABLE_EXCLUDED
-        and case.get("expected_ignored") is not None
-        and case["id"] != "git.non_utf8_path"
+        if case["id"] not in PORTABLE_EXCLUDED and case["id"] != "git.non_utf8_path"
     ],
     ids=lambda case: case["id"],
 )

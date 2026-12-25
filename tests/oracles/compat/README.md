@@ -10,7 +10,7 @@ python -m pytest -q tests/schemes/compat tests/schemes/sapling tests/schemes/juj
 python -m scripts.ci native --backends compat
 ```
 
-Compare the same storage mode and client release in [expected profiles](expected.json).
+Compare the same storage mode and client release in native captures.
 Check workspace boundaries, configuration sources and symlink handling separately.
 See the [compatibility guide](../../../docs/policies.md#sapling-and-jujutsu)
 for version-specific options and differences.

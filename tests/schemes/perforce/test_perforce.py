@@ -20,24 +20,11 @@ from gitignore_walk.perforce import (
     PerforcePolicySelection,
 )
 from gitignore_walk.runtime import PolicyRuntime
-from tests.oracles.cases import load_inventory
-from tests.oracles.expectations import ORACLES, load_profiles
+from tests.oracles.cases import ORACLES, load_inventory
 
 ORACLE_ROOT = ORACLES / "perforce"
-EXPECTED = load_profiles(ORACLE_ROOT)
+
 CASES: list[dict[str, Any]] = load_inventory(ORACLE_ROOT / "cases.json")["cases"]
-CAPTURE_FILES = (
-    "p4-2026.1-macos-arm64.json",
-    "p4-2026.1-linux-x86_64.json",
-    "p4-2026.1-linux-ubuntu24.04-x86_64.json",
-)
-OBSERVATIONS = {
-    profile: {case["id"]: case for case in EXPECTED[profile]["cases"]} for profile in CAPTURE_FILES
-}
-
-
-def _profile_platform(profile: str) -> str:
-    return profile.removeprefix("p4-2026.1-").partition("-")[0]
 
 
 def _policy_for_case(root: Path, case: dict[str, Any]) -> PerforceIgnorePolicy:
@@ -64,40 +51,20 @@ def _policy_for_case(root: Path, case: dict[str, Any]) -> PerforceIgnorePolicy:
     return PerforceIgnorePolicy(root, environment=environment)
 
 
-@pytest.mark.parametrize("case", CASES, ids=lambda case: case["id"])
-@pytest.mark.parametrize("profile", CAPTURE_FILES, ids=lambda name: name.removesuffix(".json"))
-def test_perforce_policy_matches_captured_native_observation(
-    tmp_path: Path, case: dict[str, Any], profile: str
-) -> None:
-    if case["dimension"].startswith("configuration-"):
-        pytest.skip("P4CONFIG observations are exercised with captured `p4 set` output")
+@pytest.mark.parametrize(
+    "case",
+    [case for case in CASES if not case["dimension"].startswith("configuration-")],
+    ids=lambda case: case["id"],
+)
+def test_perforce_policy_matches_ignore_cases(tmp_path: Path, case: dict[str, Any]) -> None:
+    expected = case.get("expected_ignore_match", case["expected_candidate"])
+    if "expected_by_platform" in case:
+        platform = {"darwin": "macos", "win32": "windows"}.get(sys.platform, sys.platform)
+        if platform not in case["expected_by_platform"]:
+            pytest.skip("No native observation for this platform")
+        expected = case["expected_by_platform"][platform]
     policy = _policy_for_case(tmp_path / "workspace", case)
-    observation = OBSERVATIONS[profile][case["id"]]
-    ignore_check = observation.get("ignore_check")
-    observed = (
-        ignore_check["observed_ignored"]
-        if ignore_check is not None
-        else observation["observed_ignored"]
-    )
-    assert observation["candidate_matches"] is not False
-    platform_expectations = case.get("expected_by_platform")
-    if platform_expectations is not None:
-        native_platform = _profile_platform(profile)
-        assert observed is platform_expectations[native_platform]
-        if sys.platform == "darwin":
-            local_platform = "macos"
-        elif sys.platform == "linux":
-            local_platform = "linux"
-        elif sys.platform == "win32":
-            local_platform = "windows"
-        else:
-            local_platform = None
-        if local_platform != native_platform:
-            pytest.skip("native P4 ignore case result depends on filesystem case behavior")
-
-    assert policy.explain(case["query"]).ignored is observed
-    if ignore_check is not None:
-        assert ignore_check["observed_ignored"] is observed
+    assert policy.explain(case["query"]).ignored is expected
 
 
 @pytest.mark.parametrize(

@@ -19,8 +19,7 @@ from gitignore_walk.darcs import (
     DarcsPolicySelection,
 )
 from gitignore_walk.runtime import PolicyRuntime
-from tests.oracles.cases import load_inventory
-from tests.oracles.expectations import ORACLES
+from tests.oracles.cases import ORACLES, load_inventory
 
 DARCS_ORACLE_CASES = load_inventory(ORACLES / "darcs" / "cases.json")["cases"]
 

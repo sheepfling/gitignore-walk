@@ -10,7 +10,7 @@ python -m pytest -q tests/schemes/darcs
 python -m scripts.ci native --backends darcs
 ```
 
-When reviewing [expected profiles](expected.json), distinguish managed files
+When reviewing native captures, distinguish managed files
 from untracked files excluded by a boring rule. A nested repository can still
 contain add candidates. The walker skips its `_darcs` metadata.
 

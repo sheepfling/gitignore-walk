@@ -16,7 +16,7 @@ import pytest
 
 from gitignore_walk import IgnoreWalker
 from gitignore_walk.subversion import SubversionIgnorePolicy
-from tests.oracles.expectations import ORACLES
+from tests.oracles.cases import ORACLES
 
 ORACLE_ROOT = ORACLES / "svn"
 CASES = json.loads((ORACLE_ROOT / "cases.json").read_text(encoding="utf-8"))["cases"]

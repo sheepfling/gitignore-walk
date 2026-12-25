@@ -10,7 +10,7 @@ python -m pytest -q tests/schemes/subversion
 python -m scripts.ci native --backends svn
 ```
 
-Review the [expected profiles](expected.json) for client and platform differences.
+Review the native captures for client and platform differences.
 Check local `svn:ignore`, inherited `svn:global-ignores` and versioned status
 separately. Some filenames cannot be created on Windows.
 

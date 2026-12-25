@@ -10,7 +10,7 @@ python -m pytest -q tests/schemes/mercurial
 python -m scripts.ci native --backends hg
 ```
 
-Check [expected profiles](expected.json) for platform skips and source diagnostics.
+Check native captures for platform skips and source diagnostics.
 The policy bounds include cycles. Native Mercurial can recurse or fail when
 reporting a nested subinclude. Keep matching and provenance checks separate.
 

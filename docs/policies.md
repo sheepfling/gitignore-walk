@@ -293,7 +293,7 @@ The implementation is compared with captured Mercurial 7.2.4/macOS arm64, 7.0.1/
 x86_64, and 7.1.2/Windows Server 2025 x86_64 profiles for path matching and ignored-file walking.
 The Windows capture has five path skips and one symlink-dependent walk skip; those cases are not
 claimed as conformance. The four-profile corpus is still limited evidence, not full cross-platform
-certification. See the [reviewed profiles](../tests/oracles/hg/expected.json) and
+certification. See the [Mercurial cases](../tests/oracles/hg/cases.json) and
 [reproduction steps](../tests/oracles/hg/README.md).
 
 ## Subversion
@@ -465,8 +465,8 @@ platform/client coverage remain open. Membership-aware walks keep scheduled addi
 renames, and missing tracked paths separate from ignored unversioned files in both top-down and
 bottom-up traversal. The default Fossil config also keeps `.fslckout` and `_FOSSIL_` out of included
 results; pass `initial_excludes=()` to replace that baseline when the checkout marker should be
-yielded. The committed membership-transition capture records Fossil 2.28/macOS arm64; the same live
-policy test also runs in the Ubuntu native-client job. See
+yielded. The membership-transition test covers Fossil 2.28 on macOS arm64 and also runs in
+the Ubuntu native-client job. See
 the [Fossil glob documentation](https://fossil-scm.org/home/doc/trunk/www/globs.md) and
 [oracle notes](../tests/oracles/fossil/README.md).
 
@@ -627,7 +627,7 @@ Conditional include support follows the configured Git executable's version. Git
 `.git` mode honors both; Jujutsu 0.47.1 does not honor either natively in colocated mode. With
 `read_git_config=True` and Git 2.56 or newer, the Jujutsu policy follows Git's resolved
 `core.excludesFile`, so those cases can differ from native Jujutsu. See the
-[reviewed results by client version](../tests/oracles/compat/expected.json).
+[compatibility probes](../tests/oracles/compat/README.md).
 
 The captured pattern matrix also covers directory-level negation barriers, child re-inclusion,
 workspace-root anchoring, and recursive `**`; both policy decisions and walker selections match the

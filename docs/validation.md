@@ -7,8 +7,7 @@ loads the same instructions through [CLAUDE.md](../CLAUDE.md).
 
 Run `python -m pytest tests/schemes/mercurial -q` for one scheme. Shared
 Sapling and Jujutsu cases live in `tests/schemes/compat/`. See the
-[Git evidence](../tests/oracles/git/README.md) and
-[ripgrep comparisons](../tests/oracles/ripgrep/README.md) for Git dialect fixtures.
+[Git checks](../tests/oracles/git/README.md) for Git dialect fixtures.
 
 Run `python benchmarks/compare_git_pattern_candidates.py` after installing the development
 dependencies. It times full and indexed scans of the same parsed Git rules. Parsing, workspace
@@ -16,38 +15,15 @@ discovery and native client costs are outside the measurement.
 
 ## Native fixtures and generated output
 
-Keep reviewed case inputs and regression expectations in `tests/oracles/<scheme>/`.
-The shared [Expectations model](../tests/oracles/expectations.py) validates each
-`expected.json`. It maps profile names to the observations the tests check.
-The names identify the client, release and platform. In a profile’s `cases` list, a string
-references an identical observation in `shared_cases`. Keep differing observations inline.
-Use `load_inventory` from `tests.oracles.cases` for input files with
-`case_defaults`. Defaults apply to inline cases in the same object.
-In expectation files, `shared_defaults` applies only to `shared_cases`.
-An explicit field, including `null`, overrides its default. Each case supplies its own ID.
-The model rejects unknown references and duplicate case IDs within a profile.
-Scheme tests check the meaning of backend-specific fields.
+Keep each regression input and its expected behavior together in
+`tests/oracles/<scheme>/`. Use `case_defaults` for shared fields and specify
+platform differences in the affected case. Keep only the client output needed
+to exercise a parser offline.
 
-```python
-from tests.oracles.expectations import ORACLES, Expectations
-
-source = ORACLES / "darcs" / "expected.json"
-fixtures = Expectations.from_json(source.read_bytes())
-profiles = fixtures.expanded()
-compact_json = fixtures.to_json()
-```
-
-Use `expanded()` for comparisons and `to_json()` for serialization. These helpers
-preserve escaped bytes in Unix filenames. Run `python -m pytest -q tests/test_expectations.py`
-to check every reviewed profile without a native client.
-
-For a new regression, add its input and the relevant observed fields, including any
-platform-specific skips. Run the affected tests offline and compare against a fresh
-native capture before accepting a change in behavior.
-
-Keep raw transcripts, installation logs and generated reports in ignored local output
-or CI artifacts. Native runs write to `.local/ci/`. Standalone probes can use
-`--output` or their ignored local defaults. Never copy a full run into `expected.json`.
+Run the affected scheme tests and compare with a fresh native capture before
+changing an expectation. Native runs write to `.local/ci/`. Standalone probes
+accept `--output` or use ignored local defaults. Keep full transcripts, version
+reports and installation logs in local output or CI artifacts.
 
 ## Quick start
 

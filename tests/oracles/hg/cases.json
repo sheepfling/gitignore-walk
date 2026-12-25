@@ -1,12 +1,7 @@
 {
   "schema_version": 1,
   "source": "vcs-ignore-implementation-research.zip:fixtures/non_git_contract.json",
-  "case_defaults": {
-    "profile": "hg",
-    "evidence_status": "native-observed",
-    "source_ids": ["HG-IGNORE"],
-    "release_gate": "Retain the captured native comparison in future Mercurial profile updates."
-  },
+  "case_defaults": {"profile": "hg", "evidence_status": "native-observed"},
   "cases": [
     {
       "id": "hg.default-regex",
@@ -148,8 +143,7 @@
       },
       "query": "config/config.tmp",
       "expected_candidate": null,
-      "native_status": "captured",
-      "release_gate": "Retain Mercurial's native query error while verifying portable nested subinclude evaluation."
+      "native_status": "captured"
     },
     {
       "id": "hg.subinclude-rebases",
@@ -283,7 +277,6 @@
       "query": "environment.tmp",
       "expected_candidate": true,
       "native_status": "captured",
-      "release_gate": "Retain native environment-path expansion in future Mercurial profile updates.",
       "policy_mode": "client-config"
     },
     {
@@ -346,8 +339,7 @@
       "dimension": "regex-extensions",
       "setup": {"files": {".hgignore": "(?a)^\\w+$\n"}},
       "query": "\u00e9",
-      "expected_candidate": false,
-      "release_gate": "Retain native byte-regex behavior for the ASCII inline flag."
+      "expected_candidate": false
     },
     {
       "id": "hg.regex-locale-inline-flag",
@@ -355,16 +347,14 @@
       "setup": {"files": {".hgignore": "(?L)^\\w+$\n"}},
       "query": "\u00e9",
       "expected_candidate": false,
-      "expected_candidate_by_os": {"nt": true},
-      "release_gate": "Retain native byte-regex behavior for the locale inline flag."
+      "expected_candidate_by_os": {"nt": true}
     },
     {
       "id": "hg.regex-verbose-inline-flag",
       "dimension": "regex-extensions",
       "setup": {"files": {".hgignore": "(?x)^ f o o $ # trailing regex comment\n"}},
       "query": "foo",
-      "expected_candidate": true,
-      "release_gate": "Retain native behavior for verbose inline regex syntax."
+      "expected_candidate": true
     },
     {
       "id": "hg.regex-positive-lookahead",
@@ -372,8 +362,7 @@
       "setup": {"files": {".hgignore": "foo(?=bar)\n"}},
       "query": "foobar",
       "expected_candidate": true,
-      "native_status": "captured",
-      "release_gate": "Retain the native comparison for regex lookahead in future profile updates."
+      "native_status": "captured"
     },
     {
       "id": "hg.regex-negative-lookahead-rejects",
@@ -381,8 +370,7 @@
       "setup": {"files": {".hgignore": "foo(?!bar)\n"}},
       "query": "foobar",
       "expected_candidate": false,
-      "native_status": "captured",
-      "release_gate": "Retain the native comparison for regex lookahead in future profile updates."
+      "native_status": "captured"
     },
     {
       "id": "hg.regex-negative-lookahead-matches",
@@ -390,8 +378,7 @@
       "setup": {"files": {".hgignore": "foo(?!bar)\n"}},
       "query": "foobaz",
       "expected_candidate": true,
-      "native_status": "captured",
-      "release_gate": "Retain the native comparison for regex lookahead in future profile updates."
+      "native_status": "captured"
     },
     {
       "id": "hg.regex-backreference-matches",
@@ -399,8 +386,7 @@
       "setup": {"files": {".hgignore": "^(a+)-\\1$\n"}},
       "query": "aa-aa",
       "expected_candidate": true,
-      "native_status": "captured",
-      "release_gate": "Retain the native comparison for regex backreferences in future profile updates."
+      "native_status": "captured"
     },
     {
       "id": "hg.regex-backreference-rejects",
@@ -408,8 +394,7 @@
       "setup": {"files": {".hgignore": "^(a+)-\\1$\n"}},
       "query": "aa-ab",
       "expected_candidate": false,
-      "native_status": "captured",
-      "release_gate": "Retain the native comparison for regex backreferences in future profile updates."
+      "native_status": "captured"
     },
     {
       "id": "hg.regex-word-boundary",
@@ -417,8 +402,7 @@
       "setup": {"files": {".hgignore": "\\bfoo\\b\n"}},
       "query": "foo/bar",
       "expected_candidate": true,
-      "native_status": "captured",
-      "release_gate": "Retain the native comparison for byte-regex word boundaries in future profile updates."
+      "native_status": "captured"
     },
     {
       "id": "hg.regex-lookbehind",
@@ -426,8 +410,7 @@
       "setup": {"files": {".hgignore": "(?<=/)foo\n"}},
       "query": "dir/foo",
       "expected_candidate": true,
-      "native_status": "captured",
-      "release_gate": "Retain the native comparison for regex lookbehind in future profile updates."
+      "native_status": "captured"
     },
     {
       "id": "hg.include-cycle",
@@ -498,7 +481,6 @@
       "query": "shared.tmp",
       "expected_candidate": true,
       "native_status": "captured",
-      "release_gate": "Retain native source attribution when workspace and configured rules both match.",
       "policy_mode": "client-config"
     },
     {
@@ -518,7 +500,6 @@
       "query": "common.tmp",
       "expected_candidate": true,
       "native_status": "captured",
-      "release_gate": "Retain default user, repository, and workspace source ordering across native profiles.",
       "policy_mode": "client-config"
     },
     {
@@ -541,7 +522,6 @@
       "expected_candidate": true,
       "expected_candidate_by_os": {"nt": false},
       "native_status": "captured",
-      "release_gate": "Retain the native comparison for a symlinked include source outside the workspace.",
       "expected_policy_source_outside_workspace": true,
       "expected_policy_scope": ".",
       "expected_policy_discovery_complete_by_os": {"nt": false},
@@ -570,8 +550,7 @@
       "expected_candidate": false,
       "expected_policy_discovery_complete": false,
       "expected_policy_diagnostics": ["source-unavailable"],
-      "native_status": "captured",
-      "release_gate": "Retain the captured native comparison and incomplete-discovery diagnostic."
+      "native_status": "captured"
     },
     {
       "id": "hg.include-symlink-loop",
@@ -581,8 +560,7 @@
       "expected_candidate": false,
       "expected_policy_discovery_complete": false,
       "expected_policy_diagnostics": ["source-unavailable"],
-      "native_status": "captured",
-      "release_gate": "Retain Mercurial's warning and incomplete discovery for include sources behind a symlink loop."
+      "native_status": "captured"
     },
     {
       "id": "hg.include-missing-source",
@@ -633,8 +611,7 @@
       "setup": {"files": {".hgignore": "^\\w+$\n"}},
       "query": "ascii_12",
       "expected_candidate": true,
-      "native_status": "captured",
-      "release_gate": "Retain the captured native comparison and live-client differential in profile updates."
+      "native_status": "captured"
     },
     {
       "id": "hg.regex-unicode-word-class-is-byte-oriented",
@@ -642,8 +619,7 @@
       "setup": {"files": {".hgignore": "^\\w+$\n"}},
       "query": "\u00e9",
       "expected_candidate": false,
-      "native_status": "captured",
-      "release_gate": "Retain the captured native comparison and live-client differential in profile updates."
+      "native_status": "captured"
     },
     {
       "id": "hg.regex-unicode-digit-class-is-byte-oriented",
@@ -654,8 +630,7 @@
       "native_observation_fallback_known_unknown_paths": [".hgignore"],
       "expected_candidate": false,
       "expected_candidate_by_os": {"nt": false},
-      "native_status": "captured",
-      "release_gate": "Windows debugignore output is not parseable; captured native status membership confirms the path is unignored."
+      "native_status": "captured"
     },
     {
       "id": "hg.regex-unicode-ignorecase-is-byte-oriented",
@@ -663,8 +638,7 @@
       "setup": {"files": {".hgignore": "(?i)^\u00e9$\n"}},
       "query": "\u00c9",
       "expected_candidate": false,
-      "native_status": "captured",
-      "release_gate": "Retain the captured native comparison and live-client differential in profile updates."
+      "native_status": "captured"
     },
     {
       "id": "hg.regex-unicode-literal-matches-utf8-bytes",
@@ -673,8 +647,7 @@
       "query": "\u00e9",
       "expected_candidate": true,
       "expected_candidate_by_os": {"nt": false},
-      "native_status": "captured",
-      "release_gate": "Keep the POSIX byte result and Windows local-code-page result matched to native Mercurial profiles."
+      "native_status": "captured"
     },
     {
       "id": "hg.regex-ascii-ignorecase",
@@ -682,8 +655,7 @@
       "setup": {"files": {".hgignore": "(?i)^foo$\n"}},
       "query": "FOO",
       "expected_candidate": true,
-      "native_status": "captured",
-      "release_gate": "Retain the captured native comparison and live-client differential in profile updates."
+      "native_status": "captured"
     },
     {
       "id": "hg.glob-one-character-matches-one-byte",
@@ -692,8 +664,7 @@
       "query": "\u00e9",
       "expected_candidate": false,
       "expected_candidate_by_os": {"nt": true},
-      "native_status": "captured",
-      "release_gate": "Keep the POSIX byte result and Windows local-code-page result matched to native Mercurial profiles."
+      "native_status": "captured"
     },
     {
       "id": "hg.glob-two-characters-match-two-byte-utf8-path",
@@ -702,8 +673,7 @@
       "query": "\u00e9",
       "expected_candidate": true,
       "expected_candidate_by_os": {"nt": false},
-      "native_status": "captured",
-      "release_gate": "Keep the POSIX byte result and Windows local-code-page result matched to native Mercurial profiles."
+      "native_status": "captured"
     }
   ]
 }

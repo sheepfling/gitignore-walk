@@ -10,7 +10,7 @@ python -m pytest -q tests/schemes/breezy
 python -m scripts.ci native --backends brz
 ```
 
-Check the [expected profiles](expected.json) for the winning source as well as
+Check the native captures for the winning source as well as
 the decision. Global, built-in and branch rules can match the same path.
 Parent walks stop at nested trees.
 

@@ -20,17 +20,17 @@ from gitignore_walk._schemes.breezy.policy import (
     _glob_to_regex,
     _parse_client_python_version,
 )
-from gitignore_walk.breezy import BreezyIgnoreError, BreezyIgnorePolicy, BreezyPolicyConfig
+from gitignore_walk.breezy import (
+    BreezyIgnoreError,
+    BreezyIgnorePolicy,
+    BreezyPolicyConfig,
+    BreezyPortablePolicy,
+)
 from gitignore_walk.runtime import PolicyRuntime
-from tests.oracles.cases import load_inventory
-from tests.oracles.expectations import ORACLES, load_profiles
+from tests.oracles.cases import ORACLES, load_inventory
 
 ORACLE_ROOT = ORACLES / "breezy"
-EXPECTED = load_profiles(ORACLE_ROOT)
 ORACLE_CASES: list[dict[str, Any]] = load_inventory(ORACLE_ROOT / "cases.json")["cases"]
-DEFAULT_RULES: tuple[str, ...] = tuple(
-    EXPECTED["brz-3.3.24-macos-arm64.json"]["default_rules"]["patterns"]
-)
 _BREEZY_API_READY = False
 
 
@@ -539,10 +539,10 @@ def test_breezy_policy_matches_captured_candidate(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: dict[str, Any]
 ) -> None:
     """Compare local policy decisions to the versioned Breezy candidate corpus."""
-    monkeypatch.setattr(BreezyIgnorePolicy, "_load_default_patterns", lambda self: DEFAULT_RULES)
+
     if case["id"] == "brz.regex-python-z-anchor":
         monkeypatch.setattr(
-            BreezyIgnorePolicy,
+            BreezyPortablePolicy,
             "_load_client_python_version",
             lambda self: (3, 15),
         )
@@ -575,9 +575,9 @@ def test_breezy_policy_matches_captured_candidate(
         target.touch(exist_ok=True)
 
     policy = (
-        BreezyIgnorePolicy(root, environment={"BRZ_HOME": str(brz_home)})
+        BreezyPortablePolicy(root, environment={"BRZ_HOME": str(brz_home)})
         if setup.get("brz_home")
-        else BreezyIgnorePolicy(root, global_ignore_file=global_file)
+        else BreezyPortablePolicy(root, global_ignore_file=global_file)
     )
 
     assert policy.explain(query).ignored is case["expected_candidate"]

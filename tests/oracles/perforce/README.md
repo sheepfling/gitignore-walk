@@ -10,7 +10,7 @@ python -m pytest -q tests/schemes/perforce
 python -m scripts.ci native --backends p4
 ```
 
-Review [expected profiles](expected.json) separately for ignore matching,
+Review native captures separately for ignore matching,
 client-view mapping and versioned membership. A file can match an ignore rule
 while remaining in the have list. Client-view checks require workspace discovery.
 

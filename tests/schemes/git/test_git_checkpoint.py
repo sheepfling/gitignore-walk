@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from gitignore_walk.git import GitNativePolicy, GitPortablePolicy
-from tests.oracles.expectations import ORACLES
+from tests.oracles.cases import ORACLES
 
 CASE_FILE = ORACLES / "git" / "checkpoint_cases.json"
 CASES: list[dict[str, Any]] = json.loads(CASE_FILE.read_text(encoding="utf-8"))["cases"]

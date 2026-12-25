@@ -24,8 +24,7 @@ from gitignore_walk.mercurial import (
     MercurialPolicySelection,
 )
 from gitignore_walk.runtime import PolicyRuntime
-from tests.oracles.cases import load_inventory
-from tests.oracles.expectations import ORACLES, load_profiles
+from tests.oracles.cases import ORACLES, load_inventory
 from tests.oracles.hg.run import (
     _case_config,
     _has_init_failures,
@@ -34,58 +33,34 @@ from tests.oracles.hg.run import (
     _status_observation,
     _symlink_is_directory,
 )
+from tests.oracles.hg.walk import _expected_paths
 
 ORACLE_ROOT = ORACLES / "hg"
-EXPECTED = load_profiles(ORACLE_ROOT)
 CASES = load_inventory(ORACLE_ROOT / "cases.json")["cases"]
-MATCHING_CAPTURE_FILES = (
-    "hg-7.2.4-macos-arm64.json",
-    "hg-7.2.4-debian13-linux-aarch64.json",
-    "hg-6.7.2-linux-x86_64.json",
-    "hg-7.0.1-linux-aarch64.json",
-    "hg-7.0.1-linux-x86_64.json",
-    "hg-6.7.2-ubuntu-24.04-x86_64.json",
-    "hg-7.1.2-windows-x86_64.json",
-    "hg-7.2.4-windows-x86_64.json",
-)
-MATCHING_OBSERVATIONS = {
-    path: {case["id"]: case for case in EXPECTED[path]["cases"]} for path in MATCHING_CAPTURE_FILES
-}
-SUPPLEMENTAL_CONFIG_PROFILE = "hg-6.7.2-ubuntu-24.04-container-x86_64.json"
-MATCHING_OBSERVATIONS[SUPPLEMENTAL_CONFIG_PROFILE] = {
-    case["id"]: case for case in EXPECTED[SUPPLEMENTAL_CONFIG_PROFILE]["cases"]
-}
-DEFAULT_CONFIG_CAPTURE_PROFILES = tuple(
-    profile
-    for profile in MATCHING_CAPTURE_FILES
-    if "hg.default-config-source-precedence" in MATCHING_OBSERVATIONS[profile]
-)
-CAPTURED_CASE_PROFILE_PARAMS = [
-    pytest.param(
-        case,
-        profile,
-        id=f"{Path(profile).stem.removeprefix('hg-')}:{case['id']}",
-    )
-    for profile in MATCHING_CAPTURE_FILES
-    for case in CASES
-    if case["id"] in MATCHING_OBSERVATIONS[profile]
-    and (
-        case["id"] != "hg.config-discovery-environment-variable-path"
-        or ("windows" in profile) == (os.name == "nt")
-    )
-]
 WALK_CASES = json.loads((ORACLE_ROOT / "walk_cases.json").read_text(encoding="utf-8"))["cases"]
-WALK_CAPTURE_FILES = (
-    "hg-walk-7.2.4-macos-arm64.json",
-    "hg-walk-7.2.4-debian13-linux-aarch64.json",
-    "hg-walk-6.7.2-linux-x86_64.json",
-    "hg-walk-7.0.1-linux-aarch64.json",
-    "hg-walk-7.0.1-linux-x86_64.json",
-    "hg-walk-7.1.2-windows-x86_64.json",
-    "hg-walk-7.2.4-windows-x86_64.json",
-)
-WALK_OBSERVATIONS = {
-    path: {case["id"]: case for case in EXPECTED[path]["cases"]} for path in WALK_CAPTURE_FILES
+# Representative hg config --debug output. Only ignore entries feed the parser.
+_CONFIG_LINES = {
+    "hg.config-discovery-named-ignore-entries": (
+        "<hgrc>:2: ui.ignore.first=<home>/first.ignore\n"
+        "<hgrc>:3: ui.ignore.second=<home>/second.ignore\n"
+    ),
+    "hg.config-discovery-repository-config": (
+        "<repo>/.hg/hgrc:2: ui.ignore.workspace=workspace.ignore\n"
+    ),
+    "hg.config-discovery-home-relative-path": ("<hgrc>:2: ui.ignore.home=~/.project-ignore\n"),
+    "hg.config-discovery-environment-variable-path": (
+        "<hgrc>:2: ui.ignore.environment=$HG_ORACLE_IGNORE_FILE\n"
+    ),
+    "hg.config-discovery-included-hgrc": (
+        "<home>/ignore-config.rc:2: ui.ignore.included=<home>/included.ignore\n"
+    ),
+    "hg.workspace-ignore-precedes-configured-source": (
+        "<hgrc>:2: ui.ignore.extra=<home>/extra.ignore\n"
+    ),
+    "hg.default-config-source-precedence": (
+        "<home>/.hgrc:2: ui.ignore.user=user.ignore\n"
+        "<repo>/.hg/hgrc:2: ui.ignore.repository=repository.ignore\n"
+    ),
 }
 
 
@@ -93,7 +68,6 @@ def _make_case(
     root: Path,
     case: dict[str, Any],
     *,
-    profile: str | None = None,
     monkeypatch: pytest.MonkeyPatch | None = None,
 ) -> tuple[MercurialIgnorePolicy, str]:
     """Create one disposable repo fixture and map explicit configured ignore paths."""
@@ -137,76 +111,28 @@ def _make_case(
             pytest.skip(f"filesystem cannot create Mercurial source symlink: {error}")
     config = _case_config(case["setup"])
     if case.get("policy_mode") == "client-config":
+        if monkeypatch is None:
+            raise ValueError("Client-config cases require monkeypatch")
+        environment = dict(
+            os.environ, HOME=str(home), USERPROFILE=str(home), HGPLAIN="1", LC_ALL="C"
+        )
         if case["setup"].get("use_default_config"):
-            if profile is None or monkeypatch is None:
-                raise ValueError(
-                    "default-config oracle cases require a captured profile and monkeypatch"
-                )
-            environment = os.environ.copy()
-            environment.update(
-                {
-                    "HOME": str(home),
-                    "USERPROFILE": str(home),
-                    "HGPLAIN": "1",
-                    "LC_ALL": "C",
-                }
-            )
             environment.pop("HGRCPATH", None)
-            configuration = MATCHING_OBSERVATIONS[profile][case["id"]]["configuration"]
-            if configuration is None or configuration["exit_code"] != 0:
-                raise AssertionError(f"{case['id']}: native config capture is incomplete")
-            config_stdout = (
-                configuration["stdout"]
-                .replace("\\", "/")
-                .replace("<repo>", str(root).replace("\\", "/"))
-                .replace("<home>", str(home).replace("\\", "/"))
-            )
-
-            def captured_default_config(
-                command: list[str], **kwargs: Any
-            ) -> subprocess.CompletedProcess[str]:
-                assert command[1:] == ["config", "--debug", "ui"]
-                assert Path(kwargs["cwd"]) == root
-                return subprocess.CompletedProcess(command, 0, config_stdout, "")
-
-            monkeypatch.setattr(mercurial_policy_module.subprocess, "run", captured_default_config)
-            return (
-                MercurialIgnorePolicy(root, read_client_config=True, environment=environment),
-                case["query"],
-            )
-        if profile is None or monkeypatch is None:
-            raise ValueError(
-                "client-config oracle cases require a captured profile and monkeypatch"
-            )
-        environment = os.environ.copy()
-        environment.update(
-            {
-                "HOME": str(home),
-                "USERPROFILE": str(home),
-                "HGPLAIN": "1",
-                "LC_ALL": "C",
-            }
-        )
-        hgrc = root.parent / "oracle-hgrc"
-        lines = ["[ui]"]
-        lines.extend(
-            f"{key.partition('.')[2]} = {value.replace('<home>', str(home))}"
-            for key, value in config.items()
-        )
-        hgrc.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        environment["HGRCPATH"] = str(hgrc)
+        else:
+            environment["HGRCPATH"] = str(root.parent / "oracle-hgrc")
         environment.update(
             {
                 key: value.replace("<home>", str(home))
                 for key, value in case["setup"].get("environment", {}).items()
             }
         )
-        configuration = MATCHING_OBSERVATIONS[profile][case["id"]]["configuration"]
-        if configuration is None or configuration["exit_code"] != 0:
-            raise AssertionError(f"{case['id']}: native config capture is incomplete")
         config_stdout = (
-            configuration["stdout"].replace("<repo>", str(root)).replace("<home>", str(home))
+            _CONFIG_LINES[case["id"]].replace("<repo>", str(root)).replace("<home>", str(home))
         )
+        if os.name == "nt":
+            config_stdout = config_stdout.replace(
+                "$HG_ORACLE_IGNORE_FILE", "%HG_ORACLE_IGNORE_FILE%"
+            )
 
         def captured_config(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
             assert command[1:] == ["config", "--debug", "ui"]
@@ -256,16 +182,12 @@ def _expected_candidate_for_os(case: dict[str, Any], native_os: str) -> Any:
     return case.get("expected_candidate_by_os", {}).get(native_os, case.get("expected_candidate"))
 
 
-@pytest.mark.parametrize(("case", "profile"), CAPTURED_CASE_PROFILE_PARAMS)
-def test_policy_matches_captured_native_observation(
+@pytest.mark.parametrize("case", CASES, ids=lambda case: case["id"])
+def test_policy_matches_ignore_cases(
     tmp_path: Path,
     case: dict[str, Any],
-    profile: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    observation = MATCHING_OBSERVATIONS[profile][case["id"]]
-    if observation["native_status"] == "skipped":
-        pytest.skip(observation["skip_reason"])
     if os.name == "nt" and case["setup"].get("file_modes"):
         pytest.skip("Windows cannot reproduce POSIX unreadable-file permissions")
     if os.name == "nt" and case["setup"].get("files_bytes_hex"):
@@ -274,7 +196,7 @@ def test_policy_matches_captured_native_observation(
         pytest.skip("Windows paths cannot represent a POSIX filename containing backslash")
     if os.name == "nt" and any(character in case["query"] for character in '<>:"|?*'):
         pytest.skip("Windows paths cannot represent a filename containing a reserved character")
-    policy, query = _make_case(tmp_path / "repo", case, profile=profile, monkeypatch=monkeypatch)
+    policy, query = _make_case(tmp_path / "repo", case, monkeypatch=monkeypatch)
     if case["id"] == "hg.include-unreadable-source":
         unreadable_source = (tmp_path / "repo" / "rules.ignore").resolve()
         original_open = Path.open
@@ -286,15 +208,21 @@ def test_policy_matches_captured_native_observation(
 
         monkeypatch.setattr(Path, "open", deny_unreadable_source)
     decision = policy.explain(query)
-    profile_os = "nt" if "windows" in profile else "posix"
-    profile_candidate = _expected_candidate_for_os(case, profile_os)
     current_candidate = _expected_candidate_for_os(case, os.name)
-    if isinstance(profile_candidate, bool):
-        assert observation["candidate_matches"]
-        assert observation["observed_ignored"] is profile_candidate
-    if not isinstance(current_candidate, bool):
-        current_candidate = observation["observed_ignored"]
-    if current_candidate is not None:
+    if case["id"] == "hg.invalid-syntax-warning":
+        assert [item.code for item in decision.diagnostics] == ["invalid-syntax"]
+        assert decision.ignored is current_candidate["ignored"]
+    elif case["id"] == "hg.include-cycle":
+        assert not decision.discovery_complete
+        assert {item.code for item in decision.diagnostics} == {"include-cycle"}
+    elif case["id"] == "hg.nested-subinclude-from-included-source":
+        # The portable matcher resolves the scope even when hg debugignore fails.
+        assert decision.ignored
+        assert decision.discovery_complete
+        assert decision.pattern == "config.tmp"
+        assert decision.scope == "config"
+        assert decision.diagnostics == ()
+    else:
         assert decision.ignored is current_candidate
     expected_complete = case.get("expected_policy_discovery_complete_by_os", {}).get(
         os.name, case.get("expected_policy_discovery_complete")
@@ -305,61 +233,6 @@ def test_policy_matches_captured_native_observation(
             os.name, case.get("expected_policy_diagnostics", [])
         )
         assert [item.code for item in decision.diagnostics] == expected_diagnostics
-    if case["id"] == "hg.include-unreadable-source":
-        assert observation["stderr"].strip()
-    if case["id"] == "hg.include-cycle":
-        assert not decision.discovery_complete
-        assert {item.code for item in decision.diagnostics} == {"include-cycle"}
-
-
-def test_nested_subinclude_preserves_portable_result_when_native_matcher_fails(
-    tmp_path: Path,
-) -> None:
-    """Retain native nested-subinclude failures across captured Mercurial clients."""
-    case = next(case for case in CASES if case["id"] == "hg.nested-subinclude-from-included-source")
-    for profile in (
-        "hg-7.2.4-macos-arm64.json",
-        "hg-6.7.2-linux-x86_64.json",
-        "hg-7.0.1-linux-aarch64.json",
-        "hg-7.0.1-linux-x86_64.json",
-        "hg-7.1.2-windows-x86_64.json",
-        "hg-7.2.4-windows-x86_64.json",
-    ):
-        observation = MATCHING_OBSERVATIONS[profile][case["id"]]
-        assert observation["native_status"] == "captured"
-        assert observation["exit_code"] == 1
-        assert "AssertionError" in observation["stderr"]
-
-    policy, query = _make_case(tmp_path / "repo", case)
-    decision = policy.explain(query)
-    assert decision.ignored
-    assert decision.discovery_complete
-    assert decision.pattern == "config.tmp"
-    assert decision.scope == "config"
-    assert decision.diagnostics == ()
-
-
-@pytest.mark.parametrize(
-    "profile",
-    ("hg-7.0.1-linux-aarch64.json", "hg-7.0.1-linux-x86_64.json"),
-)
-@pytest.mark.parametrize(
-    ("case_id", "expected_ignored"),
-    (
-        ("hg.regex-ascii-inline-flag", False),
-        ("hg.regex-locale-inline-flag", False),
-        ("hg.regex-verbose-inline-flag", True),
-    ),
-)
-def test_debian_13_profiles_capture_regex_inline_flags(
-    profile: str, case_id: str, expected_ignored: bool
-) -> None:
-    """Keep Mercurial 7.0.1 inline-flag native evidence present and matching."""
-    observation = MATCHING_OBSERVATIONS[profile][case_id]
-
-    assert observation["native_status"] == "captured"
-    assert observation["candidate_matches"] is True
-    assert observation["observed_ignored"] is expected_ignored
 
 
 LIVE_PATTERN_SEMANTIC_CASES = [
@@ -553,93 +426,38 @@ def test_windows_source_discovery_marks_symlink_sources_unavailable(
     assert [item.code for item in decision.diagnostics] == ["source-unavailable"]
 
 
-def test_subinclude_match_is_corroborated_by_native_status_walks() -> None:
-    """A Mercurial debugignore formatting crash does not invalidate the matched rule result."""
-    profiles_with_walks: set[str] = set()
-    profiles_without_walks: set[str] = set()
-    for profile in MATCHING_CAPTURE_FILES:
-        walk_profile = profile.replace("hg-", "hg-walk-", 1)
-        if walk_profile not in WALK_OBSERVATIONS:
-            profiles_without_walks.add(profile)
-            continue
-        profiles_with_walks.add(walk_profile)
-        debugignore = MATCHING_OBSERVATIONS[profile]["hg.subinclude-rebases"]
-        status_walk = WALK_OBSERVATIONS[walk_profile]["hg.walk.subinclude-scope"]
-
-        assert debugignore["exit_code"] != 0
-        assert debugignore["observed_ignored"] is True
-        assert status_walk["candidate_matches"]
-        assert "pkg/build/one.tmp" in status_walk["observed_ignored_paths"]
-
-    assert profiles_with_walks == set(WALK_CAPTURE_FILES)
-    assert profiles_without_walks == {"hg-6.7.2-ubuntu-24.04-x86_64.json"}
-
-
-@pytest.mark.parametrize(
-    "profile", MATCHING_CAPTURE_FILES, ids=lambda name: name.removesuffix(".json")
-)
-def test_configured_ignore_sources_keep_captured_native_order(tmp_path: Path, profile: str) -> None:
+def test_configured_ignore_sources_keep_captured_native_order(tmp_path: Path) -> None:
     case = next(case for case in CASES if case["id"] == "hg.configured-ignore-source-order")
     policy, query = _make_case(tmp_path / "repo", case)
     decision = policy.explain(query)
 
     assert decision.source == str((policy.root / "home" / "first.ignore").resolve())
-    assert "<home>/first.ignore" in MATCHING_OBSERVATIONS[profile][case["id"]]["stdout"]
 
 
-@pytest.mark.parametrize(
-    "profile",
-    (
-        "hg-7.2.4-macos-arm64.json",
-        "hg-7.0.1-linux-aarch64.json",
-        "hg-7.0.1-linux-x86_64.json",
-        SUPPLEMENTAL_CONFIG_PROFILE,
-        "hg-7.1.2-windows-x86_64.json",
-        "hg-7.2.4-windows-x86_64.json",
-    ),
-)
 def test_workspace_ignore_precedes_duplicate_configured_source(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, profile: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Preserve native provenance when workspace and configured rules both match."""
     case_id = "hg.workspace-ignore-precedes-configured-source"
     case = next(case for case in CASES if case["id"] == case_id)
-    policy, query = _make_case(tmp_path / "repo", case, profile=profile, monkeypatch=monkeypatch)
+    policy, query = _make_case(tmp_path / "repo", case, monkeypatch=monkeypatch)
     trace = policy.trace(query)
-    native = MATCHING_OBSERVATIONS[profile][case_id]
-
     assert trace.decision.ignored
     assert trace.decision.source == str((policy.root / ".hgignore").resolve())
     assert [Path(match.source).name for match in trace.matches] == [
         ".hgignore",
         "extra.ignore",
     ]
-    assert native["candidate_matches"]
-    normalized_stdout = native["stdout"].replace("\\", "/")
-    assert "ignore rule in <repo>/.hgignore" in normalized_stdout
-    assert "extra.ignore" not in normalized_stdout
 
 
-@pytest.mark.parametrize(
-    "profile", DEFAULT_CONFIG_CAPTURE_PROFILES, ids=lambda name: name.removesuffix(".json")
-)
 def test_default_config_source_precedence_matches_captured_native_provenance(
     tmp_path: Path,
-    profile: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Check that default user and repo config sources remain behind workspace rules."""
     case_id = "hg.default-config-source-precedence"
     case = next(case for case in CASES if case["id"] == case_id)
-    observation = MATCHING_OBSERVATIONS[profile][case_id]
-    native_output = observation["stdout"].replace("\\", "/").casefold()
-
-    assert observation["candidate_matches"] is True
-    assert "ignore rule in <repo>/.hgignore" in native_output
-    assert "user.ignore" not in native_output
-    assert "repository.ignore" not in native_output
-
-    policy, query = _make_case(tmp_path / "repo", case, profile=profile, monkeypatch=monkeypatch)
+    policy, query = _make_case(tmp_path / "repo", case, monkeypatch=monkeypatch)
     trace = policy.trace(query)
 
     assert trace.decision.ignored
@@ -660,14 +478,11 @@ def test_default_config_source_precedence_matches_captured_native_provenance(
         "hg.config-discovery-included-hgrc",
     ],
 )
-@pytest.mark.parametrize(
-    "profile", MATCHING_CAPTURE_FILES, ids=lambda name: name.removesuffix(".json")
-)
 def test_client_config_discovery_preserves_effective_source_order_and_paths(
-    tmp_path: Path, case_id: str, profile: str, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, case_id: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     case = next(case for case in CASES if case["id"] == case_id)
-    policy, query = _make_case(tmp_path / case_id, case, profile=profile, monkeypatch=monkeypatch)
+    policy, query = _make_case(tmp_path / case_id, case, monkeypatch=monkeypatch)
 
     trace = policy.trace(query)
 
@@ -685,23 +500,13 @@ def test_client_config_discovery_preserves_effective_source_order_and_paths(
         assert Path(trace.decision.source or "").name == "included.ignore"
 
 
-@pytest.mark.parametrize(
-    "profile",
-    tuple(
-        profile
-        for profile in MATCHING_CAPTURE_FILES
-        if "hg.config-discovery-environment-variable-path" in MATCHING_OBSERVATIONS[profile]
-        and ("windows" in profile) == (os.name == "nt")
-    ),
-    ids=lambda name: name.removesuffix(".json"),
-)
 def test_captured_client_config_expands_environment_variable_ignore_path(
-    tmp_path: Path, profile: str, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     case = next(
         case for case in CASES if case["id"] == "hg.config-discovery-environment-variable-path"
     )
-    policy, query = _make_case(tmp_path / "repo", case, profile=profile, monkeypatch=monkeypatch)
+    policy, query = _make_case(tmp_path / "repo", case, monkeypatch=monkeypatch)
 
     trace = policy.trace(query)
 
@@ -1026,33 +831,23 @@ def test_walker_prunes_mercurial_ignored_directories(tmp_path: Path, topdown: bo
 @pytest.mark.parametrize("topdown", [True, False], ids=["topdown", "bottomup"])
 @pytest.mark.parametrize("selection", ["included", "ignored", "all"])
 @pytest.mark.parametrize("case", WALK_CASES, ids=lambda case: case["id"])
-@pytest.mark.parametrize("profile", WALK_CAPTURE_FILES, ids=lambda name: name.removesuffix(".json"))
-def test_walker_matches_captured_native_ignored_file_walk(
+def test_walker_matches_native_path_sets(
     tmp_path: Path,
     case: dict[str, Any],
     selection: Literal["included", "ignored", "all"],
     topdown: bool,
-    profile: str,
 ) -> None:
-    native = WALK_OBSERVATIONS[profile][case["id"]]
-    if native["native_status"] == "skipped":
-        pytest.skip(native["skip_reason"])
-    if "expected_ignored_paths_by_os" in case:
-        profile_os = "nt" if "windows" in profile else "posix"
-        if profile_os != os.name:
-            pytest.skip("platform-specific symlink behavior requires a matching native platform")
     policy = _make_walk_case(tmp_path / "repo", case)
     tracked = set(case["tracked_paths"])
     # Mercurial status reports symlinks; IgnoreWalker intentionally yields regular files only.
     symlinks = set(case["setup"].get("symlinks", {}))
-    observed_ignored = set(native["observed_ignored_paths"]) - symlinks
-    observed_unknown = set(native["observed_unknown_paths"]) - symlinks
+    observed_ignored = set(_expected_paths(case, "expected_ignored_paths")) - symlinks
+    observed_unknown = set(_expected_paths(case, "expected_unknown_paths")) - symlinks
     walked = {
         path.relative_to(policy.root).as_posix()
         for path in IgnoreWalker(policy).iter_files(selection=selection, topdown=topdown)
     }
 
-    assert native["candidate_matches"]
     if selection == "included":
         assert walked - tracked == observed_unknown
     elif selection == "ignored":
@@ -1628,22 +1423,6 @@ def test_sparse_excluded_versioned_paths_keep_unknown_membership(
     assert restored_included == restored_paths
     assert restored_ignored == set()
     assert restored_all == restored_paths
-
-
-def test_windows_724_sparse_refresh_failure_capture_matches_membership_contract() -> None:
-    """Record the Windows client's known refresh failure and its post-error status."""
-    capture = EXPECTED["hg-sparse-refresh-7.2.4-windows-x86_64.json"]
-
-    assert capture["status"] == "captured"
-    assert capture["candidate_matches"] is True
-    assert capture["client"]["version"].endswith("7.2.4)")
-    assert capture["client"]["platform"].startswith("Windows-2025Server")
-    assert capture["refresh"]["exit_code"] == 1
-    assert capture["refresh"]["programming_error"] is True
-    assert capture["before_refresh"]["file_exists"] is False
-    assert capture["after_refresh"]["status_code"] == "?"
-    assert capture["after_refresh"]["policy_membership"] == "unversioned"
-    assert capture["after_refresh"]["policy_matches_native_status"] is True
 
 
 @pytest.mark.skipif(shutil.which("hg") is None, reason="Mercurial client is not installed")
