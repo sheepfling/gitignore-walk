@@ -99,15 +99,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl --fail --location --silent --show-error \
-            https://ftp.perforce.com/perforce/r26.1/bin.linux26x86_64/p4 \
-            --output "$RUNNER_TEMP/p4"
+          bash scripts/fetch_linux_clients.sh p4
           curl --fail --location --silent --show-error \
             https://ftp.perforce.com/perforce/r26.1/bin.linux26x86_64/p4d \
             --output "$RUNNER_TEMP/p4d"
-          echo '9f4518e948795912ba647ee0ed23d2bfd014b7bdb4a6ced6f3078fdc8bf6ad76  '"$RUNNER_TEMP/p4" | sha256sum --check
           echo '0349b167b5fb78565d2d37431cd3690bd27973ceac5a2c870cc8b5ff729d0769  '"$RUNNER_TEMP/p4d" | sha256sum --check
-          chmod 755 "$RUNNER_TEMP/p4" "$RUNNER_TEMP/p4d"
+          chmod 755 "$RUNNER_TEMP/p4d"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Install package and test tools
         id: setup
@@ -586,9 +583,7 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: |
           set -euo pipefail
-          curl --fail --location --silent --show-error \
-            'https://github.com/meta/sapling/releases/download/0.2.20261103-145137%2B6282ac56/sapling-0.2.20261103-145137+6282ac56-linux-x64.tar.xz' \
-            --output "$RUNNER_TEMP/compat-clients/sapling-linux-x64.tar.xz"
+          bash scripts/fetch_linux_clients.sh compat
           curl --fail --location --silent --show-error \
             'https://github.com/meta/sapling/releases/download/0.2.20261028-123539%2B7415fb2f/sapling-0.2.20261028-123539+7415fb2f-linux-x64.tar.xz' \
             --output "$RUNNER_TEMP/compat-clients/sapling-0.2.20261028-linux-x64.tar.xz"
@@ -596,18 +591,13 @@ jobs:
             'https://github.com/meta/sapling/releases/download/0.2.20261102-153821%2Ba53273dc/sapling-0.2.20261102-153821+a53273dc-linux-x64.tar.xz' \
             --output "$RUNNER_TEMP/compat-clients/sapling-0.2.20261102-linux-x64.tar.xz"
           curl --fail --location --silent --show-error \
-            'https://github.com/jj-vcs/jj/releases/download/v0.47.1/jj-v0.47.1-x86_64-unknown-linux-musl.tar.gz' \
-            --output "$RUNNER_TEMP/compat-clients/jj-linux-x64.tar.gz"
-          curl --fail --location --silent --show-error \
             'https://github.com/jj-vcs/jj/releases/download/v0.45.1/jj-v0.45.1-x86_64-unknown-linux-musl.tar.gz' \
             --output "$RUNNER_TEMP/compat-clients/jj-0.45.1-linux-x64.tar.gz"
           curl --fail --location --silent --show-error \
             'https://github.com/jj-vcs/jj/releases/download/v0.46.0/jj-v0.46.0-x86_64-unknown-linux-musl.tar.gz' \
             --output "$RUNNER_TEMP/compat-clients/jj-0.46.0-linux-x64.tar.gz"
-          echo '682f965b3abeae0a5ca0e1d64f35558679bad2fc79d5f6df34c7e82a52f9788c  '"$RUNNER_TEMP/compat-clients/sapling-linux-x64.tar.xz" | sha256sum --check
           echo '9504b9514ed16dce3b5443811f7625742a363e66a44b316bcaad70a9d013b274  '"$RUNNER_TEMP/compat-clients/sapling-0.2.20261028-linux-x64.tar.xz" | sha256sum --check
           echo '7c6f88ada401fed0cab1e6c06a7e7924d353f91977a85bf5bcf09b535488f5a0  '"$RUNNER_TEMP/compat-clients/sapling-0.2.20261102-linux-x64.tar.xz" | sha256sum --check
-          echo 'd4b657f622ee50929c8916466dfa3d6a6c17a0a32b50e7b2c793707ec9ebcad7  '"$RUNNER_TEMP/compat-clients/jj-linux-x64.tar.gz" | sha256sum --check
           echo 'f35438350b5d61963aac5dd74ede510b31d6b9690769d1a6268cf058cc825f72  '"$RUNNER_TEMP/compat-clients/jj-0.45.1-linux-x64.tar.gz" | sha256sum --check
           echo 'fce0271158e665ceb82dc66c5eb95b1728649094e9133074f3b5baece345fc08  '"$RUNNER_TEMP/compat-clients/jj-0.46.0-linux-x64.tar.gz" | sha256sum --check
       - name: Capture Sapling and Jujutsu on Debian 13 x86_64

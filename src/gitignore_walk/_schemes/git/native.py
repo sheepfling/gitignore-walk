@@ -305,6 +305,7 @@ class GitNativePolicy(_GitIgnorePolicyBase):
                 detail += ", Git wrote to stderr (output withheld)"
             raise GitIgnoreError(
                 f"Git ignore policy failed during {arguments[0]}: {detail}",
+                client=GIT_CLIENT,
                 operation=arguments[0],
                 path=str(self.root),
             )

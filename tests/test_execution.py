@@ -12,11 +12,12 @@ import pytest
 from pydantic import ValidationError
 
 from gitignore_walk import IgnoreError, IgnoreWalker
-from gitignore_walk.diagnostics import check_policy
+from gitignore_walk.diagnostics import check_policy, inspect_workspace
 from gitignore_walk.runtime import PolicyRuntime
 from gitignore_walk.selection import discover_policy, load_policy_config
 
 _CLIENTS = {
+    "git": "git",
     "mercurial": "hg",
     "sapling": "sl",
     "jujutsu": "jj",
@@ -28,8 +29,19 @@ _CLIENTS = {
 }
 
 
+def test_execution_matrix_covers_all_schemes(tmp_path: Path) -> None:
+    backends = inspect_workspace(tmp_path).backends
+    schemes = {item.capabilities.scheme for item in backends}
+    assert schemes == set(_CLIENTS)
+    modes = {item.config.mode for item in backends}
+    assert {
+        f"{scheme}-{execution}" for scheme in schemes for execution in ("portable", "native")
+    } <= modes
+
+
 def _rules(root: Path, scheme: str) -> None:
     files = {
+        "git": ".gitignore",
         "mercurial": ".hgignore",
         "sapling": ".gitignore",
         "jujutsu": ".gitignore",
@@ -70,7 +82,9 @@ def test_client_free_walk_and_missing_only_fallback(tmp_path: Path, scheme: str)
     preferred = load_policy_config(_settings(scheme, "prefer-native"))
     fallback = preferred.select(tmp_path, runtime=runtime)
     assert fallback.backend == scheme + "-portable"
-    assert fallback.fallback_reason == "executable-missing"
+    assert fallback.fallback_reason == (
+        "git-executable-missing" if scheme == "git" else "executable-missing"
+    )
     portable = load_policy_config(_settings(scheme, "portable"))
     with patch("subprocess.run") as run:
         selected = portable.select(tmp_path, runtime=runtime)
@@ -132,9 +146,15 @@ def test_portable_property_scope(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("scheme", _CLIENTS)
-def test_native_walk_matches_client_free_fixture(tmp_path: Path, scheme: str) -> None:
+def test_native_walk_matches_client_free_fixture(
+    tmp_path: Path, scheme: str, pytestconfig: pytest.Config
+) -> None:
     client = _CLIENTS[scheme]
     if not shutil.which(client) or (client == "svn" and not shutil.which("svnadmin")):
+        if pytestconfig.getoption("--require-vcs"):
+            pytest.fail(
+                f"{scheme} requires {client}" + (" and svnadmin" if client == "svn" else "")
+            )
         pytest.skip(f"{client} integration tools unavailable")
     root = tmp_path / "tree"
     root.mkdir()
@@ -166,6 +186,8 @@ def test_native_walk_matches_client_free_fixture(tmp_path: Path, scheme: str) ->
     elif client == "jj":
         run(client, "git", "init", "--colocate")
         before = run("jj", "--ignore-working-copy", "op", "log", "-T", "id")
+    elif client == "git":
+        run("git", "init", "-b", "master")
     elif client != "p4":
         run(client, "init")
     _rules(root, scheme)
@@ -184,6 +206,9 @@ def test_native_walk_matches_client_free_fixture(tmp_path: Path, scheme: str) ->
     assert (
         native.is_ignored_many(targets) == portable.is_ignored_many(targets) == [False, True, False]
     )
+    for policy in (native, portable):
+        assert policy.explain("hide me.tmp").ignored
+        assert not policy.explain("keep.md").ignored
     for order in (True, False):
         included = set(IgnoreWalker(native).iter_files(topdown=order))
         assert included == set(IgnoreWalker(portable).iter_files(topdown=order))

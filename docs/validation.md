@@ -202,7 +202,19 @@ Windows or Linux evidence, and Docker is not a substitute for native Windows or 
 It runs the Python 3.10, 3.12 and 3.15 matrix on Ubuntu and Python 3.12 on Windows and macOS.
 Ubuntu 3.12 runs `all`, including strict typing and an isolated wheel install. Every job
 runs the offline suite and exercises installed clients, including portable comparisons with
-real Git. Missing optional clients skip their live tests. No job provisions the full VCS matrix.
+real Git. Missing optional clients skip their live tests in the ordinary suite.
+
+Ubuntu 3.12 also provisions all nine clients and runs the following comparison.
+Run it locally with the clients and `svnadmin` on `PATH`.
+
+```sh
+python -m pytest -v tests/test_execution.py --require-vcs
+```
+
+A missing client fails this matrix. Each scheme exercises portable matching
+without subprocesses, native matching in a disposable workspace, automatic
+selection in a subdirectory, and fallback behavior. The shared fixtures check
+specific decisions and walks. They do not imply full grammar equivalence.
 
 [Native verification](../.github/workflows/native.yml) runs Mondays at 05:17 UTC, on
 `v*` tag pushes and on manual dispatch. It tests native Linux and Windows clients, emulates
