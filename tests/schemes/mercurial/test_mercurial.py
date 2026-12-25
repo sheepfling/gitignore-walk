@@ -13,7 +13,7 @@ from typing import Any, Literal
 
 import pytest
 
-from gitignore_walk import IgnoreDecision, IgnoreWalker
+from gitignore_walk import IgnoreDecision, IgnoreWalker, WalkSelection
 from gitignore_walk._schemes import mercurial as mercurial_scheme
 from gitignore_walk._schemes.mercurial import _ignore_loader as mercurial_loader_module
 from gitignore_walk._schemes.mercurial import policy as mercurial_policy_module
@@ -62,6 +62,52 @@ _CONFIG_LINES = {
         "<repo>/.hg/hgrc:2: ui.ignore.repository=repository.ignore\n"
     ),
 }
+
+
+def _walked(walker: IgnoreWalker, selection: WalkSelection, *, topdown: bool = True) -> set[str]:
+    return {
+        path.relative_to(walker.root).as_posix()
+        for path in walker.iter_files(selection=selection, topdown=topdown)
+    }
+
+
+class _HgRepo:
+    """Run native membership checks in an isolated working copy."""
+
+    def __init__(self, base: Path, *, sparse: bool = False, executable: str = "hg") -> None:
+        self.root = base / "repo"
+        self.root.mkdir()
+        home = base / "home"
+        home.mkdir()
+        hgrc = base / "hgrc"
+        hgrc.write_text("[extensions]\nsparse =\n" if sparse else "", encoding="utf-8")
+        self.environment = dict(
+            os.environ, HOME=str(home), USERPROFILE=str(home), HGRCPATH=str(hgrc), HGPLAIN="1"
+        )
+        self.executable = shutil.which(executable) or executable
+        self.run("init")
+
+    def run(self, *arguments: str) -> subprocess.CompletedProcess[bytes]:
+        result = subprocess.run(
+            [self.executable, *arguments],
+            cwd=self.root,
+            env=self.environment,
+            capture_output=True,
+            check=False,
+            timeout=30,
+        )
+        assert result.returncode == 0, result.stderr.decode(errors="replace")
+        return result
+
+    def status(self) -> dict[str, str]:
+        output = self.run("status", "--all", "--unknown", "--ignored", "-0").stdout
+        return {
+            record[2:].decode(errors="surrogateescape").replace("\\", "/"): record[:1].decode(
+                "ascii"
+            )
+            for record in output.split(b"\0")
+            if len(record) >= 3 and record[1:2] == b" "
+        }
 
 
 def _make_case(
@@ -906,50 +952,18 @@ def test_membership_aware_policy_tracks_ignore_file_status_transitions(
     tmp_path: Path, topdown: bool
 ) -> None:
     """Refresh membership as an ignored path moves between tracked and untracked states."""
-    root = tmp_path / "repo"
-    root.mkdir()
-    home = tmp_path / "home"
-    home.mkdir()
-    hgrc = tmp_path / "hgrc"
-    hgrc.write_text("", encoding="utf-8")
-    environment = os.environ.copy()
-    environment.update(
-        {"HOME": str(home), "USERPROFILE": str(home), "HGRCPATH": str(hgrc), "HGPLAIN": "1"}
-    )
     hg_executable = os.environ.get("GITIGNORE_WALK_HG") or shutil.which("hg")
     assert hg_executable is not None
-
-    def hg(*arguments: str) -> subprocess.CompletedProcess[bytes]:
-        result = subprocess.run(
-            [hg_executable, *arguments],
-            cwd=root,
-            env=environment,
-            capture_output=True,
-            check=False,
-            timeout=30,
-        )
-        assert result.returncode == 0, result.stderr.decode(errors="replace")
-        return result
-
-    def native_status() -> dict[str, str]:
-        output = hg("status", "--all", "--unknown", "--ignored", "-0").stdout
-        return {
-            record[2:].decode(errors="surrogateescape").replace("\\", "/"): record[:1].decode(
-                "ascii"
-            )
-            for record in output.split(b"\0")
-            if record and len(record) >= 3 and record[1:2] == b" "
-        }
-
-    hg("init")
+    repo = _HgRepo(tmp_path, executable=hg_executable)
+    root = repo.root
     (root / ".hgignore").write_text("syntax: glob\n*.tmp\n", encoding="utf-8")
     tracked = root / "tracked.tmp"
     tracked.write_text("ignored while untracked\n", encoding="utf-8")
-    hg("add", ".hgignore", "tracked.tmp")
-    hg("commit", "-m", "add ignored tracked file", "-u", "gitignore-walk test")
+    repo.run("add", ".hgignore", "tracked.tmp")
+    repo.run("commit", "-m", "add ignored tracked file", "-u", "gitignore-walk test")
 
     selection = MercurialPolicyConfig(membership_aware=True).select(
-        root, runtime=PolicyRuntime(hg_executable=hg_executable, environment=environment)
+        root, runtime=PolicyRuntime(hg_executable=hg_executable, environment=repo.environment)
     )
     assert isinstance(selection, MercurialPolicySelection)
     policy = selection.policy
@@ -961,7 +975,7 @@ def test_membership_aware_policy_tracks_ignore_file_status_transitions(
             for path in walker.iter_files(selection=name, topdown=topdown)
         }
 
-    assert native_status() == {".hgignore": "C", "tracked.tmp": "C"}
+    assert repo.status() == {".hgignore": "C", "tracked.tmp": "C"}
     initial = policy.explain("tracked.tmp")
     assert initial.ignored
     assert initial.membership == "versioned"
@@ -969,8 +983,8 @@ def test_membership_aware_policy_tracks_ignore_file_status_transitions(
     assert walked("ignored") == set()
     assert walked("all") == {".hgignore", "tracked.tmp"}
 
-    hg("forget", "tracked.tmp")
-    assert native_status() == {".hgignore": "C", "tracked.tmp": "R"}
+    repo.run("forget", "tracked.tmp")
+    assert repo.status() == {".hgignore": "C", "tracked.tmp": "R"}
     pending_removal = policy.explain("tracked.tmp")
     assert pending_removal.ignored
     assert pending_removal.membership == "versioned"
@@ -978,8 +992,8 @@ def test_membership_aware_policy_tracks_ignore_file_status_transitions(
     assert walked("ignored") == set()
     assert walked("all") == {".hgignore", "tracked.tmp"}
 
-    hg("commit", "-m", "forget ignored tracked file", "-u", "gitignore-walk test")
-    assert native_status() == {".hgignore": "C", "tracked.tmp": "I"}
+    repo.run("commit", "-m", "forget ignored tracked file", "-u", "gitignore-walk test")
+    assert repo.status() == {".hgignore": "C", "tracked.tmp": "I"}
     forgotten = policy.explain("tracked.tmp")
     assert forgotten.ignored
     assert forgotten.membership == "unversioned"
@@ -987,8 +1001,8 @@ def test_membership_aware_policy_tracks_ignore_file_status_transitions(
     assert walked("ignored") == {"tracked.tmp"}
     assert walked("all") == {".hgignore", "tracked.tmp"}
 
-    hg("add", "tracked.tmp")
-    assert native_status() == {".hgignore": "C", "tracked.tmp": "A"}
+    repo.run("add", "tracked.tmp")
+    assert repo.status() == {".hgignore": "C", "tracked.tmp": "A"}
     readded = policy.explain("tracked.tmp")
     assert readded.ignored
     assert readded.membership == "versioned"
@@ -996,8 +1010,8 @@ def test_membership_aware_policy_tracks_ignore_file_status_transitions(
     assert walked("ignored") == set()
     assert walked("all") == {".hgignore", "tracked.tmp"}
 
-    hg("commit", "-m", "re-add ignored tracked file", "-u", "gitignore-walk test")
-    assert native_status() == {".hgignore": "C", "tracked.tmp": "C"}
+    repo.run("commit", "-m", "re-add ignored tracked file", "-u", "gitignore-walk test")
+    assert repo.status() == {".hgignore": "C", "tracked.tmp": "C"}
     committed = policy.explain("tracked.tmp")
     assert committed.ignored
     assert committed.membership == "versioned"
@@ -1005,8 +1019,8 @@ def test_membership_aware_policy_tracks_ignore_file_status_transitions(
     assert walked("ignored") == set()
     assert walked("all") == {".hgignore", "tracked.tmp"}
 
-    hg("remove", "tracked.tmp")
-    removed_status = native_status()
+    repo.run("remove", "tracked.tmp")
+    removed_status = repo.status()
     assert removed_status == {".hgignore": "C", "tracked.tmp": "R"}
     removed = policy.explain("tracked.tmp")
     assert removed.ignored
@@ -1016,10 +1030,10 @@ def test_membership_aware_policy_tracks_ignore_file_status_transitions(
     assert walked("ignored") == set()
     assert walked("all") == {".hgignore"}
 
-    hg("revert", "tracked.tmp")
-    assert native_status() == {".hgignore": "C", "tracked.tmp": "C"}
-    hg("rename", "tracked.tmp", "visible.txt")
-    renamed_status = native_status()
+    repo.run("revert", "tracked.tmp")
+    assert repo.status() == {".hgignore": "C", "tracked.tmp": "C"}
+    repo.run("rename", "tracked.tmp", "visible.txt")
+    renamed_status = repo.status()
     assert renamed_status == {
         ".hgignore": "C",
         "tracked.tmp": "R",
@@ -1035,8 +1049,8 @@ def test_membership_aware_policy_tracks_ignore_file_status_transitions(
     assert walked("ignored") == set()
     assert walked("all") == {".hgignore", "visible.txt"}
 
-    hg("commit", "-m", "rename ignored tracked file", "-u", "gitignore-walk test")
-    assert native_status() == {".hgignore": "C", "visible.txt": "C"}
+    repo.run("commit", "-m", "rename ignored tracked file", "-u", "gitignore-walk test")
+    assert repo.status() == {".hgignore": "C", "visible.txt": "C"}
     committed_source = policy.explain("tracked.tmp")
     committed_target = policy.explain("visible.txt")
     assert committed_source.membership is None
@@ -1053,30 +1067,8 @@ def test_membership_aware_policy_tracks_ignore_file_status_transitions(
 def test_membership_aware_policy_matches_native_status_classes(
     tmp_path: Path, topdown: bool
 ) -> None:
-    root = tmp_path / "repo"
-    root.mkdir()
-    home = tmp_path / "home"
-    home.mkdir()
-    hgrc = tmp_path / "hgrc"
-    hgrc.write_text("", encoding="utf-8")
-    environment = os.environ.copy()
-    environment.update(
-        {"HOME": str(home), "USERPROFILE": str(home), "HGRCPATH": str(hgrc), "HGPLAIN": "1"}
-    )
-
-    def hg(*arguments: str) -> subprocess.CompletedProcess[bytes]:
-        result = subprocess.run(
-            [shutil.which("hg") or "hg", *arguments],
-            cwd=root,
-            env=environment,
-            capture_output=True,
-            check=False,
-            timeout=30,
-        )
-        assert result.returncode == 0, result.stderr.decode(errors="replace")
-        return result
-
-    hg("init")
+    repo = _HgRepo(tmp_path)
+    root = repo.root
     (root / ".hgignore").write_text("syntax: glob\n*.tmp\n", encoding="utf-8")
     (root / "tracked.tmp").write_text("tracked\n", encoding="utf-8")
     (root / "clean.txt").write_text("clean\n", encoding="utf-8")
@@ -1090,12 +1082,14 @@ def test_membership_aware_policy_matches_native_status_classes(
         dangling_link_created = False
     else:
         dangling_link_created = True
-    hg("add", ".hgignore", "tracked.tmp", "clean.txt", "modified.txt", "missing.txt", "removed.txt")
+    repo.run(
+        "add", ".hgignore", "tracked.tmp", "clean.txt", "modified.txt", "missing.txt", "removed.txt"
+    )
     if dangling_link_created:
-        hg("add", "dangling-link")
-    hg("commit", "-m", "add tracked files", "-u", "gitignore-walk test")
+        repo.run("add", "dangling-link")
+    repo.run("commit", "-m", "add tracked files", "-u", "gitignore-walk test")
     (root / "staged.tmp").write_text("staged\n", encoding="utf-8")
-    hg("add", "staged.tmp")
+    repo.run("add", "staged.tmp")
     (root / "ignored.tmp").write_text("ignored\n", encoding="utf-8")
     # Windows rejects control characters in filenames; retain the same pattern/membership roles
     # there with representable names while POSIX exercises NUL-delimited tab/newline records.
@@ -1110,16 +1104,11 @@ def test_membership_aware_policy_matches_native_status_classes(
     (root / "modified.txt").write_text("modified\n", encoding="utf-8")
     (root / "missing.txt").unlink()
     (root / "removed.txt").unlink()
-    hg("remove", "--after", "removed.txt")
+    repo.run("remove", "--after", "removed.txt")
 
-    native = hg("status", "--all", "--unknown", "--ignored", "-0").stdout
-    native_records = {
-        record[2:].decode(errors="surrogateescape").replace("\\", "/"): record[:1].decode("ascii")
-        for record in native.split(b"\0")
-        if record and len(record) >= 3 and record[1:2] == b" "
-    }
+    native_records = repo.status()
     selection = MercurialPolicyConfig(membership_aware=True).select(
-        root, runtime=PolicyRuntime(environment=environment)
+        root, runtime=PolicyRuntime(environment=repo.environment)
     )
     assert isinstance(selection, MercurialPolicySelection)
     policy = selection.policy
@@ -1214,47 +1203,20 @@ def test_membership_aware_walker_descends_into_ignored_directory(
     tmp_path: Path, topdown: bool
 ) -> None:
     """Retain tracked descendants while still selecting ignored unversioned files."""
-    root = tmp_path / "repo"
-    root.mkdir()
-    home = tmp_path / "home"
-    home.mkdir()
-    hgrc = tmp_path / "hgrc"
-    hgrc.write_text("", encoding="utf-8")
-    environment = os.environ.copy()
-    environment.update(
-        {"HOME": str(home), "USERPROFILE": str(home), "HGRCPATH": str(hgrc), "HGPLAIN": "1"}
-    )
     hg_executable = os.environ.get("GITIGNORE_WALK_HG") or shutil.which("hg")
     assert hg_executable is not None
-
-    def hg(*arguments: str) -> subprocess.CompletedProcess[bytes]:
-        result = subprocess.run(
-            [hg_executable, *arguments],
-            cwd=root,
-            env=environment,
-            capture_output=True,
-            check=False,
-            timeout=30,
-        )
-        assert result.returncode == 0, result.stderr.decode(errors="replace")
-        return result
-
-    hg("init")
+    repo = _HgRepo(tmp_path, executable=hg_executable)
+    root = repo.root
     (root / ".hgignore").write_text("syntax: glob\ncache\n", encoding="utf-8")
     tracked = root / "cache" / "tracked.txt"
     tracked.parent.mkdir()
     tracked.write_text("tracked\n", encoding="utf-8")
     untracked = root / "cache" / "untracked.txt"
     untracked.write_text("ignored\n", encoding="utf-8")
-    hg("add", ".hgignore", "cache/tracked.txt")
-    hg("commit", "-m", "track a file below an ignored directory", "-u", "gitignore-walk test")
+    repo.run("add", ".hgignore", "cache/tracked.txt")
+    repo.run("commit", "-m", "track a file below an ignored directory", "-u", "gitignore-walk test")
 
-    native = hg("status", "--all", "--unknown", "--ignored", "-0").stdout
-    native_records = {
-        record[2:].decode(errors="surrogateescape").replace("\\", "/"): record[:1].decode("ascii")
-        for record in native.split(b"\0")
-        if record and len(record) >= 3 and record[1:2] == b" "
-    }
+    native_records = repo.status()
     assert native_records == {
         ".hgignore": "C",
         "cache/tracked.txt": "C",
@@ -1262,7 +1224,7 @@ def test_membership_aware_walker_descends_into_ignored_directory(
     }
 
     selection = MercurialPolicyConfig(membership_aware=True).select(
-        root, runtime=PolicyRuntime(hg_executable=hg_executable, environment=environment)
+        root, runtime=PolicyRuntime(hg_executable=hg_executable, environment=repo.environment)
     )
     assert isinstance(selection, MercurialPolicySelection)
     policy = selection.policy
@@ -1292,60 +1254,33 @@ def test_sparse_excluded_versioned_paths_keep_unknown_membership(
     tmp_path: Path, topdown: bool
 ) -> None:
     """Keep sparse-omitted paths unknown and out of membership-aware walks."""
-    root = tmp_path / "repo"
-    root.mkdir()
-    home = tmp_path / "home"
-    home.mkdir()
-    hgrc = tmp_path / "hgrc"
-    hgrc.write_text("[extensions]\nsparse =\n", encoding="utf-8")
-    environment = os.environ.copy()
-    environment.update(
-        {"HOME": str(home), "USERPROFILE": str(home), "HGRCPATH": str(hgrc), "HGPLAIN": "1"}
-    )
-
-    def hg(*arguments: str) -> subprocess.CompletedProcess[bytes]:
-        result = subprocess.run(
-            [shutil.which("hg") or "hg", *arguments],
-            cwd=root,
-            env=environment,
-            capture_output=True,
-            check=False,
-            timeout=30,
-        )
-        assert result.returncode == 0, result.stderr.decode(errors="replace")
-        return result
-
-    hg("init")
+    repo = _HgRepo(tmp_path, sparse=True)
+    root = repo.root
     sparse_file = root / "sparse" / "tracked.tmp"
     sparse_file.parent.mkdir()
     sparse_file.write_text("tracked before sparse exclusion\n", encoding="utf-8")
     (root / "visible.txt").write_text("visible\n", encoding="utf-8")
-    hg("add", "sparse/tracked.tmp", "visible.txt")
-    hg("commit", "-m", "add files", "-u", "gitignore-walk test")
+    repo.run("add", "sparse/tracked.tmp", "visible.txt")
+    repo.run("commit", "-m", "add files", "-u", "gitignore-walk test")
 
     (root / ".hgignore").write_text("syntax: glob\nsparse/tracked.tmp\n", encoding="utf-8")
-    hg("add", ".hgignore")
-    hg("commit", "-m", "ignore the sparse file", "-u", "gitignore-walk test")
+    repo.run("add", ".hgignore")
+    repo.run("commit", "-m", "ignore the sparse file", "-u", "gitignore-walk test")
     sparse_untracked = root / "sparse" / "untracked.txt"
     sparse_untracked.write_text("untracked and outside the sparse profile\n", encoding="utf-8")
-    hg("debugsparse", "--exclude", "glob:sparse/**")
+    repo.run("debugsparse", "--exclude", "glob:sparse/**")
     assert not sparse_file.exists()
     assert sparse_untracked.exists()
 
-    native = hg("status", "--all", "--unknown", "--ignored", "-0").stdout
-    native_paths = {
-        record[2:].decode(errors="surrogateescape").replace("\\", "/")
-        for record in native.split(b"\0")
-        if record and len(record) >= 3 and record[1:2] == b" "
-    }
+    native_paths = set(repo.status())
     assert native_paths == {".hgignore", "visible.txt"}
-    missing_sparse_status = hg(
+    missing_sparse_status = repo.run(
         "status", "--all", "--unknown", "--ignored", "-0", "--", "sparse/tracked.tmp"
     )
     assert missing_sparse_status.stdout == b""
 
     selection = MercurialPolicyConfig(membership_aware=True).select(
-        root, runtime=PolicyRuntime(environment=environment)
+        root, runtime=PolicyRuntime(environment=repo.environment)
     )
     assert isinstance(selection, MercurialPolicySelection)
     policy = selection.policy
@@ -1357,7 +1292,7 @@ def test_sparse_excluded_versioned_paths_keep_unknown_membership(
     assert policy.explain("visible.txt").membership == "versioned"
 
     subtree_selection = MercurialPolicyConfig(membership_aware=True).select(
-        sparse_file.parent, runtime=PolicyRuntime(environment=environment)
+        sparse_file.parent, runtime=PolicyRuntime(environment=repo.environment)
     )
     assert isinstance(subtree_selection, MercurialPolicySelection)
     subtree_policy = subtree_selection.policy
@@ -1366,32 +1301,18 @@ def test_sparse_excluded_versioned_paths_keep_unknown_membership(
     assert list(subtree_walker.iter_files(selection="all", topdown=topdown)) == []
 
     walker = IgnoreWalker(policy)
-    included = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="included", topdown=topdown)
-    }
-    ignored = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="ignored", topdown=topdown)
-    }
-    all_files = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="all", topdown=topdown)
-    }
+    included = _walked(walker, "included", topdown=topdown)
+    ignored = _walked(walker, "ignored", topdown=topdown)
+    all_files = _walked(walker, "all", topdown=topdown)
     assert included == native_paths
     assert ignored == set()
     assert all_files == native_paths
 
     # A sparse-rule update restores the committed path. Reuse the same policy and walker to
     # confirm membership is recaptured and the ignored tracked file is selected as included.
-    hg("debugsparse", "--delete", "glob:sparse/**")
+    repo.run("debugsparse", "--delete", "glob:sparse/**")
     assert sparse_file.exists()
-    restored_native = hg("status", "--all", "--unknown", "--ignored", "-0").stdout
-    restored_paths = {
-        record[2:].decode(errors="surrogateescape").replace("\\", "/")
-        for record in restored_native.split(b"\0")
-        if record and len(record) >= 3 and record[1:2] == b" "
-    }
+    restored_paths = set(repo.status())
     assert restored_paths == {
         ".hgignore",
         "sparse/tracked.tmp",
@@ -1408,18 +1329,9 @@ def test_sparse_excluded_versioned_paths_keep_unknown_membership(
         "untracked.txt",
     }
 
-    restored_included = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="included", topdown=topdown)
-    }
-    restored_ignored = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="ignored", topdown=topdown)
-    }
-    restored_all = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="all", topdown=topdown)
-    }
+    restored_included = _walked(walker, "included", topdown=topdown)
+    restored_ignored = _walked(walker, "ignored", topdown=topdown)
+    restored_all = _walked(walker, "all", topdown=topdown)
     assert restored_included == restored_paths
     assert restored_ignored == set()
     assert restored_all == restored_paths
@@ -1431,39 +1343,17 @@ def test_sparse_symlink_status_membership_stays_separate_from_regular_file_walk(
     tmp_path: Path, topdown: bool
 ) -> None:
     """Keep sparse status for symlinks without following them during regular-file walks."""
-    root = tmp_path / "repo"
-    root.mkdir()
-    home = tmp_path / "home"
-    home.mkdir()
-    hgrc = tmp_path / "hgrc"
-    hgrc.write_text("[extensions]\nsparse =\n", encoding="utf-8")
-    environment = os.environ.copy()
-    environment.update(
-        {"HOME": str(home), "USERPROFILE": str(home), "HGRCPATH": str(hgrc), "HGPLAIN": "1"}
-    )
-
-    def hg(*arguments: str) -> subprocess.CompletedProcess[bytes]:
-        result = subprocess.run(
-            [shutil.which("hg") or "hg", *arguments],
-            cwd=root,
-            env=environment,
-            capture_output=True,
-            check=False,
-            timeout=30,
-        )
-        assert result.returncode == 0, result.stderr.decode(errors="replace")
-        return result
-
-    hg("init")
+    repo = _HgRepo(tmp_path, sparse=True)
+    root = repo.root
     (root / ".hgignore").write_text("syntax: glob\n*.tmp\n", encoding="utf-8")
     (root / ".hgsparse").write_text("[include]\ninside/**\n", encoding="utf-8")
     for relative in ("inside/target.txt", "outside/target.txt"):
         target = root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text("target\n", encoding="utf-8")
-    hg("add", ".hgignore", ".hgsparse", "inside/target.txt", "outside/target.txt")
-    hg("commit", "-m", "add sparse symlink fixture", "-u", "gitignore-walk test")
-    hg("debugsparse", "--enable-profile", ".hgsparse")
+    repo.run("add", ".hgignore", ".hgsparse", "inside/target.txt", "outside/target.txt")
+    repo.run("commit", "-m", "add sparse symlink fixture", "-u", "gitignore-walk test")
+    repo.run("debugsparse", "--enable-profile", ".hgsparse")
 
     inside = root / "inside"
     external_target = tmp_path / "outside-target.txt"
@@ -1478,12 +1368,7 @@ def test_sparse_symlink_status_membership_stays_separate_from_regular_file_walk(
     except OSError as error:
         pytest.skip(f"filesystem cannot create Mercurial sparse symlink fixture: {error}")
 
-    native_status = hg("status", "--all", "--unknown", "--ignored", "-0").stdout
-    native_records = {
-        record[2:].decode(errors="surrogateescape").replace("\\", "/"): record[:1].decode("ascii")
-        for record in native_status.split(b"\0")
-        if record and len(record) >= 3 and record[1:2] == b" "
-    }
+    native_records = repo.status()
     assert native_records == {
         ".hgignore": "C",
         ".hgsparse": "C",
@@ -1494,7 +1379,7 @@ def test_sparse_symlink_status_membership_stays_separate_from_regular_file_walk(
     }
 
     selection = MercurialPolicyConfig(membership_aware=True).select(
-        root, runtime=PolicyRuntime(environment=environment)
+        root, runtime=PolicyRuntime(environment=repo.environment)
     )
     assert isinstance(selection, MercurialPolicySelection)
     policy = selection.policy
@@ -1519,55 +1404,23 @@ def test_sparse_add_expands_membership_for_an_out_of_profile_path(
     tmp_path: Path, topdown: bool
 ) -> None:
     """Match native membership when ``hg add -s`` adds into an excluded sparse subtree."""
-    root = tmp_path / "repo"
-    root.mkdir()
-    home = tmp_path / "home"
-    home.mkdir()
-    hgrc = tmp_path / "hgrc"
-    hgrc.write_text("[extensions]\nsparse =\n", encoding="utf-8")
-    environment = os.environ.copy()
-    environment.update(
-        {"HOME": str(home), "USERPROFILE": str(home), "HGRCPATH": str(hgrc), "HGPLAIN": "1"}
-    )
-
-    def hg(*arguments: str) -> subprocess.CompletedProcess[bytes]:
-        result = subprocess.run(
-            [shutil.which("hg") or "hg", *arguments],
-            cwd=root,
-            env=environment,
-            capture_output=True,
-            check=False,
-            timeout=30,
-        )
-        assert result.returncode == 0, result.stderr.decode(errors="replace")
-        return result
-
-    def native_records() -> dict[str, str]:
-        native = hg("status", "--all", "--unknown", "--ignored", "-0").stdout
-        return {
-            record[2:].decode(errors="surrogateescape").replace("\\", "/"): record[:1].decode(
-                "ascii"
-            )
-            for record in native.split(b"\0")
-            if record and len(record) >= 3 and record[1:2] == b" "
-        }
-
-    hg("init")
+    repo = _HgRepo(tmp_path, sparse=True)
+    root = repo.root
     for relative in ("included/visible.txt", "deferred/old.txt"):
         path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(f"{relative}\n", encoding="utf-8")
     (root / ".hgsparse").write_text("[include]\nincluded/**\n", encoding="utf-8")
-    hg("add", ".hgsparse", "included/visible.txt", "deferred/old.txt")
-    hg("commit", "-m", "add sparse fixture", "-u", "gitignore-walk test")
-    initial_revision = hg("log", "-r", ".", "-T", "{node}").stdout.decode()
-    hg("debugsparse", "--enable-profile", ".hgsparse")
+    repo.run("add", ".hgsparse", "included/visible.txt", "deferred/old.txt")
+    repo.run("commit", "-m", "add sparse fixture", "-u", "gitignore-walk test")
+    initial_revision = repo.run("log", "-r", ".", "-T", "{node}").stdout.decode()
+    repo.run("debugsparse", "--enable-profile", ".hgsparse")
 
-    before_records = native_records()
+    before_records = repo.status()
     assert before_records == {".hgsparse": "C", "included/visible.txt": "C"}
     assert not (root / "deferred/old.txt").exists()
     selection = MercurialPolicyConfig(membership_aware=True).select(
-        root, runtime=PolicyRuntime(environment=environment)
+        root, runtime=PolicyRuntime(environment=repo.environment)
     )
     assert isinstance(selection, MercurialPolicySelection)
     policy = selection.policy
@@ -1577,9 +1430,9 @@ def test_sparse_add_expands_membership_for_an_out_of_profile_path(
     new_file = root / "deferred" / "new.txt"
     new_file.parent.mkdir(parents=True)
     new_file.write_text("new file outside sparse profile\n", encoding="utf-8")
-    hg("add", "-s", "deferred/new.txt")
+    repo.run("add", "-s", "deferred/new.txt")
 
-    added_records = native_records()
+    added_records = repo.status()
     assert added_records == {
         ".hgsparse": "C",
         "deferred/new.txt": "A",
@@ -1589,25 +1442,16 @@ def test_sparse_add_expands_membership_for_an_out_of_profile_path(
     assert (root / "deferred/old.txt").exists()
     assert policy.explain("deferred/old.txt").membership == "versioned"
     assert policy.explain("deferred/new.txt").membership == "versioned"
-    included_walk = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="included", topdown=topdown)
-    }
-    ignored_walk = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="ignored", topdown=topdown)
-    }
-    all_walk = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="all", topdown=topdown)
-    }
+    included_walk = _walked(walker, "included", topdown=topdown)
+    ignored_walk = _walked(walker, "ignored", topdown=topdown)
+    all_walk = _walked(walker, "all", topdown=topdown)
     assert included_walk == set(added_records)
     assert ignored_walk == set()
     assert all_walk == set(added_records)
 
-    hg("commit", "-m", "add file outside sparse profile", "-u", "gitignore-walk test")
-    added_revision = hg("log", "-r", ".", "-T", "{node}").stdout.decode()
-    committed_records = native_records()
+    repo.run("commit", "-m", "add file outside sparse profile", "-u", "gitignore-walk test")
+    added_revision = repo.run("log", "-r", ".", "-T", "{node}").stdout.decode()
+    committed_records = repo.status()
     assert committed_records == {
         ".hgsparse": "C",
         "deferred/new.txt": "C",
@@ -1615,14 +1459,11 @@ def test_sparse_add_expands_membership_for_an_out_of_profile_path(
         "included/visible.txt": "C",
     }
     assert policy.explain("deferred/new.txt").membership == "versioned"
-    committed_walk = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="all", topdown=topdown)
-    }
+    committed_walk = _walked(walker, "all", topdown=topdown)
     assert committed_walk == set(committed_records)
 
-    hg("update", "--clean", "-r", initial_revision)
-    rewound_records = native_records()
+    repo.run("update", "--clean", "-r", initial_revision)
+    rewound_records = repo.status()
     assert rewound_records == {
         ".hgsparse": "C",
         "deferred/old.txt": "C",
@@ -1630,21 +1471,15 @@ def test_sparse_add_expands_membership_for_an_out_of_profile_path(
     }
     assert not new_file.exists()
     assert policy.explain("deferred/new.txt").membership is None
-    rewound_walk = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="all", topdown=topdown)
-    }
+    rewound_walk = _walked(walker, "all", topdown=topdown)
     assert rewound_walk == set(rewound_records)
 
-    hg("update", "--clean", "-r", added_revision)
-    restored_records = native_records()
+    repo.run("update", "--clean", "-r", added_revision)
+    restored_records = repo.status()
     assert restored_records == committed_records
     assert new_file.exists()
     assert policy.explain("deferred/new.txt").membership == "versioned"
-    restored_walk = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="all", topdown=topdown)
-    }
+    restored_walk = _walked(walker, "all", topdown=topdown)
     assert restored_walk == set(restored_records)
 
 
@@ -1654,40 +1489,8 @@ def test_committed_sparse_profile_update_changes_native_walk_membership(
     tmp_path: Path, topdown: bool
 ) -> None:
     """Follow Mercurial membership as a committed sparse profile switches subtrees."""
-    root = tmp_path / "repo"
-    root.mkdir()
-    home = tmp_path / "home"
-    home.mkdir()
-    hgrc = tmp_path / "hgrc"
-    hgrc.write_text("[extensions]\nsparse =\n", encoding="utf-8")
-    environment = os.environ.copy()
-    environment.update(
-        {"HOME": str(home), "USERPROFILE": str(home), "HGRCPATH": str(hgrc), "HGPLAIN": "1"}
-    )
-
-    def hg(*arguments: str) -> subprocess.CompletedProcess[bytes]:
-        result = subprocess.run(
-            [shutil.which("hg") or "hg", *arguments],
-            cwd=root,
-            env=environment,
-            capture_output=True,
-            check=False,
-            timeout=30,
-        )
-        assert result.returncode == 0, result.stderr.decode(errors="replace")
-        return result
-
-    def native_records() -> dict[str, str]:
-        native = hg("status", "--all", "--unknown", "--ignored", "-0").stdout
-        return {
-            record[2:].decode(errors="surrogateescape").replace("\\", "/"): record[:1].decode(
-                "ascii"
-            )
-            for record in native.split(b"\0")
-            if record and len(record) >= 3 and record[1:2] == b" "
-        }
-
-    hg("init")
+    repo = _HgRepo(tmp_path, sparse=True)
+    root = repo.root
     for relative in ("one/a.tmp", "two/b.tmp", "two/excluded.tmp"):
         path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -1698,8 +1501,8 @@ def test_committed_sparse_profile_update_changes_native_walk_membership(
     )
     sparse_profile = root / ".hgsparse"
     sparse_profile.write_text("[include]\none/**\ntwo/**\n[exclude]\ntwo/**\n", encoding="utf-8")
-    hg("add", ".hgignore", ".hgsparse", "one/a.tmp", "two/b.tmp", "two/excluded.tmp")
-    hg("commit", "-m", "add sparse profile fixture", "-u", "gitignore-walk test")
+    repo.run("add", ".hgignore", ".hgsparse", "one/a.tmp", "two/b.tmp", "two/excluded.tmp")
+    repo.run("commit", "-m", "add sparse profile fixture", "-u", "gitignore-walk test")
     for relative in (
         "one/ignored.tmp",
         "one/untracked.txt",
@@ -1707,9 +1510,9 @@ def test_committed_sparse_profile_update_changes_native_walk_membership(
         "two/untracked.txt",
     ):
         (root / relative).write_text(f"{relative}\n", encoding="utf-8")
-    hg("debugsparse", "--enable-profile", ".hgsparse")
+    repo.run("debugsparse", "--enable-profile", ".hgsparse")
 
-    initial_records = native_records()
+    initial_records = repo.status()
     assert initial_records == {
         ".hgignore": "C",
         ".hgsparse": "C",
@@ -1722,7 +1525,7 @@ def test_committed_sparse_profile_update_changes_native_walk_membership(
     assert not (root / "two/excluded.tmp").exists()
 
     selection = MercurialPolicyConfig(membership_aware=True).select(
-        root, runtime=PolicyRuntime(environment=environment)
+        root, runtime=PolicyRuntime(environment=repo.environment)
     )
     assert isinstance(selection, MercurialPolicySelection)
     policy = selection.policy
@@ -1730,18 +1533,9 @@ def test_committed_sparse_profile_update_changes_native_walk_membership(
     missing_decision = policy.explain("two/b.tmp")
     assert missing_decision.ignored
     assert missing_decision.membership is None
-    initial_included_walk = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="included", topdown=topdown)
-    }
-    initial_ignored_walk = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="ignored", topdown=topdown)
-    }
-    initial_all_walk = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="all", topdown=topdown)
-    }
+    initial_included_walk = _walked(walker, "included", topdown=topdown)
+    initial_ignored_walk = _walked(walker, "ignored", topdown=topdown)
+    initial_all_walk = _walked(walker, "all", topdown=topdown)
     assert initial_included_walk == {
         ".hgignore",
         ".hgsparse",
@@ -1755,9 +1549,9 @@ def test_committed_sparse_profile_update_changes_native_walk_membership(
     assert policy.explain("two/untracked.txt").membership is None
 
     sparse_profile.write_text("[include]\ntwo/**\n[exclude]\ntwo/excluded.tmp\n", encoding="utf-8")
-    hg("commit", "-m", "switch sparse profile", "-u", "gitignore-walk test")
+    repo.run("commit", "-m", "switch sparse profile", "-u", "gitignore-walk test")
 
-    updated_records = native_records()
+    updated_records = repo.status()
     assert updated_records == {
         ".hgignore": "C",
         ".hgsparse": "C",
@@ -1774,18 +1568,9 @@ def test_committed_sparse_profile_update_changes_native_walk_membership(
     excluded_decision = policy.explain("two/excluded.tmp")
     assert excluded_decision.ignored
     assert excluded_decision.membership is None
-    updated_included_walk = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="included", topdown=topdown)
-    }
-    updated_ignored_walk = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="ignored", topdown=topdown)
-    }
-    updated_all_walk = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="all", topdown=topdown)
-    }
+    updated_included_walk = _walked(walker, "included", topdown=topdown)
+    updated_ignored_walk = _walked(walker, "ignored", topdown=topdown)
+    updated_all_walk = _walked(walker, "all", topdown=topdown)
     assert updated_included_walk == {
         ".hgignore",
         ".hgsparse",
@@ -1798,8 +1583,8 @@ def test_committed_sparse_profile_update_changes_native_walk_membership(
     assert policy.explain("two/ignored.tmp").membership == "unversioned"
     assert policy.explain("one/untracked.txt").membership is None
 
-    hg("debugsparse", "--disable-profile", ".hgsparse")
-    restored_records = native_records()
+    repo.run("debugsparse", "--disable-profile", ".hgsparse")
+    restored_records = repo.status()
     assert restored_records == {
         ".hgignore": "C",
         ".hgsparse": "C",
@@ -1813,18 +1598,9 @@ def test_committed_sparse_profile_update_changes_native_walk_membership(
     }
     assert policy.explain("one/a.tmp").membership == "versioned"
     assert policy.explain("two/excluded.tmp").membership == "versioned"
-    restored_included_walk = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="included", topdown=topdown)
-    }
-    restored_ignored_walk = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="ignored", topdown=topdown)
-    }
-    restored_all_walk = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="all", topdown=topdown)
-    }
+    restored_included_walk = _walked(walker, "included", topdown=topdown)
+    restored_ignored_walk = _walked(walker, "ignored", topdown=topdown)
+    restored_all_walk = _walked(walker, "all", topdown=topdown)
     assert restored_included_walk == {
         ".hgignore",
         ".hgsparse",
@@ -1844,30 +1620,8 @@ def test_sparse_profile_source_omitted_from_status_stays_membership_unknown(
     tmp_path: Path, topdown: bool
 ) -> None:
     """Do not infer status membership for a tracked sparse-profile include omitted on disk."""
-    root = tmp_path / "repo"
-    root.mkdir()
-    home = tmp_path / "home"
-    home.mkdir()
-    hgrc = tmp_path / "hgrc"
-    hgrc.write_text("[extensions]\nsparse =\n", encoding="utf-8")
-    environment = os.environ.copy()
-    environment.update(
-        {"HOME": str(home), "USERPROFILE": str(home), "HGRCPATH": str(hgrc), "HGPLAIN": "1"}
-    )
-
-    def hg(*arguments: str) -> subprocess.CompletedProcess[bytes]:
-        result = subprocess.run(
-            [shutil.which("hg") or "hg", *arguments],
-            cwd=root,
-            env=environment,
-            capture_output=True,
-            check=False,
-            timeout=30,
-        )
-        assert result.returncode == 0, result.stderr.decode(errors="replace")
-        return result
-
-    hg("init")
+    repo = _HgRepo(tmp_path, sparse=True)
+    root = repo.root
     (root / ".hgignore").write_text("syntax: glob\n*.tmp\n", encoding="utf-8")
     (root / ".hgsparse").write_text("%include shared.sparse\n", encoding="utf-8")
     (root / "shared.sparse").write_text("[include]\napp/**\n", encoding="utf-8")
@@ -1875,7 +1629,7 @@ def test_sparse_profile_source_omitted_from_status_stays_membership_unknown(
         path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(f"{relative}\n", encoding="utf-8")
-    hg(
+    repo.run(
         "add",
         ".hgignore",
         ".hgsparse",
@@ -1883,22 +1637,17 @@ def test_sparse_profile_source_omitted_from_status_stays_membership_unknown(
         "app/visible.txt",
         "hidden/unavailable.txt",
     )
-    hg("commit", "-m", "add sparse profile include fixture", "-u", "gitignore-walk test")
-    hg("debugsparse", "--enable-profile", ".hgsparse")
+    repo.run("commit", "-m", "add sparse profile include fixture", "-u", "gitignore-walk test")
+    repo.run("debugsparse", "--enable-profile", ".hgsparse")
 
     assert (root / "app/visible.txt").exists()
     assert not (root / "hidden/unavailable.txt").exists()
     assert not (root / "shared.sparse").exists()
-    native_status = hg("status", "--all", "--unknown", "--ignored", "-0").stdout
-    native_paths = {
-        record[2:].decode(errors="surrogateescape").replace("\\", "/")
-        for record in native_status.split(b"\0")
-        if record and len(record) >= 3 and record[1:2] == b" "
-    }
+    native_paths = set(repo.status())
     assert native_paths == {".hgignore", ".hgsparse", "app/visible.txt"}
 
     selection = MercurialPolicyConfig(membership_aware=True).select(
-        root, runtime=PolicyRuntime(environment=environment)
+        root, runtime=PolicyRuntime(environment=repo.environment)
     )
     assert isinstance(selection, MercurialPolicySelection)
     policy = selection.policy
@@ -1908,10 +1657,7 @@ def test_sparse_profile_source_omitted_from_status_stays_membership_unknown(
     assert policy.explain("app/visible.txt").membership == "versioned"
 
     walker = IgnoreWalker(policy)
-    walked = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="all", topdown=topdown)
-    }
+    walked = _walked(walker, "all", topdown=topdown)
     assert walked == native_paths
 
 
@@ -1923,44 +1669,17 @@ def test_ignored_fifo_matches_policy_but_is_not_a_native_walk_file(
     tmp_path: Path, topdown: bool
 ) -> None:
     """Keep ignore matching separate from Mercurial's regular-file walk results."""
-    root = tmp_path / "repo"
-    root.mkdir()
-    home = tmp_path / "home"
-    home.mkdir()
-    hgrc = tmp_path / "hgrc"
-    hgrc.write_text("", encoding="utf-8")
-    environment = os.environ.copy()
-    environment.update(
-        {"HOME": str(home), "USERPROFILE": str(home), "HGRCPATH": str(hgrc), "HGPLAIN": "1"}
-    )
-
-    def hg(*arguments: str) -> subprocess.CompletedProcess[bytes]:
-        result = subprocess.run(
-            [shutil.which("hg") or "hg", *arguments],
-            cwd=root,
-            env=environment,
-            capture_output=True,
-            check=False,
-            timeout=30,
-        )
-        assert result.returncode == 0, result.stderr.decode(errors="replace")
-        return result
-
-    hg("init")
+    repo = _HgRepo(tmp_path)
+    root = repo.root
     (root / ".hgignore").write_text("syntax: glob\npipe.tmp\n", encoding="utf-8")
     os.mkfifo(root / "pipe.tmp")
 
-    native_status = hg("status", "--all", "--unknown", "--ignored", "-0").stdout
-    native_paths = {
-        record[2:].decode(errors="surrogateescape").replace("\\", "/")
-        for record in native_status.split(b"\0")
-        if record and len(record) >= 3 and record[1:2] == b" "
-    }
+    native_paths = set(repo.status())
     assert native_paths == {".hgignore"}
-    assert hg("status", "--ignored", "-0").stdout == b""
+    assert repo.run("status", "--ignored", "-0").stdout == b""
 
     selection = MercurialPolicyConfig(membership_aware=True).select(
-        root, runtime=PolicyRuntime(environment=environment)
+        root, runtime=PolicyRuntime(environment=repo.environment)
     )
     assert isinstance(selection, MercurialPolicySelection)
     policy = selection.policy
@@ -1969,18 +1688,9 @@ def test_ignored_fifo_matches_policy_but_is_not_a_native_walk_file(
     assert decision.membership is None
 
     walker = IgnoreWalker(policy)
-    included = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="included", topdown=topdown)
-    }
-    ignored = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="ignored", topdown=topdown)
-    }
-    all_files = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="all", topdown=topdown)
-    }
+    included = _walked(walker, "included", topdown=topdown)
+    ignored = _walked(walker, "ignored", topdown=topdown)
+    all_files = _walked(walker, "all", topdown=topdown)
     assert included == native_paths
     assert ignored == set()
     assert all_files == native_paths
@@ -1995,50 +1705,18 @@ def test_ignored_unix_socket_matches_policy_but_is_not_a_native_walk_file(topdow
     # AF_UNIX path length is limited on macOS, so keep this test's checkout root shallow.
     with tempfile.TemporaryDirectory(prefix="hgw-", dir="/tmp") as temporary_directory:
         base = Path(temporary_directory).resolve()
-        root = base / "repo"
-        root.mkdir()
-        home = base / "home"
-        home.mkdir()
-        hgrc = base / "hgrc"
-        hgrc.write_text("", encoding="utf-8")
-        environment = os.environ.copy()
-        environment.update(
-            {
-                "HOME": str(home),
-                "USERPROFILE": str(home),
-                "HGRCPATH": str(hgrc),
-                "HGPLAIN": "1",
-            }
-        )
-
-        def hg(*arguments: str) -> subprocess.CompletedProcess[bytes]:
-            result = subprocess.run(
-                [shutil.which("hg") or "hg", *arguments],
-                cwd=root,
-                env=environment,
-                capture_output=True,
-                check=False,
-                timeout=30,
-            )
-            assert result.returncode == 0, result.stderr.decode(errors="replace")
-            return result
-
-        hg("init")
+        repo = _HgRepo(base)
+        root = repo.root
         (root / ".hgignore").write_text("syntax: glob\nspecial.sock\n", encoding="utf-8")
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
             listener.bind(str(root / "special.sock"))
 
-            native_status = hg("status", "--all", "--unknown", "--ignored", "-0").stdout
-            native_paths = {
-                record[2:].decode(errors="surrogateescape").replace("\\", "/")
-                for record in native_status.split(b"\0")
-                if record and len(record) >= 3 and record[1:2] == b" "
-            }
+            native_paths = set(repo.status())
             assert native_paths == {".hgignore"}
-            assert hg("status", "--ignored", "-0").stdout == b""
+            assert repo.run("status", "--ignored", "-0").stdout == b""
 
             selection = MercurialPolicyConfig(membership_aware=True).select(
-                root, runtime=PolicyRuntime(environment=environment)
+                root, runtime=PolicyRuntime(environment=repo.environment)
             )
             assert isinstance(selection, MercurialPolicySelection)
             policy = selection.policy
@@ -2047,10 +1725,7 @@ def test_ignored_unix_socket_matches_policy_but_is_not_a_native_walk_file(topdow
             assert decision.membership is None
 
             walker = IgnoreWalker(policy)
-            walked = {
-                path.relative_to(root).as_posix()
-                for path in walker.iter_files(selection="all", topdown=topdown)
-            }
+            walked = _walked(walker, "all", topdown=topdown)
             assert walked == native_paths
 
 
@@ -2063,60 +1738,33 @@ def test_sparse_special_files_match_but_stay_out_of_native_file_walks(topdown: b
     """Keep sparse-profile FIFO/socket matches out of native regular-file walks."""
     with tempfile.TemporaryDirectory(prefix="hgs-", dir="/tmp") as temporary_directory:
         base = Path(temporary_directory).resolve()
-        root = base / "repo"
-        root.mkdir()
-        home = base / "home"
-        home.mkdir()
-        hgrc = base / "hgrc"
-        hgrc.write_text("[extensions]\nsparse =\n", encoding="utf-8")
-        environment = os.environ.copy()
-        environment.update(
-            {"HOME": str(home), "USERPROFILE": str(home), "HGRCPATH": str(hgrc), "HGPLAIN": "1"}
-        )
-
-        def hg(*arguments: str) -> subprocess.CompletedProcess[bytes]:
-            result = subprocess.run(
-                [shutil.which("hg") or "hg", *arguments],
-                cwd=root,
-                env=environment,
-                capture_output=True,
-                check=False,
-                timeout=30,
-            )
-            assert result.returncode == 0, result.stderr.decode(errors="replace")
-            return result
-
-        hg("init")
+        repo = _HgRepo(base, sparse=True)
+        root = repo.root
         (root / ".hgignore").write_text("syntax: glob\n*.tmp\n*.sock\n", encoding="utf-8")
         (root / ".hgsparse").write_text("[include]\nactive/**\n", encoding="utf-8")
         active = root / "active"
         active.mkdir()
         (active / "visible.txt").write_text("versioned regular file\n", encoding="utf-8")
         (active / "tracked.tmp").write_text("ignored but versioned\n", encoding="utf-8")
-        hg("add", ".hgignore", ".hgsparse", "active/visible.txt", "active/tracked.tmp")
-        hg("commit", "-m", "add sparse special-file fixture", "-u", "gitignore-walk test")
-        hg("debugsparse", "--enable-profile", ".hgsparse")
+        repo.run("add", ".hgignore", ".hgsparse", "active/visible.txt", "active/tracked.tmp")
+        repo.run("commit", "-m", "add sparse special-file fixture", "-u", "gitignore-walk test")
+        repo.run("debugsparse", "--enable-profile", ".hgsparse")
 
         try:
             os.mkfifo(active / "pipe.tmp")
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
                 listener.bind(str(active / "service.sock"))
-                native_status = hg("status", "--all", "--unknown", "--ignored", "-0").stdout
-                native_paths = {
-                    record[2:].decode(errors="surrogateescape").replace("\\", "/")
-                    for record in native_status.split(b"\0")
-                    if record and len(record) >= 3 and record[1:2] == b" "
-                }
+                native_paths = set(repo.status())
                 assert native_paths == {
                     ".hgignore",
                     ".hgsparse",
                     "active/tracked.tmp",
                     "active/visible.txt",
                 }
-                assert hg("status", "--ignored", "-0").stdout == b""
+                assert repo.run("status", "--ignored", "-0").stdout == b""
 
                 selection = MercurialPolicyConfig(membership_aware=True).select(
-                    root, runtime=PolicyRuntime(environment=environment)
+                    root, runtime=PolicyRuntime(environment=repo.environment)
                 )
                 assert isinstance(selection, MercurialPolicySelection)
                 policy = selection.policy

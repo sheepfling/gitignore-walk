@@ -14,7 +14,7 @@ from typing import Any, Literal
 
 import pytest
 
-from gitignore_walk import IgnoreWalker
+from gitignore_walk import IgnoreWalker, WalkSelection
 from gitignore_walk.subversion import SubversionIgnorePolicy
 from tests.oracles.cases import ORACLES
 
@@ -45,6 +45,23 @@ PATH_ROUND_TRIP_CASE = next(
 FILE_EXTERNAL_CASE = next(
     case for case in CASES if case["id"] == "svn.file-external-is-not-a-directory-boundary"
 )
+
+
+def _walked(walker: IgnoreWalker, selection: WalkSelection, *, topdown: bool = True) -> set[str]:
+    return {
+        path.relative_to(walker.root).as_posix()
+        for path in walker.iter_files(selection=selection, topdown=topdown)
+        if ".svn" not in path.relative_to(walker.root).parts
+    }
+
+
+def _ignored_paths(document: ET.Element) -> set[str]:
+    return {
+        entry.attrib["path"].replace("\\", "/")
+        for entry in document.findall(".//entry")
+        if (status := entry.find("wc-status")) is not None
+        and status.attrib.get("item") == "ignored"
+    }
 
 
 def _run_svn(
@@ -349,12 +366,7 @@ def test_subversion_policy_matches_native_status(tmp_path: Path, case: dict[str,
         environment=environment,
     )
     document = ET.fromstring(native.stdout)
-    native_ignored = {
-        entry.attrib["path"].replace("\\", "/")
-        for entry in document.findall(".//entry")
-        if (status := entry.find("wc-status")) is not None
-        and status.attrib.get("item") == "ignored"
-    }
+    native_ignored = _ignored_paths(document)
     fixture_paths = set(case["setup"]["unversioned_files"])
     expected = set(case["expected_ignored_paths"])
 
@@ -371,16 +383,8 @@ def test_subversion_walk_scopes_inherited_rules_to_switched_subtree(
     policy = SubversionIgnorePolicy(root, config_dir=config_dir, environment=environment)
     walker = IgnoreWalker(policy)
 
-    ignored = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="ignored", topdown=topdown)
-        if ".svn" not in path.relative_to(root).parts
-    }
-    included = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="included", topdown=topdown)
-        if ".svn" not in path.relative_to(root).parts
-    }
+    ignored = _walked(walker, "ignored", topdown=topdown)
+    included = _walked(walker, "included", topdown=topdown)
 
     assert ignored == {"pkg/ignored.branchtmp"}
     assert included == {"outside.branchtmp", "pkg/base.txt"}
@@ -428,16 +432,8 @@ def test_subversion_collapsed_unversioned_directory_keeps_child_membership_unkno
     assert child.membership is None
 
     walker = IgnoreWalker(policy)
-    ignored = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="ignored", topdown=topdown)
-        if ".svn" not in path.relative_to(root).parts
-    }
-    included = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="included", topdown=topdown)
-        if ".svn" not in path.relative_to(root).parts
-    }
+    ignored = _walked(walker, "ignored", topdown=topdown)
+    included = _walked(walker, "included", topdown=topdown)
     assert ignored == {"cache/a.tmp"}
     assert included == {"cache/visible.txt"}
 
@@ -487,16 +483,8 @@ def test_subversion_ignored_directory_keeps_descendant_rules_and_membership_dist
     assert child.membership is None
 
     walker = IgnoreWalker(policy)
-    ignored = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="ignored", topdown=topdown)
-        if ".svn" not in path.relative_to(root).parts
-    }
-    included = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="included", topdown=topdown)
-        if ".svn" not in path.relative_to(root).parts
-    }
+    ignored = _walked(walker, "ignored", topdown=topdown)
+    included = _walked(walker, "included", topdown=topdown)
     assert ignored == {"cache/a.tmp", "cache/nested/b.txt"}
     assert included == {"visible.txt"}
 
@@ -521,16 +509,8 @@ def test_subversion_versioned_directory_keeps_matching_rules_separate_from_membe
     assert not unversioned.ignored and unversioned.membership == "unversioned"
 
     walker = IgnoreWalker(policy)
-    ignored = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="ignored", topdown=topdown)
-        if ".svn" not in path.relative_to(root).parts
-    }
-    included = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="included", topdown=topdown)
-        if ".svn" not in path.relative_to(root).parts
-    }
+    ignored = _walked(walker, "ignored", topdown=topdown)
+    included = _walked(walker, "included", topdown=topdown)
     assert ignored == set()
     assert included == {"cache/new.tmp", "cache/tracked.tmp", "visible.txt"}
 
@@ -838,16 +818,8 @@ def test_subversion_deleted_directory_keeps_descendant_membership(tmp_path: Path
     assert policy.explain("cache/new.tmp").membership == "unversioned"
 
     walker = IgnoreWalker(policy)
-    ignored = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="ignored")
-        if ".svn" not in path.relative_to(root).parts
-    }
-    included = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="included")
-        if ".svn" not in path.relative_to(root).parts
-    }
+    ignored = _walked(walker, "ignored")
+    included = _walked(walker, "included")
     assert ignored == set()
     assert included == {"cache/new.tmp", "cache/tracked.tmp", "visible.txt"}
 
@@ -1046,12 +1018,7 @@ def test_subversion_builtin_global_ignores_match_native_status(tmp_path: Path) -
         environment=environment,
     )
     document = ET.fromstring(native.stdout)
-    native_ignored = {
-        entry.attrib["path"].replace("\\", "/")
-        for entry in document.findall(".//entry")
-        if (status := entry.find("wc-status")) is not None
-        and status.attrib.get("item") == "ignored"
-    }
+    native_ignored = _ignored_paths(document)
     native_ignored_probes = {
         relative for relative in native_ignored if relative in probes or relative == "__pycache__"
     }
@@ -1096,12 +1063,7 @@ def test_sparse_empty_directory_keeps_its_native_ignore_property(
         environment=environment,
     )
     document = ET.fromstring(native.stdout)
-    native_ignored = {
-        entry.attrib["path"].replace("\\", "/")
-        for entry in document.findall(".//entry")
-        if (status := entry.find("wc-status")) is not None
-        and status.attrib.get("item") == "ignored"
-    }
+    native_ignored = _ignored_paths(document)
     native_membership = _run_svn(
         [
             svn,
@@ -1131,11 +1093,7 @@ def test_sparse_empty_directory_keeps_its_native_ignore_property(
         for path in walker.iter_files(selection="ignored", topdown=topdown)
         if path.is_file() and path.relative_to(root).parts[0] != ".svn"
     }
-    membership_walk_files = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="all", topdown=topdown)
-        if ".svn" not in path.relative_to(root).parts
-    }
+    membership_walk_files = _walked(walker, "all", topdown=topdown)
     subtree_root = root / "pkg"
     subtree_policy = SubversionIgnorePolicy(
         subtree_root,
@@ -1218,21 +1176,9 @@ def test_sparse_immediates_retains_properties_on_depth_empty_child_directories(
     assert not collapsed_child.ignored
 
     walker = IgnoreWalker(policy)
-    all_files = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="all")
-        if ".svn" not in path.relative_to(root).parts
-    }
-    included_files = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="included")
-        if ".svn" not in path.relative_to(root).parts
-    }
-    ignored_files = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="ignored")
-        if ".svn" not in path.relative_to(root).parts
-    }
+    all_files = _walked(walker, "all")
+    included_files = _walked(walker, "included")
+    ignored_files = _walked(walker, "ignored")
     assert all_files == {
         "pkg/nested/deeper/deep.tmp",
         "pkg/nested/loose.tmp",
@@ -1301,21 +1247,9 @@ def test_sparse_files_depth_collapses_unversioned_directory_but_keeps_walking(
     assert not omitted_child.ignored
 
     walker = IgnoreWalker(policy)
-    all_files = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="all")
-        if ".svn" not in path.relative_to(root).parts
-    }
-    included_files = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="included")
-        if ".svn" not in path.relative_to(root).parts
-    }
-    ignored_files = {
-        path.relative_to(root).as_posix()
-        for path in walker.iter_files(selection="ignored")
-        if ".svn" not in path.relative_to(root).parts
-    }
+    all_files = _walked(walker, "all")
+    included_files = _walked(walker, "included")
+    ignored_files = _walked(walker, "ignored")
     assert all_files == {
         "pkg/loose.tmp",
         "pkg/nested/deep.tmp",
@@ -1347,12 +1281,7 @@ def test_sparse_excluded_directory_is_a_walk_barrier_and_reports_incomplete_rule
     native_paths = {
         entry.attrib["path"].replace("\\", "/") for entry in document.findall(".//entry")
     }
-    native_ignored = {
-        entry.attrib["path"].replace("\\", "/")
-        for entry in document.findall(".//entry")
-        if (status := entry.find("wc-status")) is not None
-        and status.attrib.get("item") == "ignored"
-    }
+    native_ignored = _ignored_paths(document)
     sparse_decision = policy.explain("pkg/loose.tmp")
     sparse_trace = policy.trace("pkg/loose.tmp")
     walked_user_files = {
@@ -1432,12 +1361,7 @@ def test_subversion_ambient_user_config_is_discovered_and_matches_native_status(
         environment=environment,
     )
     document = ET.fromstring(native.stdout)
-    native_ignored = {
-        entry.attrib["path"].replace("\\", "/")
-        for entry in document.findall(".//entry")
-        if (status := entry.find("wc-status")) is not None
-        and status.attrib.get("item") == "ignored"
-    }
+    native_ignored = _ignored_paths(document)
 
     assert trace.decision.ignored
     assert trace.decision.discovery_complete
@@ -1476,12 +1400,7 @@ def test_subversion_explicit_config_dir_replaces_ambient_user_config(
         environment=environment,
     )
     document = ET.fromstring(native.stdout)
-    native_ignored = {
-        entry.attrib["path"].replace("\\", "/")
-        for entry in document.findall(".//entry")
-        if (status := entry.find("wc-status")) is not None
-        and status.attrib.get("item") == "ignored"
-    }
+    native_ignored = _ignored_paths(document)
 
     assert policy.is_ignored("explicit.explicit-hide")
     assert not policy.is_ignored("ambient.ambient-hide")

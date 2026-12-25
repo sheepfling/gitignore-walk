@@ -35,6 +35,62 @@ def _git_config_path(path: Path) -> str:
     return path.as_posix()
 
 
+def _init_sapling(executable: str, mode: str, root: Path, environment: Mapping[str, str]) -> None:
+    if mode == "git":
+        _require_success(
+            _run(["git", "init", "-q", str(root)], cwd=root, environment=environment),
+            "git init",
+        )
+        _set_oracle_branch(root, environment)
+        _set_oracle_remote(root, environment)
+    else:
+        _require_success(
+            _run([executable, "init", str(root)], cwd=root, environment=environment), "sl init"
+        )
+
+
+def _init_jj(executable: str, mode: str, root: Path, environment: Mapping[str, str]) -> None:
+    command = [executable, "git", "init"]
+    if mode == "noncolocated":
+        command.append("--no-colocate")
+    command.append(str(root))
+    _require_success(_run(command, cwd=root, environment=environment), "jj git init")
+    _set_oracle_branch(root, environment)
+    _set_oracle_remote_jj(executable, root, environment)
+
+
+def _prepare_jj_home(home: Path) -> None:
+    config_dir = home / ".config" / "jj"
+    config_dir.mkdir(parents=True)
+    (config_dir / "config.toml").write_text(
+        '[user]\nname = "Oracle"\nemail = "oracle@example.invalid"\n', encoding="utf-8"
+    )
+
+
+def _probe_environment(home: Path, *, sapling: bool, isolate_git: bool = False) -> dict[str, str]:
+    environment = {
+        key: value
+        for key, value in os.environ.items()
+        if not isolate_git
+        or (
+            not key.startswith("GIT_CONFIG_")
+            and key not in {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"}
+        )
+    }
+    environment.update(
+        {
+            "HOME": str(home),
+            "USERPROFILE": str(home),
+            "XDG_CONFIG_HOME": str(home / ".config"),
+            "PAGER": "cat",
+            "GIT_CONFIG_NOSYSTEM": "1",
+        }
+    )
+    if sapling:
+        environment.update(SL_USER="Oracle <oracle@example.invalid>", HGPLAIN="1")
+    return environment
+
+
 def _capture_sapling(
     executable: str,
     mode: str,
@@ -49,27 +105,8 @@ def _capture_sapling(
         _prepare_sapling_oracle_home(home)
         root = base / "workspace"
         root.mkdir()
-        environment = {
-            **os.environ,
-            "HOME": str(home),
-            "USERPROFILE": str(home),
-            "XDG_CONFIG_HOME": str(home / ".config"),
-            "SL_USER": "Oracle <oracle@example.invalid>",
-            "PAGER": "cat",
-            "HGPLAIN": "1",
-            "GIT_CONFIG_NOSYSTEM": "1",
-        }
-        if mode == "git":
-            _require_success(
-                _run(["git", "init", "-q", str(root)], cwd=root, environment=environment),
-                "git init",
-            )
-            _set_oracle_branch(root, environment)
-            _set_oracle_remote(root, environment)
-        else:
-            _require_success(
-                _run([executable, "init", str(root)], cwd=root, environment=environment), "sl init"
-            )
+        environment = _probe_environment(home, sapling=True)
+        _init_sapling(executable, mode, root, environment)
         _write_files(root, fixture["probe_files"])
         _write_source_probes(root, home, fixture)
         status = _run([executable, "status", "-iu", "--print0"], cwd=root, environment=environment)
@@ -123,8 +160,12 @@ def _capture_sapling(
         conditional_gitdir_override = _capture_conditional_gitdir_override(
             executable, "sapling", mode, root, home, environment, fixture
         )
-        environment_global = _capture_environment_global_sapling(executable, mode, fixture)
-        environment_count = _capture_environment_count_sapling(executable, mode, fixture)
+        environment_global = _capture_environment(
+            "sapling", executable, mode, fixture, source="global"
+        )
+        environment_count = _capture_environment(
+            "sapling", executable, mode, fixture, source="count"
+        )
         symlinked_gitignore = _capture_symlinked_gitignore_sapling(executable, mode, fixture)
         return {
             "id": f"sapling.{mode}-mode",
@@ -165,30 +206,11 @@ def _capture_jj(
     with tempfile.TemporaryDirectory(prefix=f"gitignore-walk-jj-{mode}-") as temporary:
         base = Path(temporary)
         home = base / "home"
-        home.mkdir()
-        config_dir = home / ".config" / "jj"
-        config_dir.mkdir(parents=True)
-        (config_dir / "config.toml").write_text(
-            '[user]\nname = "Oracle"\nemail = "oracle@example.invalid"\n',
-            encoding="utf-8",
-        )
+        _prepare_jj_home(home)
         root = base / "workspace"
         root.mkdir()
-        environment = {
-            **os.environ,
-            "HOME": str(home),
-            "USERPROFILE": str(home),
-            "XDG_CONFIG_HOME": str(home / ".config"),
-            "PAGER": "cat",
-            "GIT_CONFIG_NOSYSTEM": "1",
-        }
-        command = [executable, "git", "init"]
-        if mode == "noncolocated":
-            command.append("--no-colocate")
-        command.append(str(root))
-        _require_success(_run(command, cwd=root, environment=environment), "jj git init")
-        _set_oracle_branch(root, environment)
-        _set_oracle_remote_jj(executable, root, environment)
+        environment = _probe_environment(home, sapling=False)
+        _init_jj(executable, mode, root, environment)
         _write_files(root, fixture["probe_files"])
         _write_source_probes(root, home, fixture)
         status = _run([executable, "status", "--no-pager"], cwd=root, environment=environment)
@@ -225,8 +247,8 @@ def _capture_jj(
         conditional_gitdir_override = _capture_conditional_gitdir_override(
             executable, "jujutsu", mode, root, home, environment, fixture
         )
-        environment_global = _capture_environment_global_jj(executable, mode, fixture)
-        environment_count = _capture_environment_count_jj(executable, mode, fixture)
+        environment_global = _capture_environment("jj", executable, mode, fixture, source="global")
+        environment_count = _capture_environment("jj", executable, mode, fixture, source="count")
         symlinked_gitignore = _capture_symlinked_gitignore_jj(
             executable,
             mode,
@@ -328,33 +350,6 @@ def _prepare_sapling_oracle_home(home: Path) -> None:
     (home / ".gitconfig").write_text("", encoding="utf-8")
 
 
-def _symlink_probe_environment(home: Path, *, sapling: bool) -> dict[str, str]:
-    """Isolate probe settings from ambient Git and Sapling workspace overrides."""
-    environment = {
-        key: value
-        for key, value in os.environ.items()
-        if not key.startswith("GIT_CONFIG_")
-        and key not in {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"}
-    }
-    environment.update(
-        {
-            "HOME": str(home),
-            "USERPROFILE": str(home),
-            "XDG_CONFIG_HOME": str(home / ".config"),
-            "PAGER": "cat",
-            "GIT_CONFIG_NOSYSTEM": "1",
-        }
-    )
-    if sapling:
-        environment.update(
-            {
-                "SL_USER": "Oracle <oracle@example.invalid>",
-                "HGPLAIN": "1",
-            }
-        )
-    return environment
-
-
 def _capture_symlinked_gitignore_sapling(
     executable: str, mode: str, fixture: Mapping[str, Any]
 ) -> dict[str, Any]:
@@ -366,19 +361,8 @@ def _capture_symlinked_gitignore_sapling(
         _prepare_sapling_oracle_home(home)
         root = base / "workspace"
         root.mkdir()
-        environment = _symlink_probe_environment(home, sapling=True)
-        if mode == "git":
-            _require_success(
-                _run(["git", "init", "-q", str(root)], cwd=root, environment=environment),
-                "git init symlink probe",
-            )
-            _set_oracle_branch(root, environment)
-            _set_oracle_remote(root, environment)
-        else:
-            _require_success(
-                _run([executable, "init", str(root)], cwd=root, environment=environment),
-                "sl init symlink probe",
-            )
+        environment = _probe_environment(home, sapling=True, isolate_git=True)
+        _init_sapling(executable, mode, root, environment)
         result = _symlink_result(root, home, fixture, mode_id)
         if result["native_status"] == "skipped":
             return result
@@ -407,22 +391,11 @@ def _capture_symlinked_gitignore_jj(
     with tempfile.TemporaryDirectory(prefix=f"gitignore-walk-symlink-{mode_id}-") as temporary:
         base = Path(temporary)
         home = base / "home"
-        config_dir = home / ".config" / "jj"
-        config_dir.mkdir(parents=True)
-        (config_dir / "config.toml").write_text(
-            '[user]\nname = "Oracle"\nemail = "oracle@example.invalid"\n',
-            encoding="utf-8",
-        )
+        _prepare_jj_home(home)
         root = base / "workspace"
         root.mkdir()
-        environment = _symlink_probe_environment(home, sapling=False)
-        command = [executable, "git", "init"]
-        if mode == "noncolocated":
-            command.append("--no-colocate")
-        command.append(str(root))
-        _require_success(_run(command, cwd=root, environment=environment), "jj git init")
-        _set_oracle_branch(root, environment)
-        _set_oracle_remote_jj(executable, root, environment)
+        environment = _probe_environment(home, sapling=False, isolate_git=True)
+        _init_jj(executable, mode, root, environment)
         result = _symlink_result(root, home, fixture, mode_id)
         if result["native_status"] == "skipped":
             return result
@@ -446,221 +419,74 @@ def _capture_symlinked_gitignore_jj(
         return result
 
 
-def _write_environment_global_probe(
-    root: Path, home: Path, fixture: Mapping[str, Any]
-) -> tuple[list[str], dict[str, str]]:
-    """Select an alternate global Git config path through the documented environment variable."""
-    ignore_file = home / "environment-global-ignore"
-    ignore_file.write_text(fixture["environment_global_ignore"], encoding="utf-8")
-    alternate_config = home / "alternate-gitconfig"
-    alternate_config.write_text(
-        f"[core]\n\texcludesFile = {_git_config_path(ignore_file)}\n", encoding="utf-8"
-    )
-    probe_environment = {
-        **os.environ,
-        "HOME": str(home),
-        "USERPROFILE": str(home),
-        "XDG_CONFIG_HOME": str(home / ".config"),
-        "PAGER": "cat",
-        "GIT_CONFIG_NOSYSTEM": "1",
-        "GIT_CONFIG_GLOBAL": str(alternate_config),
-        "HGPLAIN": "1",
-        "SL_USER": "Oracle <oracle@example.invalid>",
-    }
-    files: Mapping[str, str] = fixture["environment_global_probe_files"]
-    _write_files(root, files)
-    return sorted(files), probe_environment
-
-
-def _capture_environment_global_sapling(
+def _capture_environment(
+    client: Literal["sapling", "jj"],
     executable: str,
     mode: str,
     fixture: Mapping[str, Any],
+    *,
+    source: Literal["global", "count"],
 ) -> dict[str, Any]:
-    """Capture Sapling behavior for a non-default global Git config path."""
-    with tempfile.TemporaryDirectory(prefix=f"gitignore-walk-sapling-global-{mode}-") as temporary:
+    """Probe each Git configuration override in a fresh workspace."""
+    with tempfile.TemporaryDirectory(
+        prefix=f"gitignore-walk-{client}-{source}-{mode}-"
+    ) as temporary:
         base = Path(temporary)
         home = base / "home"
-        _prepare_sapling_oracle_home(home)
-        root = base / "workspace"
-        root.mkdir()
-        query_files, probe_environment = _write_environment_global_probe(root, home, fixture)
-        if mode == "git":
-            _require_success(
-                _run(["git", "init", "-q", str(root)], cwd=root, environment=probe_environment),
-                "git init GIT_CONFIG_GLOBAL",
-            )
-            _set_oracle_branch(root, probe_environment)
-            _set_oracle_remote(root, probe_environment)
+        if client == "sapling":
+            _prepare_sapling_oracle_home(home)
+            mode_id = f"sapling.{mode}-mode"
         else:
-            _require_success(
-                _run([executable, "init", str(root)], cwd=root, environment=probe_environment),
-                "sl init GIT_CONFIG_GLOBAL",
-            )
-        status = _run(
-            [executable, "status", "-iu", "--print0"], cwd=root, environment=probe_environment
-        )
-        _require_success(status, "sl status GIT_CONFIG_GLOBAL")
-        _, ignored_paths = _sapling_status_paths(status.stdout)
-        ignored = sorted(ignored_paths & set(query_files))
-        expected = fixture["expected_environment_global_ignored"][f"sapling.{mode}-mode"]
-        return {
-            "config_environment_variable": "GIT_CONFIG_GLOBAL",
-            "query_files": query_files,
-            "ignored": ignored,
-            "included": sorted(set(query_files) - set(ignored)),
-            "candidate_matches": ignored == expected,
-            "status_stdout": status.stdout.replace(str(root), "<workspace>"),
-        }
-
-
-def _capture_environment_global_jj(
-    executable: str,
-    mode: str,
-    fixture: Mapping[str, Any],
-) -> dict[str, Any]:
-    """Capture Jujutsu behavior for a non-default global Git config path."""
-    with tempfile.TemporaryDirectory(prefix=f"gitignore-walk-jj-global-{mode}-") as temporary:
-        base = Path(temporary)
-        home = base / "home"
-        home.mkdir()
-        config_dir = home / ".config" / "jj"
-        config_dir.mkdir(parents=True)
-        (config_dir / "config.toml").write_text(
-            '[user]\nname = "Oracle"\nemail = "oracle@example.invalid"\n', encoding="utf-8"
-        )
+            _prepare_jj_home(home)
+            mode_id = f"jj.{mode}"
         root = base / "workspace"
         root.mkdir()
-        query_files, probe_environment = _write_environment_global_probe(root, home, fixture)
-        command = [executable, "git", "init"]
-        if mode == "noncolocated":
-            command.append("--no-colocate")
-        command.append(str(root))
-        _require_success(
-            _run(command, cwd=root, environment=probe_environment), "jj git init GIT_CONFIG_GLOBAL"
-        )
-        _set_oracle_branch(root, probe_environment)
-        _set_oracle_remote_jj(executable, root, probe_environment)
-        status = _run([executable, "status", "--no-pager"], cwd=root, environment=probe_environment)
-        _require_success(status, "jj status GIT_CONFIG_GLOBAL")
-        listed = _run([executable, "file", "list"], cwd=root, environment=probe_environment)
-        _require_success(listed, "jj file list GIT_CONFIG_GLOBAL")
-        included_paths = _jujutsu_paths(listed.stdout)
-        ignored = sorted(set(query_files) - included_paths)
-        expected = fixture["expected_environment_global_ignored"][f"jj.{mode}"]
-        return {
-            "config_environment_variable": "GIT_CONFIG_GLOBAL",
-            "query_files": query_files,
-            "ignored": ignored,
-            "included": sorted(set(query_files) & included_paths),
-            "candidate_matches": ignored == expected,
-            "status_stdout": status.stdout.replace(str(root), "<workspace>"),
-            "file_list_stdout": listed.stdout.replace(str(root), "<workspace>"),
-        }
-
-
-def _environment_count_probe(
-    home: Path, fixture: Mapping[str, Any]
-) -> tuple[list[str], dict[str, str]]:
-    """Configure one injected Git config entry and write its ignore probes."""
-    ignore_file = home / "environment-count-ignore"
-    ignore_file.write_text(fixture["environment_count_ignore"], encoding="utf-8")
-    environment = {
-        **os.environ,
-        "HOME": str(home),
-        "USERPROFILE": str(home),
-        "XDG_CONFIG_HOME": str(home / ".config"),
-        "PAGER": "cat",
-        "GIT_CONFIG_NOSYSTEM": "1",
-        "GIT_CONFIG_COUNT": "1",
-        "GIT_CONFIG_KEY_0": "core.excludesFile",
-        "GIT_CONFIG_VALUE_0": str(ignore_file),
-        "HGPLAIN": "1",
-        "SL_USER": "Oracle <oracle@example.invalid>",
-    }
-    return sorted(fixture["environment_count_probe_files"]), environment
-
-
-def _capture_environment_count_sapling(
-    executable: str, mode: str, fixture: Mapping[str, Any]
-) -> dict[str, Any]:
-    """Capture Sapling behavior for an injected Git config entry."""
-    with tempfile.TemporaryDirectory(prefix=f"gitignore-walk-sapling-count-{mode}-") as temporary:
-        base = Path(temporary)
-        home = base / "home"
-        _prepare_sapling_oracle_home(home)
-        root = base / "workspace"
-        root.mkdir()
-        query_files, environment = _environment_count_probe(home, fixture)
-        _write_files(root, fixture["environment_count_probe_files"])
-        if mode == "git":
-            _require_success(
-                _run(["git", "init", "-q", str(root)], cwd=root, environment=environment),
-                "git init GIT_CONFIG_COUNT",
+        environment = _probe_environment(home, sapling=client == "sapling")
+        ignore_file = home / f"environment-{source}-ignore"
+        ignore_file.write_text(fixture[f"environment_{source}_ignore"], encoding="utf-8")
+        if source == "global":
+            variable = "GIT_CONFIG_GLOBAL"
+            config = home / "alternate-gitconfig"
+            config.write_text(
+                f"[core]\n\texcludesFile = {_git_config_path(ignore_file)}\n", encoding="utf-8"
             )
-            _set_oracle_branch(root, environment)
-            _set_oracle_remote(root, environment)
+            environment[variable] = str(config)
         else:
-            _require_success(
-                _run([executable, "init", str(root)], cwd=root, environment=environment),
-                "sl init GIT_CONFIG_COUNT",
+            variable = "GIT_CONFIG_COUNT"
+            environment.update(
+                GIT_CONFIG_COUNT="1",
+                GIT_CONFIG_KEY_0="core.excludesFile",
+                GIT_CONFIG_VALUE_0=str(ignore_file),
             )
-        status = _run([executable, "status", "-iu", "--print0"], cwd=root, environment=environment)
-        _require_success(status, "sl status GIT_CONFIG_COUNT")
-        _, ignored_paths = _sapling_status_paths(status.stdout)
-        ignored = sorted(ignored_paths & set(query_files))
-        expected = fixture["expected_environment_count_ignored"][f"sapling.{mode}-mode"]
-        return {
-            "config_environment_variable": "GIT_CONFIG_COUNT",
-            "query_files": query_files,
-            "ignored": ignored,
-            "included": sorted(set(query_files) - set(ignored)),
-            "candidate_matches": ignored == expected,
-            "status_stdout": status.stdout.replace(str(root), "<workspace>"),
+        files: Mapping[str, str] = fixture[f"environment_{source}_probe_files"]
+        _write_files(root, files)
+        result: dict[str, Any] = {
+            "config_environment_variable": variable,
+            "query_files": sorted(files),
         }
-
-
-def _capture_environment_count_jj(
-    executable: str, mode: str, fixture: Mapping[str, Any]
-) -> dict[str, Any]:
-    """Capture Jujutsu behavior for an injected Git config entry."""
-    with tempfile.TemporaryDirectory(prefix=f"gitignore-walk-jj-count-{mode}-") as temporary:
-        base = Path(temporary)
-        home = base / "home"
-        config_dir = home / ".config" / "jj"
-        config_dir.mkdir(parents=True)
-        (config_dir / "config.toml").write_text(
-            '[user]\nname = "Oracle"\nemail = "oracle@example.invalid"\n', encoding="utf-8"
+        if client == "sapling":
+            _init_sapling(executable, mode, root, environment)
+            status = _run(
+                [executable, "status", "-iu", "--print0"], cwd=root, environment=environment
+            )
+            _require_success(status, f"sl status {variable}")
+            _, ignored_paths = _sapling_status_paths(status.stdout)
+            ignored = files.keys() & ignored_paths
+        else:
+            _init_jj(executable, mode, root, environment)
+            status = _run([executable, "status", "--no-pager"], cwd=root, environment=environment)
+            _require_success(status, f"jj status {variable}")
+            listed = _run([executable, "file", "list"], cwd=root, environment=environment)
+            _require_success(listed, f"jj file list {variable}")
+            ignored = files.keys() - _jujutsu_paths(listed.stdout)
+            result["file_list_stdout"] = listed.stdout.replace(str(root), "<workspace>")
+        result["ignored"] = sorted(ignored)
+        result["included"] = sorted(files.keys() - ignored)
+        result["candidate_matches"] = (
+            result["ignored"] == fixture[f"expected_environment_{source}_ignored"][mode_id]
         )
-        root = base / "workspace"
-        root.mkdir()
-        query_files, environment = _environment_count_probe(home, fixture)
-        _write_files(root, fixture["environment_count_probe_files"])
-        command = [executable, "git", "init"]
-        if mode == "noncolocated":
-            command.append("--no-colocate")
-        command.append(str(root))
-        _require_success(
-            _run(command, cwd=root, environment=environment), "jj git init GIT_CONFIG_COUNT"
-        )
-        _set_oracle_branch(root, environment)
-        _set_oracle_remote_jj(executable, root, environment)
-        status = _run([executable, "status", "--no-pager"], cwd=root, environment=environment)
-        _require_success(status, "jj status GIT_CONFIG_COUNT")
-        listed = _run([executable, "file", "list"], cwd=root, environment=environment)
-        _require_success(listed, "jj file list GIT_CONFIG_COUNT")
-        included_paths = _jujutsu_paths(listed.stdout)
-        ignored = sorted(set(query_files) - included_paths)
-        expected = fixture["expected_environment_count_ignored"][f"jj.{mode}"]
-        return {
-            "config_environment_variable": "GIT_CONFIG_COUNT",
-            "query_files": query_files,
-            "ignored": ignored,
-            "included": sorted(set(query_files) & included_paths),
-            "candidate_matches": ignored == expected,
-            "status_stdout": status.stdout.replace(str(root), "<workspace>"),
-            "file_list_stdout": listed.stdout.replace(str(root), "<workspace>"),
-        }
+        result["status_stdout"] = status.stdout.replace(str(root), "<workspace>")
+        return result
 
 
 def _write_source_probes(root: Path, home: Path, fixture: Mapping[str, Any]) -> None:
@@ -1188,16 +1014,7 @@ def _capture_sapling_workspace_boundary(
         root.mkdir()
         home = base / "home"
         _prepare_sapling_oracle_home(home)
-        environment = {
-            **os.environ,
-            "HOME": str(home),
-            "USERPROFILE": str(home),
-            "XDG_CONFIG_HOME": str(home / ".config"),
-            "SL_USER": "Oracle <oracle@example.invalid>",
-            "PAGER": "cat",
-            "HGPLAIN": "1",
-            "GIT_CONFIG_NOSYSTEM": "1",
-        }
+        environment = _probe_environment(home, sapling=True)
         if probe["parent_storage"] == "sl":
             _require_success(
                 _run([executable, "init", str(root)], cwd=root, environment=environment),
@@ -1255,20 +1072,8 @@ def _capture_jujutsu_workspace_boundary(
         root = base / "workspace"
         root.mkdir()
         home = base / "home"
-        config_dir = home / ".config" / "jj"
-        config_dir.mkdir(parents=True)
-        (config_dir / "config.toml").write_text(
-            '[user]\nname = "Oracle"\nemail = "oracle@example.invalid"\n',
-            encoding="utf-8",
-        )
-        environment = {
-            **os.environ,
-            "HOME": str(home),
-            "USERPROFILE": str(home),
-            "XDG_CONFIG_HOME": str(home / ".config"),
-            "PAGER": "cat",
-            "GIT_CONFIG_NOSYSTEM": "1",
-        }
+        _prepare_jj_home(home)
+        environment = _probe_environment(home, sapling=False)
         init = [executable, "git", "init"]
         if probe["parent_mode"] == "noncolocated":
             init.append("--no-colocate")
@@ -1444,7 +1249,7 @@ def capture_linked_worktree_profile(sapling: str | None, jj: str) -> dict[str, A
         common_root = base / "main"
         common_root.mkdir()
         worktree = base / "linked"
-        environment = _symlink_probe_environment(home, sapling=sapling is not None)
+        environment = _probe_environment(home, sapling=sapling is not None, isolate_git=True)
         jj_config = home / ".config" / "jj" / "config.toml"
         jj_config.parent.mkdir(parents=True)
         jj_config.write_text(
