@@ -1016,6 +1016,7 @@ class TestNative(RepositoryCase):
             match = policy.trace(tracked).decision
             assert match.ignored and match.pattern == "cache/"
             assert match.membership == "versioned" and not match.ignored_for_walk
+            assert match.tracked_ignored is True
             assert policy.explain(hidden).membership == "unversioned"
             assert policy.is_ignored_many([tracked, staged, hidden]) == [True] * 3
             walker = IgnoreWalker(policy)
@@ -1025,6 +1026,21 @@ class TestNative(RepositoryCase):
                 hidden
             ]
             assert set(walker.iter_files("cache", selection="all")) == {tracked, hidden}
+            assert set(walker.iter_files(selection="tracked-ignored", topdown=topdown)) == {
+                tracked,
+                staged,
+            }
+            assert set(walker.iter_files(selection="untracked", topdown=topdown)) == {
+                hidden,
+                rules,
+                visible,
+            }
+            assert list(walker.iter_files("cache", selection="tracked")) == [tracked]
+        rules_only = GitPortablePolicy(self.root)
+        assert rules_only.explain(tracked).tracked_ignored is None
+        with pytest.raises(IgnoreError) as error:
+            list(IgnoreWalker(rules_only).iter_files(selection="tracked-ignored"))
+        assert error.value.operation == "membership-unknown"
         assert GitPortablePolicy(self.root).explain(tracked).membership is None
         assert self.native().explain(tracked).membership is None
 

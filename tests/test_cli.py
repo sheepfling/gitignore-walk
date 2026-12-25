@@ -90,7 +90,7 @@ def test_automatic_tracking(tree: Path) -> None:
     assert json.loads(run(tree, "inspect", "--json"))[0]["scheme"] == "git"
     assert json.loads(run(tree, "doctor", "--json"))[0]["available"]
     result = json.loads(run(tree, "explain", "src/debug.log", "--jsonl"))
-    assert result["ignored"] and not result["ignored_for_walk"]
+    assert result["ignored"] and result["tracked_ignored"] and not result["ignored_for_walk"]
     assert run(tree, "--require-membership", "filter", data=b"src/debug.log\n").splitlines() == [
         b"src/debug.log"
     ]
@@ -185,3 +185,32 @@ def test_live_filter(tree: Path, delimiter: bytes) -> None:
             process.stdin.close()
         assert process.stdout.read().split(delimiter)[1].strip() == b"src/code.py"
         assert process.wait(timeout=15) == 0
+
+
+@pytest.mark.skipif(which("git") is None, reason="requires Git")
+def test_tracking_pipelines(tree: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    subprocess.run(["git", "init", "-b", "master"], cwd=tree, check=True)
+    target = "build/with spaces.log"
+    (tree / target).touch()
+    subprocess.run(["git", "add", "-f", target, "src/code.py"], cwd=tree, check=True)
+    names = [target, "build/output.py", "src/code.py", "src/debug.log"]
+    data = b"".join(os.fsencode(name) + b"\0" for name in names)
+    assert (
+        run(tree, "--tracked-ignored", "filter", "--read0", "-0", data=data)
+        == os.fsencode(target) + b"\0"
+    )
+    assert json.loads(run(tree, "--tracked-ignored", "--json")) == [str(Path(target))]
+    assert json.loads(run(tree, "check", "--tracked-ignored", "--json", *names)) == [target]
+    assert run(tree, "check", "--tracked-ignored", "src/code.py", status=1) == b""
+    assert run(tree, "--tracked", "check", *names).splitlines() == [
+        os.fsencode(target),
+        b"src/code.py",
+    ]
+    assert run(tree, "filter", "--untracked", "--read0", data=data).splitlines() == [
+        b"build/output.py",
+        b"src/debug.log",
+    ]
+    assert run(tree, "--tracked", "--portable", status=2) == b""
+    assert run(tree, "--tracked", "--directories", status=2) == b""
+    monkeypatch.setenv("PATH", str(tree))
+    assert run(tree, "filter", "--tracked-ignored", data=b"src/code.py\n", status=2) == b""

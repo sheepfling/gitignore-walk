@@ -11,9 +11,10 @@ from pathlib import Path
 from typing import Literal, TypeAlias, get_args
 
 from ._paths import PathInput
-from ._policy import IgnorePolicy, IgnoreWalkEntry
+from ._policy import IgnorePolicy, IgnoreWalkEntry, TrackingSelection
+from .discovery import WORKSPACE_MARKER_NAMES
 
-WalkSelection: TypeAlias = Literal["included", "ignored", "all"]
+WalkSelection: TypeAlias = Literal["included", "ignored", "all", TrackingSelection]
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,7 +46,7 @@ class IgnoreWalker:
         topdown: bool = True,
         onerror: Callable[[OSError], object] | None = None,
         selection: WalkSelection = "included",
-        exclude_names: Container[str] = (),
+        exclude_names: Container[str] | None = None,
     ) -> Iterator[Path]:
         """Yield files from :meth:`walk` without exposing directory lists."""
 
@@ -65,7 +66,7 @@ class IgnoreWalker:
         topdown: bool = True,
         onerror: Callable[[OSError], object] | None = None,
         selection: WalkSelection = "included",
-        exclude_names: Container[str] = (),
+        exclude_names: Container[str] | None = None,
     ) -> Iterator[IgnoreWalkEntry]:
         """Walk regular entries using this policy's evaluation and pruning rules.
 
@@ -75,6 +76,10 @@ class IgnoreWalker:
         Included walks retain ignored directories when the policy cannot prune them safely.
         If a policy reports membership, known versioned entries are selected as included even when
         their ignore rules match. The policy decision itself remains unchanged.
+
+        Tracking selections (``tracked``, ``untracked``, ``tracked-ignored``) filter files only.
+        They visit ignored directories, skip workspace markers by default and raise IgnoreError
+        for unknown file membership. Directory lists describe traversal, not membership.
 
         Skip basenames in ``exclude_names`` before policy evaluation in every selection.
         Skipped directories are never entered. The supplied walk root is unaffected.
@@ -89,7 +94,10 @@ class IgnoreWalker:
             raise ValueError(
                 f"unknown walk selection {selection!r}. Choose from {', '.join(choices)}"
             )
-        ignored = None if selection == "all" else selection == "ignored"
+        tracking = selection if selection not in ("included", "ignored", "all") else None
+        if exclude_names is None:
+            exclude_names = WORKSPACE_MARKER_NAMES if tracking else ()
+        ignored = selection == "ignored" if selection in ("included", "ignored") else None
         # Built-in policies share the internal session hook.
         session = self.policy._open_walk()  # pyright: ignore[reportPrivateUsage]
         top_path = session.walk_top(self.root if top is None else top)
@@ -150,7 +158,15 @@ class IgnoreWalker:
                 onerror(error)
                 continue
 
-            if ignored is None or current in excluded_subtrees:
+            if tracking is not None:
+                file_decisions = session.explain_many(files.values()) if files else []
+                selected_files = [
+                    name
+                    for name, decision in zip(files, file_decisions, strict=True)
+                    if decision.matches_tracking(tracking)
+                ]
+                row = IgnoreWalkEntry(current, list(directories), selected_files)
+            elif ignored is None or current in excluded_subtrees:
                 if ignored:
                     excluded_subtrees.remove(current)
                     excluded_subtrees.update(directories.values())

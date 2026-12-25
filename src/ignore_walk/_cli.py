@@ -16,7 +16,7 @@ from typing import Final, get_args
 
 from pydantic import ValidationError
 
-from ignore_walk import IgnoreDecision, IgnoreError, IgnorePolicy, IgnoreWalker
+from ignore_walk import IgnoreDecision, IgnoreError, IgnorePolicy, IgnoreWalker, TrackingSelection
 from ignore_walk.diagnostics import PolicyReady, check_policy, inspect_workspace
 from ignore_walk.discovery import WORKSPACE_MARKER_NAMES, WorkspaceDiscoveryError, WorkspaceScheme
 from ignore_walk.selection import Execution, PolicyConfig, load_policy_config
@@ -41,6 +41,38 @@ def _output_options(parser: ArgumentParser, *, paths: bool) -> None:
     output.add_argument("--jsonl", action="store_true", help="Stream one JSON value per line")
     if paths:
         output.add_argument("-0", "--null", action="store_true", help="NUL-terminate output paths")
+
+
+def _selection_options(parser: ArgumentParser, *, check: bool = False) -> None:
+    group = parser.add_mutually_exclusive_group()
+    for choice in get_args(TrackingSelection):
+        group.add_argument(
+            f"--{choice}",
+            dest="selection",
+            action="store_const",
+            const=choice,
+            help={
+                "tracked": "Versioned files, including ignored matches",
+                "untracked": "Unversioned files, including ignored matches",
+                "tracked-ignored": "Versioned files matching ignore rules",
+            }[choice],
+        )
+    if check:
+        return
+    group.add_argument(
+        "--ignored",
+        dest="selection",
+        action="store_const",
+        const="ignored",
+        help="Only ignored paths",
+    )
+    group.add_argument(
+        "--all",
+        dest="selection",
+        action="store_const",
+        const="all",
+        help="Both included and ignored paths",
+    )
 
 
 def _parse(argv: Sequence[str]) -> Namespace:
@@ -79,6 +111,8 @@ def _parse(argv: Sequence[str]) -> Namespace:
         epilog="""Examples:
   igw src --include '*.py' --exclude 'test_*'
   igw . --ignored
+  igw --tracked-ignored
+  git ls-files -z | igw filter --read0 --tracked-ignored --jsonl
   find src -type f -print0 | igw filter --read0 -0
   igw --dialect git --portable .
   igw explain build/output.log
@@ -86,9 +120,10 @@ def _parse(argv: Sequence[str]) -> Namespace:
 
 See 'igw walk --help' for listing options and 'igw backends' for available modes.""",
     )
+    _selection_options(parser)
     _output_options(parser, paths=True)
     parser.add_argument("--version", action="version", version=version("ignore-walk"))
-    parser.set_defaults(include=(), exclude=(), null=False)
+    parser.set_defaults(include=(), exclude=(), null=False, selection=None, directories=False)
     commands = parser.add_subparsers(dest="command", required=True)
     for name, help_text in _COMMANDS.items():
         sub = commands.add_parser(
@@ -113,22 +148,9 @@ See 'igw walk --help' for listing options and 'igw backends' for available modes
             )
         if name in {"check", "explain", "trace"}:
             sub.add_argument("paths", nargs="+", help="Paths relative to --root")
+        if name in {"walk", "filter", "check"}:
+            _selection_options(sub, check=name == "check")
         if name in {"walk", "filter"}:
-            group = sub.add_mutually_exclusive_group()
-            group.add_argument(
-                "--ignored",
-                dest="selection",
-                action="store_const",
-                const="ignored",
-                help="Only ignored paths",
-            )
-            group.add_argument(
-                "--all",
-                dest="selection",
-                action="store_const",
-                const="all",
-                help="Both included and ignored paths",
-            )
             sub.set_defaults(selection="included")
             sub.add_argument(
                 "--include-metadata",
@@ -159,6 +181,7 @@ See 'igw walk --help' for listing options and 'igw backends' for available modes
             )
     # Let argparse consume option values before deciding whether a command was omitted.
     prefix = ArgumentParser(prog=prog, parents=[common], add_help=False, allow_abbrev=False)
+    _selection_options(prefix)
     _output_options(prefix, paths=True)
     prefix.add_argument("rest", nargs=REMAINDER)
     leading, unknown = prefix.parse_known_args(argv)
@@ -167,7 +190,17 @@ See 'igw walk --help' for listing options and 'igw backends' for available modes
         argv = [command, *argv[: -len(leading.rest)], *tail]
     elif not argv or argv[0] not in {"-h", "--help", "--version"}:
         argv = ["walk", *argv]
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    args.tracking = args.selection if args.selection in get_args(TrackingSelection) else None
+    if args.tracking:
+        if args.directories:
+            parser.error("Tracking selections apply to files. Omit --directories.")
+        if args.execution or (args.backend or args.dialect or "auto") != "auto":
+            parser.error(
+                "Tracking selections require automatic membership. Omit the explicit evaluator."
+            )
+        args.require_membership = True
+    return args
 
 
 def _config(args: Namespace) -> PolicyConfig:
@@ -214,7 +247,10 @@ def _stdin(read0: bool) -> Iterator[list[str]]:
 def _paths(policy: IgnorePolicy, args: Namespace) -> Iterator[str]:
     if args.command == "check":
         for path, decision in zip(args.paths, policy.iter_explain(args.paths), strict=True):
-            if decision.ignored:
+            matched = (
+                decision.matches_tracking(args.tracking) if args.tracking else decision.ignored
+            )
+            if matched:
                 yield path
         return
     excluded = () if args.include_metadata else WORKSPACE_MARKER_NAMES
@@ -229,7 +265,10 @@ def _paths(policy: IgnorePolicy, args: Namespace) -> Iterator[str]:
             if not batch:
                 continue
             for path, decision in zip(batch, policy.iter_explain(batch), strict=True):
-                if args.selection == "all" or decision.ignored_for_walk == (
+                if args.tracking:
+                    if decision.matches_tracking(args.tracking):
+                        yield path
+                elif args.selection == "all" or decision.ignored_for_walk == (
                     args.selection == "ignored"
                 ):
                     yield path
@@ -316,7 +355,11 @@ def _query(args: Namespace, emit: Callable[[object, str], None]) -> int:
             trace = policy.trace(path) if args.command == "trace" else None
             decision = trace.decision if trace else policy.explain(path)
             record = asdict(decision)
-            record.update(backend=selected.backend, ignored_for_walk=decision.ignored_for_walk)
+            record.update(
+                backend=selected.backend,
+                ignored_for_walk=decision.ignored_for_walk,
+                tracked_ignored=decision.tracked_ignored,
+            )
             text = _describe(decision, selected.backend)
             if trace:
                 record.update(matches=[asdict(m) for m in trace.matches], complete=trace.complete)

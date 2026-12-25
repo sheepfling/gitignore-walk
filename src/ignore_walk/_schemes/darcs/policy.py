@@ -7,12 +7,13 @@ from __future__ import annotations
 import os
 import subprocess
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import islice
 from math import isfinite
 from pathlib import Path
 from typing import ClassVar, Final
 
+from ..._execution import Evaluate
 from ..._paths import PathInput, executable_path
 from ..._policy import (
     DEFAULT_BATCH_SIZE,
@@ -29,6 +30,7 @@ from ...capabilities import BackendCapabilities, ClientRequirement
 from ...discovery import _enclosing
 from ...runtime import DEFAULT_RUNTIME
 from .errors import DarcsBoringError
+from .portable import DEFAULT_INITIAL_EXCLUDES, DarcsPortablePolicy
 
 DARCS_CLIENT: Final = ClientRequirement(
     command=os.fspath(DEFAULT_RUNTIME.darcs_executable),
@@ -36,8 +38,6 @@ DARCS_CLIENT: Final = ClientRequirement(
     product="Darcs",
     purpose="List managed files and add candidates",
 )
-
-DEFAULT_INITIAL_EXCLUDES: Final = ("_darcs",)
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +48,7 @@ class _DarcsInventory:
     managed_paths: frozenset[str]
     candidate_output_ambiguous: bool
     diagnostics: tuple[IgnoreDiagnostic, ...]
+    managed_rules: Evaluate | None
 
 
 class _DarcsWalkSession:
@@ -198,6 +199,9 @@ class DarcsBoringPolicy(IgnorePolicy):
                 "Darcs version query failed", operation="version", client=DARCS_CLIENT
             )
 
+    def _managed_rules(self) -> Evaluate | None:
+        return None
+
     def _load_inventory(self) -> _DarcsInventory:
         candidates = self._run(["whatsnew", "--look-for-adds", "--summary"], "whatsnew")
         if candidates.returncode not in (0, 1) or (
@@ -235,6 +239,7 @@ class DarcsBoringPolicy(IgnorePolicy):
             managed_paths,
             candidate_output_ambiguous,
             diagnostics,
+            self._managed_rules(),
         )
 
     def _run(self, arguments: Sequence[str], operation: str) -> subprocess.CompletedProcess[str]:
@@ -285,6 +290,11 @@ class DarcsBoringPolicy(IgnorePolicy):
                 diagnostics=inventory.diagnostics,
             )
         managed = normalized in inventory.managed_paths
+        if managed and inventory.managed_rules is not None:
+            match = inventory.managed_rules(path)
+            return replace(
+                match, membership="versioned", diagnostics=inventory.diagnostics + match.diagnostics
+            )
         if managed:
             ignored = False
             source = "darcs show files"
@@ -334,6 +344,19 @@ class DarcsBoringPolicy(IgnorePolicy):
             f"Darcs add-candidate query failed: {detail}",
             operation="add-candidate-query",
         )
+
+
+class DarcsHybridPolicy(DarcsBoringPolicy):
+    """Use local rules for managed paths that Darcs never tests as add candidates."""
+
+    capabilities: ClassVar[BackendCapabilities] = replace(
+        DarcsBoringPolicy.capabilities, matching="local"
+    )
+
+    def _managed_rules(self) -> Evaluate:
+        return DarcsPortablePolicy(
+            self.root, environment=self._environment, initial_excludes=self._initial_excludes
+        )._snapshot()
 
 
 def _parse_candidate_output(output: str) -> tuple[frozenset[str], bool]:

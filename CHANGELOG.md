@@ -6,7 +6,9 @@ Notable user-facing changes are recorded here.
 
 The [command-line interface](docs/cli.md) adds `igw`, `ignore-walk` and
 `python -m ignore_walk` for file discovery, pipeline filtering, rule
-explanations and workspace diagnostics.
+explanations and workspace diagnostics. Both Python and the CLI support
+`tracked`, `untracked` and `tracked-ignored` file selections. Automatic Darcs
+queries use local boring rules for managed paths and report `darcs-hybrid`.
 
 ## 0.0.3
 

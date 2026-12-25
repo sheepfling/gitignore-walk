@@ -34,6 +34,8 @@ The 0.0.4 development checkout installs `igw` and `ignore-walk`. You can also us
 igw .
 igw src --include '*.py' --exclude 'test_*'
 igw . --ignored
+igw --tracked-ignored
+git ls-files -z | igw filter --read0 --tracked-ignored --jsonl
 igw --dialect git --native src
 igw explain build/output.log
 find src -type f -print0 | igw filter --read0 -0 | xargs -0 wc -l
@@ -43,7 +45,8 @@ The CLI detects the workspace and skips VCS metadata by default.
 Use `--require-membership` to require tracking information or
 `--include-metadata` to allow metadata. To apply a specific dialect in
 a plain directory, try `igw . --backend git-portable`.
-See the [command guide](docs/cli.md) for pipelines, diagnostics and JSON output.
+See [pipeline examples](docs/cli.md#compose-pipelines) and the
+[file selection table](docs/cli.md#find-tracked-files-that-match-ignore-rules).
 
 ## Choose a matching policy
 

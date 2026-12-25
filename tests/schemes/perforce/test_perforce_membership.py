@@ -128,6 +128,9 @@ def test_perforce_membership_matches_native_have_and_opened(
 
         for topdown in (True, False):
             walker = IgnoreWalker(policy)
+            overlap = set(walker.iter_files(selection="tracked-ignored", topdown=topdown))
+            assert workspace / "cache" / "tracked.tmp" in overlap
+            assert workspace / "cache" / "untracked.tmp" not in overlap
             included = set(walker.iter_files(selection="included", topdown=topdown))
             ignored = set(walker.iter_files(selection="ignored", topdown=topdown))
             assert workspace / "cache" / "tracked.tmp" in included

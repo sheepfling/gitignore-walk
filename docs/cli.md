@@ -34,22 +34,71 @@ backend permits it. To apply the same exclusion in Python, pass
 importing the constant from `ignore_walk.discovery`. The Python default
 remains unchanged.
 
-## Filter existing paths
+## Find tracked files that match ignore rules
+
+Suppose Git tracks `build/keep.log` and you add `build/` to `.gitignore`.
+An ordinary walk keeps that file. Use `--tracked-ignored` to find it, even
+inside the ignored directory.
 
 ```sh
-printf '%s\n' README.md build/output.log | igw filter
-find src -type f | igw --backend git-portable filter --exclude 'test_*'
-git ls-files -z | igw filter --read0 --include '*.py' -0 | xargs -0 wc -l
-find src -type f -print0 | igw filter --read0 --ignored --jsonl
+igw --tracked-ignored
+igw check --tracked-ignored build/keep.log
+igw explain build/keep.log --require-membership --json
 ```
 
-`filter` evaluates supplied paths in batches without walking the tree. It
-preserves spelling, order and duplicates. Paths are relative to the current
-directory or `--root`. Use `--read0` for NUL-separated input and `-0` for
-NUL-separated output when names can contain newlines. The default is one
-path per line. Empty records are skipped. Complete records stream as input
-arrives, including with `--jsonl`. Use `--json` only for finite input because
-the array is buffered until the input closes.
+| File status                 | Default | `--ignored` | `--tracked` | `--untracked` | `--tracked-ignored` |
+| --------------------------- | ------- | ----------- | ----------- | ------------- | ------------------- |
+| Tracked, no rule match      | Yes     | No          | Yes         | No            | No                  |
+| Tracked, ignored by rule    | Yes     | No          | Yes         | No            | Yes                 |
+| Untracked, no rule match    | Yes     | No          | No          | Yes           | No                  |
+| Untracked, ignored by rule  | No      | Yes         | No          | Yes           | No                  |
+
+The table assumes known file status. The three tracking flags work with
+`walk`, `filter` and `check`. They require automatic membership discovery
+and cannot be combined with explicit evaluators or `--directories`.
+Tracked means managed by the workspace, including staged additions in Git.
+Walks visit files on disk. Use `filter` to query a list supplied by another
+tool. A missing client or unknown status produces exit code 2. The CLI
+does not enable network access for Perforce. See the
+[Python API and backend limits](policies.md#tracked-files-and-ignore-rules).
+
+## Compose pipelines
+
+Use `filter` to read paths from stdin. Without `filter`, `igw` starts a walk.
+These examples use one path per line.
+
+```sh
+printf '%s\n' README.md build/keep.log | igw filter --tracked-ignored
+find src -type f | igw --backend git-portable filter --exclude 'test_*'
+```
+
+For arbitrary filenames, keep the same delimiter across the whole pipeline.
+`-0` writes NUL-separated paths. `--read0` reads them. These are independent.
+
+```sh
+# Generate included Python paths and count lines.
+igw src --include '*.py' -0 | xargs -0 wc -l
+
+# Audit Git's index without walking untracked directories.
+git ls-files -z | igw filter --read0 --tracked-ignored --jsonl
+
+# Send ignored paths from a filesystem search to another tool.
+find src -type f -print0 | igw filter --read0 --ignored -0 | xargs -0 wc -c
+
+# Feed a walk into a second command, preserving whitespace and newlines.
+igw src --all -0 | igw filter --read0 --untracked --jsonl
+```
+
+Run both ends from the same directory. For paths relative to another
+directory, use `--root` on the filter. For example, a producer that emits
+`code.py` from inside `src` pairs with `igw filter --root src`. The filter
+preserves spelling, order and duplicates. It skips empty records.
+
+Plain paths and JSON Lines stream as complete records arrive. Each JSON
+Lines path is a quoted JSON string. `--json` buffers a single array until
+EOF. Diagnostics go to stderr. A pipeline can emit results before a later
+error. In Bash or Zsh, use `set -o pipefail` to detect failures upstream.
+An empty walk or filter succeeds. Use `check` for a yes/no exit status.
 
 ## Check an ignore rule
 
@@ -59,7 +108,8 @@ igw explain build/output.log --json
 igw trace build/output.log
 ```
 
-`check` prints paths that match an effective ignore rule. It exits with 0
+By default, `check` prints paths that match an effective ignore rule.
+With a tracking flag, it prints paths matching that selection. It exits with 0
 if any match and 1 otherwise. A tracked file can match a rule. Look at
 `ignored` and `ignored_for_walk` in `explain` to see whether the walker
 would keep it. `filter` also uses the membership-aware decision.

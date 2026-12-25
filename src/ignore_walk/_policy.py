@@ -9,11 +9,13 @@ from dataclasses import dataclass, field
 from itertools import chain
 from pathlib import Path
 from sys import maxsize
-from typing import ClassVar, Final, Literal, NamedTuple, Protocol
+from typing import ClassVar, Final, Literal, NamedTuple, Protocol, TypeAlias
 
 from ._paths import PathInput
 from .capabilities import BackendCapabilities
 from .errors import IgnoreError
+
+TrackingSelection: TypeAlias = Literal["tracked", "untracked", "tracked-ignored"]
 
 DEFAULT_BATCH_SIZE: Final[int] = 256
 
@@ -67,6 +69,29 @@ class IgnoreDecision:
     discovery_complete: bool = field(kw_only=True)
     diagnostics: tuple[IgnoreDiagnostic, ...] = ()
     membership: Literal["versioned", "unversioned"] | None = None
+
+    @property
+    def tracked_ignored(self) -> bool | None:
+        """Report whether a versioned path matches a rule, or None for unknown membership."""
+        if self.membership is None:
+            return None
+        return self.membership == "versioned" and self.ignored
+
+    def matches_tracking(self, selection: TrackingSelection) -> bool:
+        """Match a tracking query or raise IgnoreError when membership is unknown."""
+        if self.membership is None:
+            raise IgnoreError(
+                f"{self.scheme} did not report membership for {self.path}",
+                operation="membership-unknown",
+                path=self.path,
+            )
+        if selection == "tracked-ignored":
+            return self.tracked_ignored is True
+        if selection == "tracked":
+            return self.membership == "versioned"
+        if selection == "untracked":
+            return self.membership == "unversioned"
+        raise ValueError(f"Unknown tracking selection {selection!r}")
 
     @property
     def ignored_for_walk(self) -> bool:
