@@ -79,7 +79,9 @@ for path in IgnoreWalker(selection.policy).iter_files():
     print(path.relative_to(selection.policy.root))
 ```
 
-By default, `discover_policy()` can run a VCS client. If the client is
+By default, `discover_policy()` can run a VCS client. In Git worktrees it
+reads Git settings and the index, then matches rules locally. This avoids
+running `git check-ignore` in every directory. If the client is
 missing or Perforce network access is disabled, the walker uses portable
 rules and reports the reason. Other client errors propagate.
 
@@ -131,7 +133,8 @@ print(decision.ignored, decision.pattern, decision.source, decision.line)
 
 ### Keep tracked files that match ignore rules
 
-Explicit Git policies default to checking rules without the index. If you add
+Automatic Git selection already keeps tracked files. Explicit Git policies
+default to checking rules without the index. If you add
 `build/` to `.gitignore` after committing `build/guide.md`, a rule-only walk
 skips that file. To keep it and still skip untracked files in `build/`, run
 this at the worktree root.

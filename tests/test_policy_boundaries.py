@@ -207,8 +207,9 @@ def test_native_command_failure(
         assert result.client in config.capabilities.clients
         if failure == "unavailable":
             assert result.client.remedy in str(caught.value)
-    if cause is None:
-        assert "client failed" in str(caught.value)
+    if cause is None and error is GitIgnoreError:
+        # Git configuration diagnostics may include private values.
+        assert "client failed" not in str(caught.value)
 
 
 @pytest.mark.parametrize(

@@ -11,8 +11,17 @@ from pathlib import Path
 from typing import Final
 
 from ..._environment import EnvVar
+from ...capabilities import ClientRequirement
+from ...runtime import DEFAULT_RUNTIME
 from .errors import GitIgnoreError
-from .native import GIT_CLIENT
+
+GIT_CLIENT: Final = ClientRequirement(
+    command=os.fspath(DEFAULT_RUNTIME.git_executable),
+    option="git_executable",
+    product="Git",
+    purpose="Evaluate checkout rules with git check-ignore",
+)
+
 
 GIT_CONFIG_CLIENT: Final = replace(
     GIT_CLIENT,
@@ -49,16 +58,19 @@ def resolve_core_excludes_file(
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as error:
+        if isinstance(error, subprocess.TimeoutExpired):
+            error.output = error.stderr = None
         raise GitIgnoreError(
             f"unable to read Git core.excludesFile configuration: {error}",
             client=GIT_CONFIG_CLIENT,
             operation="configuration",
         ) from error
 
-    if result.returncode == 1:
+    if result.returncode == 1 and not result.stderr:
         return default_path
     if result.returncode != 0 or result.stderr:
-        detail = os.fsdecode(result.stderr).strip() or f"exit status {result.returncode}"
+        # Git diagnostics can include private configuration values.
+        detail = "unexpected stderr" if result.stderr else f"exit status {result.returncode}"
         raise GitIgnoreError(
             f"Git core.excludesFile lookup failed: {detail}",
             operation="configuration",

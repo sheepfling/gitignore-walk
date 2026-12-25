@@ -30,6 +30,7 @@ from ignore_walk.git import (
 )
 from ignore_walk.mercurial import MercurialIgnoreError
 from ignore_walk.runtime import PolicyRuntime
+from ignore_walk.selection import discover_policy
 
 
 class RepositoryCase:
@@ -1601,3 +1602,17 @@ def test_walker_usage_errors_offer_valid_arguments(tmp_path: Path) -> None:
         list(walker.walk(selection="include"))
     for choice in ("included", "ignored", "all"):
         assert choice in str(caught.value)
+
+
+def test_automatic_git_keeps_configuration_errors_private(tmp_path: Path) -> None:
+    (tmp_path / ".git").mkdir()
+    runtime = PolicyRuntime(git_executable=sys.executable)
+    responses = [
+        subprocess.CompletedProcess([], 0, os.fsencode(tmp_path.resolve()), b""),
+        subprocess.CompletedProcess([], 0, b"false\n", b""),
+        subprocess.CompletedProcess([], 1, b"", b"private-config-value"),
+    ]
+    with patch("subprocess.run", side_effect=responses), pytest.raises(GitIgnoreError) as failure:
+        discover_policy(tmp_path, runtime=runtime)
+    assert failure.value.operation == "configuration"
+    assert "private-config-value" not in str(failure.value)

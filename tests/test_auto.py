@@ -138,3 +138,43 @@ def test_default_keeps_tracked_file_and_rules_only_skips_it(tmp_path: Path) -> N
     config = load_policy_config({"mode": "auto", "membership": "require-membership"})
     ready = check_policy(docs, config, target=tracked)
     assert ready.available and ready.decision.ignored and not ready.decision.ignored_for_walk
+
+
+@pytest.mark.skipif(not shutil.which("git"), reason="Git unavailable")
+def test_hybrid_uses_git_settings_and_one_fresh_index_per_operation(tmp_path: Path) -> None:
+    def git(*args: str) -> None:
+        subprocess.run(["git", *args], cwd=tmp_path, check=True)
+
+    git("init", "-b", "master")
+    nested = tmp_path / "docs"
+    cache = nested / "cache"
+    cache.mkdir(parents=True)
+    tracked = cache / "guide.md"
+    tracked.touch()
+    git("add", "docs/cache/guide.md")
+    (cache / "draft.md").touch()
+    (nested / "scratch.TMP").touch()
+    (tmp_path / ".gitignore").write_text("cache/\n", encoding="utf-8")
+    (tmp_path / "custom-ignore").write_text("*.tmp\n", encoding="utf-8")
+    git("config", "core.excludesFile", "custom-ignore")
+    git("config", "core.ignoreCase", "true")
+    selected = discover_policy(nested)
+    assert selected.backend == "git-hybrid"
+    policy = selected.policy
+    assert policy.capabilities.matching == "local"
+    assert policy.capabilities.membership == "intrinsic"
+    assert policy.explain("scratch.TMP").ignored
+    assert policy.trace(tracked).decision == policy.explain(tracked)
+    walker = IgnoreWalker(policy)
+    with patch("subprocess.run", wraps=subprocess.run) as run:
+        assert policy.explain_many([]) == []
+        run.assert_not_called()
+        assert list(walker.iter_files()) == [tracked]
+        run.assert_called_once()
+        assert "ls-files" in run.call_args.args[0]
+    stream = policy.iter_explain([tracked, tracked], batch_size=1)
+    assert next(stream).membership == "versioned"
+    git("rm", "--cached", "docs/cache/guide.md")
+    assert next(stream).membership == "versioned"
+    assert policy.explain(tracked).membership == "unversioned"
+    assert not list(walker.iter_files())

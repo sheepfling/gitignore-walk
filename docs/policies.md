@@ -138,6 +138,17 @@ walker exclusions and workspace boundaries still apply.
 
 ## Git
 
+Automatic selection in a Git checkout reports `selection.backend == "git-hybrid"`
+when membership is available. It reads `core.ignoreCase` and `core.excludesFile`
+through Git at selection time, including Git configuration includes. Select again
+after changing those settings. Each walk, explanation batch or stream reads one
+fresh index snapshot. The portable matcher evaluates rules, so its pattern and
+ASCII case-folding limits apply. For Git's own matcher with tracking information,
+choose `GitNativePolicy(".", membership_aware=True)`.
+
+`git-hybrid` is the automatic backend name. Use `mode = "auto"` in configuration.
+Explicit portable, native and prefer-native settings keep their existing behavior.
+
 ```python
 from ignore_walk import IgnoreWalker
 from ignore_walk.git import GitPortablePolicy
@@ -247,7 +258,7 @@ The Git configs accept `initial_excludes`. Native modes also
 accept `timeout`. Pass `environment` and `git_executable` through `PolicyRuntime` at selection.
 
 Selection happens immediately, before iteration. The result's `mode` records the requested config;
-`backend` records the resolver actually selected. Git selections use `"git-native"` or
+`backend` records the resolver actually selected. Explicit Git selections use `"git-native"` or
 `"git-portable"`.
 Checking the Git selection’s `backend` narrows `policy` to its concrete type for static
 type checkers. Git sets `fallback_reason` to `"git-executable-missing"` on fallback.

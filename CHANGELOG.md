@@ -10,6 +10,8 @@ membership and can invoke installed clients. For the previous client-free
 behavior, set `membership="rules-only"` or `execution="portable"`. Set
 `membership="require-membership"` to reject missing or unknown status.
 
+Automatic Git selection now uses `git-hybrid`, which reads Git settings and
+refreshes index membership once per walk while evaluating rules locally.
 For [tracked files that match ignore rules](docs/policies.md#tracked-files-and-ignore-rules),
 use `GitNativePolicy(".", membership_aware=True)` or supply an index snapshot
 to `GitPortablePolicy`. Native Darcs decisions now expose managed membership.

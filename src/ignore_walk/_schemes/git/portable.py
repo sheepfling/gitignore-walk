@@ -20,7 +20,7 @@ from ..._policy import (
     IgnoreTrace,
     IgnoreTraceMatch,
     _IgnoreWalkSession,
-    iter_targets,
+    nonempty_targets,
     validate_batch_size,
 )
 from ..._util import is_windows
@@ -173,6 +173,12 @@ class GitPortablePolicy(_GitIgnorePolicyBase):
         self._global_excludes = global_excludes.absolute() if global_excludes is not None else None
         self._allow_symlinked_gitignore = False
 
+    def _read_index(self) -> GitIndex | None:
+        return self._index
+
+    def _open_walk(self) -> _IgnoreWalkSession:
+        return _GitIgnoreWalkSession(self, self._read_index())
+
     def can_prune_ignored_directory(self, target: Path, decision: IgnoreDecision) -> bool:
         """Keep ignored parents of indexed paths open during traversal."""
         if self._index is not None:
@@ -183,7 +189,9 @@ class GitPortablePolicy(_GitIgnorePolicyBase):
         """Return the effective decision and matching policy source for one target."""
 
         resolved_target = self.resolve_target(target)
-        return self._decision(target=resolved_target, snapshot=_IgnoreSnapshot())
+        decision = self._match_target(resolved_target, _IgnoreSnapshot())
+        index = self._read_index()
+        return decision if index is None else index._annotate(decision)
 
     def trace(self, target: PathInput) -> IgnoreTrace:
         """Return matching source rules and identify the effective overlay."""
@@ -243,8 +251,9 @@ class GitPortablePolicy(_GitIgnorePolicyBase):
             )
             for index, match in enumerate(matches)
         )
-        if self._index is not None:
-            decision = self._index._annotate(decision)
+        membership = self._read_index()
+        if membership is not None:
+            decision = membership._annotate(decision)
         return IgnoreTrace(decision, trace_matches)
 
     def iter_explain(
@@ -252,15 +261,14 @@ class GitPortablePolicy(_GitIgnorePolicyBase):
     ) -> Iterator[IgnoreDecision]:
         """Lazily evaluate targets against a shared per-iteration ignore snapshot."""
         validate_batch_size(batch_size)
+        iterator = nonempty_targets(targets)
+        if iterator is None:
+            return
         snapshot = _IgnoreSnapshot()
-        yield from (
-            self._decision(target=self.resolve_target(target), snapshot=snapshot)
-            for target in iter_targets(targets)
-        )
-
-    def _decision(self, *, target: Path, snapshot: _IgnoreSnapshot) -> IgnoreDecision:
-        decision = self._match_target(target, snapshot)
-        return decision if self._index is None else self._index._annotate(decision)
+        index = self._read_index()
+        for target in iterator:
+            decision = self._match_target(self.resolve_target(target), snapshot)
+            yield decision if index is None else index._annotate(decision)
 
     def _match_target(self, target: Path, snapshot: _IgnoreSnapshot) -> IgnoreDecision:
         """Evaluate a resolved target using an existing per-operation ignore snapshot."""
@@ -298,7 +306,7 @@ class GitPortablePolicy(_GitIgnorePolicyBase):
     def _decisions(
         self, targets: Sequence[Path], snapshot: _IgnoreSnapshot
     ) -> tuple[IgnoreDecision, ...]:
-        return tuple(self._decision(target=target, snapshot=snapshot) for target in targets)
+        return tuple(self._match_target(target, snapshot) for target in targets)
 
     def _walk_top(self, target: PathInput) -> Path:
         return self.resolve_target(target)

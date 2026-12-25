@@ -47,7 +47,10 @@ class BackendSelection:
     @property
     def backend(self) -> str:
         """Report the actual evaluator, including after a missing-client fallback."""
-        kind = "native" if self.policy.capabilities.matching == "native" else "portable"
+        caps = self.policy.capabilities
+        kind = "native" if caps.matching == "native" else "portable"
+        if caps.matching == "local" and caps.membership == "intrinsic":
+            kind = "hybrid"
         return f"{self.policy.scheme}-{kind}"
 
 

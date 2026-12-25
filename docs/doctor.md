@@ -70,7 +70,10 @@ Choose an explicit mode to resolve either case. Marker discovery alone never run
 
 Automatic policy selection can run installed clients. It defaults to
 `membership="prefer-membership"`. Use [the backend table](policies.md#tracked-files-and-ignore-rules)
-to see which client supplies tracking status. A missing client or disabled
+to see which client supplies tracking status. In Git worktrees, the automatic
+backend `git-hybrid` reports local matching and intrinsic membership. Explicit
+`git-native` uses Git for matching and offers optional membership.
+A missing client or disabled
 Perforce network access selects portable rules. Inspect `selection.fallback_reason`
 or the corresponding doctor diagnostic, `client-missing` or `network-disabled`.
 Only the host can authorize Perforce queries with `PolicyRuntime(allow_network=True)`.

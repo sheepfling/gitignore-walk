@@ -1,4 +1,4 @@
-"""Opt-in Git-native policy, without a second implementation of Git config."""
+"""Git-backed configuration, membership and native rule evaluation."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import os
 import subprocess
 import sys
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import islice
 from pathlib import Path
 from typing import ClassVar, Final
@@ -18,24 +18,18 @@ from ..._environment import EnvVar
 from ..._paths import PathInput, executable_path
 from ..._policy import DEFAULT_BATCH_SIZE, IgnoreDecision, iter_targets, validate_batch_size
 from ..._util import is_windows
-from ...capabilities import BackendCapabilities, ClientRequirement
-from ...runtime import DEFAULT_RUNTIME
+from ...capabilities import BackendCapabilities
+from ._configuration import GIT_CLIENT, resolve_core_excludes_file
 from .errors import GitIgnoreError
 from .portable import (
     DEFAULT_INITIAL_EXCLUDES,
     GitIndex,
+    GitPortablePolicy,
     _decision_from_match,
     _GitIgnorePolicyBase,
     _GitIgnoreWalkSession,
     _IgnoreSnapshot,
     _match_loaded_ignore,
-)
-
-GIT_CLIENT: Final = ClientRequirement(
-    command=os.fspath(DEFAULT_RUNTIME.git_executable),
-    option="git_executable",
-    product="Git",
-    purpose="Evaluate checkout rules with git check-ignore",
 )
 
 # Repository selection must come from root, not an unrelated invoking Git process.
@@ -345,3 +339,47 @@ class GitNativePolicy(_GitIgnorePolicyBase):
                 path=str(self.root),
             )
         return result
+
+
+class GitHybridPolicy(GitPortablePolicy):
+    """Bind Git settings once and read a fresh index for each operation."""
+
+    capabilities: ClassVar[BackendCapabilities] = replace(
+        GitNativePolicy.capabilities,
+        matching="local",
+        case_matching="workspace",
+        membership="intrinsic",
+        client=replace(GIT_CLIENT, purpose="Read Git settings and index membership"),
+    )
+
+    def __init__(self, client: GitNativePolicy) -> None:
+        self._client = client
+        case = client._run(
+            ("config", "--includes", "--bool", "--get", "core.ignoreCase"), accepted=(0, 1)
+        )
+        if case.returncode == 0 and case.stdout.strip() not in (b"true", b"false"):
+            raise GitIgnoreError("Invalid Git case setting", operation="config")
+        super().__init__(
+            client.root,
+            environment=client._environment,
+            case_sensitive=case.stdout.strip() != b"true",
+        )
+        self._global_excludes = resolve_core_excludes_file(
+            client.workspace_root,
+            environment=client._environment,
+            git_executable=client.git_executable,
+            timeout=client.timeout,
+            default_path=self._global_excludes,
+        )
+
+    def _read_index(self) -> GitIndex:
+        return self._client.read_index()
+
+    def resolve_target(self, target: PathInput) -> Path:
+        return self._client.resolve_target(target)
+
+    def _walk_top(self, target: PathInput) -> Path:
+        return self._client._walk_top(target)
+
+    def can_prune_ignored_directory(self, target: Path, decision: IgnoreDecision) -> bool:
+        return self._client.can_prune_ignored_directory(target, decision)

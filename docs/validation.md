@@ -13,6 +13,36 @@ Run `python benchmarks/compare_git_pattern_candidates.py` after installing the d
 dependencies. It times full and indexed scans of the same parsed Git rules. Parsing, workspace
 discovery and native client costs are outside the measurement.
 
+### Compare complete walks
+
+Run these benchmarks from the repository root with an editable install and
+the [native clients](../README.md#choose-a-matching-policy) for the selected schemes.
+The full comparison also uses `svnadmin` and a temporary loopback `p4d` server.
+Missing programs or failed commands stop the run. These benchmarks run outside CI.
+
+```sh
+python -m benchmarks.compare_walks
+python -m benchmarks.compare_walks --overlap
+python -m benchmarks.compare_walks --schemes git mercurial --directories 20 --pairs 5
+```
+
+The default fixture has four directories. Each contains one tracked file and
+25 pairs of visible Markdown and ignored temporary files. Portable Subversion
+receives the same inherited rule as the working copy. The control expects all
+strategies to return the same 104 paths. With `--overlap`, the tracked files
+also match the rule. The missing and extra columns compare each result with the
+membership-aware file set. Rule queries can omit those four tracked files.
+Automatic selection must return the exact expected set without fallback.
+
+Each timing includes fresh policy selection and full iteration under `data/`.
+Automatic selection also discovers the workspace. Setup, configuration parsing
+and output comparisons are outside the timer. The script shuffles execution
+order, discards one warm-up per strategy and reports median milliseconds over
+five runs. Use `--repeats` to change the sample count. Duplicate or unstable
+results fail the run. Git's `native+index` row uses native matching with the
+same tracking requirement as automatic Git. Vary the file and directory counts
+before generalizing timings to an application.
+
 ## Native fixtures and generated output
 
 Keep each regression input and its expected behavior together in
