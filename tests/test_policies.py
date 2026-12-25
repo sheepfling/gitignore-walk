@@ -1616,3 +1616,18 @@ def test_automatic_git_keeps_configuration_errors_private(tmp_path: Path) -> Non
         discover_policy(tmp_path, runtime=runtime)
     assert failure.value.operation == "configuration"
     assert "private-config-value" not in str(failure.value)
+
+
+def test_excluded_names_prune_directories_before_scanning(tmp_path: Path) -> None:
+    hidden = tmp_path / "cache"
+    hidden.mkdir()
+    (hidden / "entry").touch()
+    (tmp_path / "skip").touch()
+    keep = tmp_path / "keep"
+    keep.touch()
+    walker = IgnoreWalker(GitPortablePolicy(tmp_path))
+    assert list(walker.iter_files(selection="all", exclude_names={"cache", "skip"})) == [keep]
+    assert {row.directory for row in walker.walk(selection="ignored", exclude_names={"cache"})} == {
+        tmp_path
+    }
+    assert hidden / "entry" in walker.iter_files(selection="all")

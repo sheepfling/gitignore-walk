@@ -9,6 +9,7 @@ from typing import Final, Literal, TypeAlias
 from ._paths import PathInput
 
 __all__ = [
+    "WORKSPACE_MARKER_NAMES",
     "Workspace",
     "WorkspaceDiscoveryError",
     "WorkspaceScheme",
@@ -33,6 +34,11 @@ _MARKERS: Final[Mapping[WorkspaceScheme, tuple[str, ...]]] = MappingProxyType(
         "sapling": (".sl",),
         "subversion": (".svn",),
     }
+)
+
+
+WORKSPACE_MARKER_NAMES: Final[frozenset[str]] = frozenset(
+    name for names in _MARKERS.values() for name in names
 )
 
 

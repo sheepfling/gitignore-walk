@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import stat
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Container, Iterator
 from dataclasses import dataclass
 from errno import ENOTDIR
 from pathlib import Path
@@ -45,6 +45,7 @@ class IgnoreWalker:
         topdown: bool = True,
         onerror: Callable[[OSError], object] | None = None,
         selection: WalkSelection = "included",
+        exclude_names: Container[str] = (),
     ) -> Iterator[Path]:
         """Yield files from :meth:`walk` without exposing directory lists."""
 
@@ -53,6 +54,7 @@ class IgnoreWalker:
             topdown=topdown,
             onerror=onerror,
             selection=selection,
+            exclude_names=exclude_names,
         ):
             yield from (directory / filename for filename in filenames)
 
@@ -63,6 +65,7 @@ class IgnoreWalker:
         topdown: bool = True,
         onerror: Callable[[OSError], object] | None = None,
         selection: WalkSelection = "included",
+        exclude_names: Container[str] = (),
     ) -> Iterator[IgnoreWalkEntry]:
         """Walk regular entries using this policy's evaluation and pruning rules.
 
@@ -72,6 +75,9 @@ class IgnoreWalker:
         Included walks retain ignored directories when the policy cannot prune them safely.
         If a policy reports membership, known versioned entries are selected as included even when
         their ignore rules match. The policy decision itself remains unchanged.
+
+        Skip basenames in ``exclude_names`` before policy evaluation in every selection.
+        Skipped directories are never entered. The supplied walk root is unaffected.
 
         Filesystem errors propagate unless an ``onerror`` callback handles them. On
         top-down included and unfiltered walks, edit ``dir_names`` to prune or reorder
@@ -127,6 +133,8 @@ class IgnoreWalker:
             try:
                 with os.scandir(current) as entries:
                     for entry in entries:
+                        if entry.name in exclude_names:
+                            continue
                         is_dir = entry.is_dir(follow_symlinks=False)
                         if not is_dir and not entry.is_file(follow_symlinks=False):
                             continue

@@ -5,22 +5,21 @@ from __future__ import annotations
 import json
 import os
 import sys
-from argparse import ArgumentParser, Namespace
+from argparse import REMAINDER, ArgumentParser, Namespace, RawDescriptionHelpFormatter
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import asdict
 from fnmatch import fnmatchcase
 from importlib.metadata import version
-from itertools import islice
 from pathlib import Path
 from types import MappingProxyType
 from typing import Final, get_args
 
 from pydantic import ValidationError
 
-from ignore_walk import IgnoreDecision, IgnoreError, IgnorePolicy, IgnoreWalker, WalkSelection
+from ignore_walk import IgnoreDecision, IgnoreError, IgnorePolicy, IgnoreWalker
 from ignore_walk.diagnostics import PolicyReady, check_policy, inspect_workspace
-from ignore_walk.discovery import WorkspaceDiscoveryError, WorkspaceScheme
-from ignore_walk.selection import PolicyConfig, load_policy_config
+from ignore_walk.discovery import WORKSPACE_MARKER_NAMES, WorkspaceDiscoveryError, WorkspaceScheme
+from ignore_walk.selection import Execution, PolicyConfig, load_policy_config
 
 _COMMANDS: Final = MappingProxyType(
     {
@@ -36,38 +35,84 @@ _COMMANDS: Final = MappingProxyType(
 )
 
 
+def _output_options(parser: ArgumentParser, *, paths: bool) -> None:
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--json", action="store_true", help="Print one JSON array")
+    output.add_argument("--jsonl", action="store_true", help="Stream one JSON value per line")
+    if paths:
+        output.add_argument("-0", "--null", action="store_true", help="NUL-terminate output paths")
+
+
 def _parse(argv: Sequence[str]) -> Namespace:
-    parser = ArgumentParser(
-        prog="ignore-walk" if Path(sys.argv[0]).stem == "ignore-walk" else "igw",
-        description="Walk [ROOT] or inspect a workspace. Omit 'walk' to list files.",
+    prog = "ignore-walk" if Path(sys.argv[0]).stem == "ignore-walk" else "igw"
+    common = ArgumentParser(prog=prog, add_help=False, allow_abbrev=False)
+    backend = common.add_mutually_exclusive_group()
+    backend.add_argument("--backend", help="Backend mode, e.g. git-native (default: auto)")
+    backend.add_argument(
+        "--dialect", help="Force a scheme, e.g. git or mercurial (default: portable rules)"
     )
+    strategy = common.add_mutually_exclusive_group()
+    for mode in get_args(Execution):
+        strategy.add_argument(
+            f"--{mode}",
+            dest="execution",
+            action="store_const",
+            const=mode,
+            help={
+                "portable": "Match local rules without a client",
+                "native": "Require the native client",
+                "prefer-native": "Use portable rules if the client is missing",
+            }[mode],
+        )
+    strategy.add_argument(
+        "--require-membership",
+        action="store_true",
+        help="Fail on unknown file tracking status (auto only)",
+    )
+    parser = ArgumentParser(
+        prog=prog,
+        parents=[common],
+        allow_abbrev=False,
+        formatter_class=RawDescriptionHelpFormatter,
+        description="List included files under ROOT or the current directory. "
+        "Detect the workspace automatically.",
+        epilog="""Examples:
+  igw src --include '*.py' --exclude 'test_*'
+  igw . --ignored
+  find src -type f -print0 | igw filter --read0 -0
+  igw --dialect git --portable .
+  igw explain build/output.log
+  igw doctor
+
+See 'igw walk --help' for listing options and 'igw backends' for available modes.""",
+    )
+    _output_options(parser, paths=True)
     parser.add_argument("--version", action="version", version=version("ignore-walk"))
-    parser.set_defaults(include=(), null=False)
+    parser.set_defaults(include=(), exclude=(), null=False)
     commands = parser.add_subparsers(dest="command", required=True)
     for name, help_text in _COMMANDS.items():
-        sub = commands.add_parser(name, help=help_text, description=help_text)
+        sub = commands.add_parser(
+            name,
+            help=help_text,
+            description=help_text,
+            allow_abbrev=False,
+            parents=[common] if name not in {"inspect", "backends"} else [],
+        )
+        _output_options(sub, paths=name in {"walk", "filter", "check"})
         if name in {"walk", "inspect", "doctor"}:
-            sub.add_argument("root", nargs="?", default=".", type=Path)
+            sub.add_argument(
+                "root",
+                nargs="?",
+                default=".",
+                type=Path,
+                help="Starting directory (default: current directory)",
+            )
         elif name != "backends":
             sub.add_argument(
                 "--root", type=Path, default=".", help="Base directory for input paths"
             )
         if name in {"check", "explain", "trace"}:
-            sub.add_argument("paths", nargs="+")
-        if name not in {"inspect", "backends"}:
-            sub.add_argument(
-                "--backend",
-                "--dialect",
-                default="auto",
-                help="auto, a scheme, or an explicit mode (see backends)",
-            )
-        output = sub.add_mutually_exclusive_group()
-        output.add_argument("--json", action="store_true", help="Print one JSON array")
-        output.add_argument("--jsonl", action="store_true", help="Print one JSON value per line")
-        if name in {"walk", "filter", "check"}:
-            output.add_argument(
-                "-0", "--null", action="store_true", help="NUL-terminate output paths"
-            )
+            sub.add_argument("paths", nargs="+", help="Paths relative to --root")
         if name in {"walk", "filter"}:
             group = sub.add_mutually_exclusive_group()
             group.add_argument(
@@ -86,27 +131,60 @@ def _parse(argv: Sequence[str]) -> Namespace:
             )
             sub.set_defaults(selection="included")
             sub.add_argument(
+                "--include-metadata",
+                action="store_true",
+                help="Allow VCS metadata such as .git in results",
+            )
+            sub.add_argument(
                 "--include",
                 action="append",
                 default=[],
                 metavar="GLOB",
                 help="Match a basename (repeatable)",
             )
+            sub.add_argument(
+                "--exclude",
+                action="append",
+                default=[],
+                metavar="GLOB",
+                help="Omit matching basenames even if included (repeatable)",
+            )
         if name == "walk":
             sub.add_argument(
                 "--directories", action="store_true", help="List directories instead of files"
             )
         if name == "filter":
-            sub.add_argument("--read0", action="store_true", help="Read NUL-delimited paths")
-    if not argv or argv[0] not in {*_COMMANDS, "-h", "--help", "--version"}:
+            sub.add_argument(
+                "--read0", action="store_true", help="Read NUL-delimited input instead of lines"
+            )
+    # Let argparse consume option values before deciding whether a command was omitted.
+    prefix = ArgumentParser(prog=prog, parents=[common], add_help=False, allow_abbrev=False)
+    _output_options(prefix, paths=True)
+    prefix.add_argument("rest", nargs=REMAINDER)
+    leading, unknown = prefix.parse_known_args(argv)
+    if not unknown and leading.rest and leading.rest[0] in _COMMANDS:
+        command, *tail = leading.rest
+        argv = [command, *argv[: -len(leading.rest)], *tail]
+    elif not argv or argv[0] not in {"-h", "--help", "--version"}:
         argv = ["walk", *argv]
     return parser.parse_args(argv)
 
 
-def _config(mode: str) -> PolicyConfig:
-    if mode in get_args(WorkspaceScheme):
-        mode += "-portable"
-    settings: dict[str, object] = {"mode": mode}
+def _config(args: Namespace) -> PolicyConfig:
+    mode: str = args.backend or args.dialect or "auto"
+    settings: dict[str, object] = {}
+    if mode == "auto":
+        if args.require_membership:
+            settings["membership"] = "require-membership"
+        elif args.execution:
+            settings["execution"] = args.execution
+    elif args.require_membership:
+        raise ValueError("Use --require-membership with auto. Omit the backend and dialect.")
+    elif mode in get_args(WorkspaceScheme):
+        mode += "-" + (args.execution or "portable")
+    elif args.execution:
+        raise ValueError("Choose a bare dialect with an execution flag or a complete backend mode.")
+    settings["mode"] = mode
     if mode in {"git-native", "git-prefer-native"}:
         settings["allow-subdirectory"] = True
     try:
@@ -115,42 +193,51 @@ def _config(mode: str) -> PolicyConfig:
         raise ValueError(f"Invalid backend {mode!r}. Run 'igw backends' for choices.") from error
 
 
-def _stdin(read0: bool) -> Iterator[str]:
-    if not read0:
-        for line in sys.stdin:
-            if path := line.removesuffix("\n"):
-                yield path
-        return
+def _stdin(read0: bool) -> Iterator[list[str]]:
+    # A read can split a path, including a multibyte character. Decode only complete records.
+    separator = b"\0" if read0 else b"\n"
     pending = bytearray()
     while block := os.read(sys.stdin.fileno(), 65536):
-        parts = block.split(b"\0")
-        pending.extend(parts[0])
-        for part in parts[1:]:
-            if pending:
-                yield os.fsdecode(bytes(pending))
-            pending = bytearray(part)
+        pending.extend(block)
+        if separator not in block:
+            continue
+        *records, pending = pending.split(separator)
+        yield [
+            os.fsdecode(bytes(record))
+            for raw in records
+            if (record := raw if read0 else raw.removesuffix(b"\r"))
+        ]
     if pending:
-        yield os.fsdecode(bytes(pending))
-
-
-def _filter(policy: IgnorePolicy, paths: Iterator[str], selection: WalkSelection) -> Iterator[str]:
-    # Preserve the caller's spelling, order and duplicates while batching client calls.
-    while batch := list(islice(paths, 256)):
-        for path, decision in zip(batch, policy.explain_many(batch), strict=True):
-            if selection == "all" or decision.ignored_for_walk == (selection == "ignored"):
-                yield path
+        yield [os.fsdecode(bytes(pending))]
 
 
 def _paths(policy: IgnorePolicy, args: Namespace) -> Iterator[str]:
-    if args.command == "filter":
-        yield from _filter(policy, _stdin(args.read0), args.selection)
-    elif args.command == "check":
+    if args.command == "check":
         for path, decision in zip(args.paths, policy.iter_explain(args.paths), strict=True):
             if decision.ignored:
                 yield path
+        return
+    excluded = () if args.include_metadata else WORKSPACE_MARKER_NAMES
+    if args.command == "filter":
+        for batch in _stdin(args.read0):
+            if excluded:
+                batch = [
+                    p
+                    for p in batch
+                    if excluded.isdisjoint(policy.resolve_target(p).relative_to(policy.root).parts)
+                ]
+            if not batch:
+                continue
+            for path, decision in zip(batch, policy.iter_explain(batch), strict=True):
+                if args.selection == "all" or decision.ignored_for_walk == (
+                    args.selection == "ignored"
+                ):
+                    yield path
+            sys.stdout.flush()
     else:
-        for row in IgnoreWalker(policy).walk(selection=args.selection):
-            parent = args.root / row.directory.relative_to(policy.root)
+        output_root = Path(args.root).expanduser()
+        for row in IgnoreWalker(policy).walk(selection=args.selection, exclude_names=excluded):
+            parent = output_root / row.directory.relative_to(policy.root)
             for name in row.dir_names if args.directories else row.file_names:
                 yield str(parent / name)
 
@@ -188,13 +275,22 @@ def _diagnostics(args: Namespace, emit: Callable[[object, str], None]) -> int:
                 f"{mode:24} {state:10} {client}",
             )
     elif args.command == "inspect":
-        for ws in inspect_workspace(args.root).workspaces:
+        markers = inspect_workspace(args.root).workspaces
+        if not markers and not (args.json or args.jsonl):
+            print(
+                "No workspace markers found. Try 'igw doctor' or choose --dialect.", file=sys.stderr
+            )
+        for ws in markers:
             emit(
                 dict(scheme=ws.scheme, root=ws.root, marker=ws.marker), f"{ws.scheme}  {ws.marker}"
             )
     elif args.command == "doctor":
-        result = check_policy(args.root, _config(args.backend))
-        backend = result.selection.backend if isinstance(result, PolicyReady) else args.backend
+        result = check_policy(args.root, _config(args))
+        backend = (
+            result.selection.backend
+            if isinstance(result, PolicyReady)
+            else (args.backend or args.dialect or "auto")
+        )
         diagnostics = result.diagnostics
         state = "ready" if result.available else "unavailable"
         emit(
@@ -211,7 +307,7 @@ def _diagnostics(args: Namespace, emit: Callable[[object, str], None]) -> int:
 
 def _query(args: Namespace, emit: Callable[[object, str], None]) -> int:
     status = 0
-    selected = _config(args.backend).select(args.root)
+    selected = _config(args).select(args.root)
     if selected.fallback_reason:
         print(f"Using {selected.backend} ({selected.fallback_reason})", file=sys.stderr)
     policy = selected.policy
@@ -236,6 +332,8 @@ def _query(args: Namespace, emit: Callable[[object, str], None]) -> int:
         status = int(args.command == "check")
         for path in _paths(policy, args):
             if args.include and not any(fnmatchcase(Path(path).name, g) for g in args.include):
+                continue
+            if any(fnmatchcase(Path(path).name, g) for g in args.exclude):
                 continue
             emit(path, path)
             status = 0
@@ -278,6 +376,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     except WorkspaceDiscoveryError as error:
         print(f"{error} Try --backend git-portable or run 'igw backends'.", file=sys.stderr)
-    except (IgnoreError, OSError, ValueError) as error:
+    except IgnoreError as error:
+        print(f"igw: {error}", file=sys.stderr)
+        print(
+            "Check the workspace with 'igw doctor' and client availability with 'igw backends'.",
+            file=sys.stderr,
+        )
+    except (OSError, ValueError) as error:
         print(f"igw: {error}", file=sys.stderr)
     return 2
