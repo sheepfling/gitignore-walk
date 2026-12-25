@@ -259,8 +259,18 @@ Publish 0.0.3 as `ignore-walk`. Leave `gitignore-walk` 0.0.1 and 0.0.2
 available for existing pins. A dependency upgrade alone cannot move consumers
 between projects. See the [migration guide](../CHANGELOG.md#moving-from-002-to-003).
 
-Build the release from a clean checkout of the verified `v0.0.3` tag into
+Confirm the CLI and library changes are on `main` before tagging the verified
+commit as `v0.0.3`. Build the release from a clean checkout of that tag into
 an empty output directory. Check that both distributions report the name
-`ignore-walk` and version `0.0.3`. After publication, install
-`ignore-walk==0.0.3` from PyPI in a fresh environment and verify
-`from ignore_walk import IgnoreWalker` before updating downstream pins.
+`ignore-walk` and version `0.0.3`. Install the wheel in a clean environment and
+run the checks below. After publication, repeat them in a fresh environment
+with `ignore-walk==0.0.3` from PyPI before updating downstream pins.
+
+```sh
+python -c "from ignore_walk import IgnoreWalker"
+igw --version
+ignore-walk --version
+python -m ignore_walk --version
+```
+
+All three commands should print `0.0.3`.

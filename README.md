@@ -27,8 +27,8 @@ See [Migrating from 0.0.2](CHANGELOG.md#moving-from-002-to-003).
 
 ## Command line
 
-The 0.0.4 development checkout installs `igw` and `ignore-walk`. You can also use
-`python -m ignore_walk`. Run these commands from inside a checkout.
+Installing `ignore-walk` provides both `igw` and `ignore-walk`. You can also
+run `python -m ignore_walk`. Try these commands inside a checkout.
 
 ```sh
 igw .
