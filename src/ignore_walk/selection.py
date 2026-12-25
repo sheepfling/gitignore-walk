@@ -15,6 +15,7 @@ from typing_extensions import Self
 from ._config import PolicyModel
 from ._execution import BackendSelection, client_program
 from ._paths import PathInput, executable_missing
+from ._schemes.darcs.policy import DarcsHybridPolicy
 from ._schemes.git.native import GitHybridPolicy
 from .breezy import BreezyExecutionConfig, BreezyPolicyConfig, BreezyPolicySelection
 from .darcs import DarcsExecutionConfig, DarcsPolicyConfig, DarcsPolicySelection
@@ -164,6 +165,17 @@ def _select_membership(
         if isinstance(config, GitNativePolicyConfig):
             git = config.select(root, runtime=runtime).policy
             selected = BackendSelection(mode="auto", policy=GitHybridPolicy(git))
+        elif isinstance(config, DarcsPolicyConfig):
+            selected = BackendSelection(
+                mode="auto",
+                policy=DarcsHybridPolicy(
+                    root,
+                    darcs_executable=runtime.darcs_executable,
+                    environment=runtime.environment,
+                    initial_excludes=config.initial_excludes,
+                    timeout=config.timeout,
+                ),
+            )
         else:
             selected = config.select(root, runtime=runtime)
         selected.policy.membership_required = required

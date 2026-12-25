@@ -5,7 +5,7 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, Final
 
 from ..._environment import EnvVar
 from ..._execution import Evaluate, ScopedPolicy
@@ -13,7 +13,8 @@ from ..._paths import PathInput
 from ..._policy import IgnoreDecision, IgnoreDiagnostic
 from ...capabilities import BackendCapabilities
 from .errors import DarcsBoringError
-from .policy import DEFAULT_INITIAL_EXCLUDES
+
+DEFAULT_INITIAL_EXCLUDES: Final = ("_darcs",)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

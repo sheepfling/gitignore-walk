@@ -1016,6 +1016,7 @@ class TestNative(RepositoryCase):
             match = policy.trace(tracked).decision
             assert match.ignored and match.pattern == "cache/"
             assert match.membership == "versioned" and not match.ignored_for_walk
+            assert match.tracked_ignored is True
             assert policy.explain(hidden).membership == "unversioned"
             assert policy.is_ignored_many([tracked, staged, hidden]) == [True] * 3
             walker = IgnoreWalker(policy)
@@ -1025,6 +1026,21 @@ class TestNative(RepositoryCase):
                 hidden
             ]
             assert set(walker.iter_files("cache", selection="all")) == {tracked, hidden}
+            assert set(walker.iter_files(selection="tracked-ignored", topdown=topdown)) == {
+                tracked,
+                staged,
+            }
+            assert set(walker.iter_files(selection="untracked", topdown=topdown)) == {
+                hidden,
+                rules,
+                visible,
+            }
+            assert list(walker.iter_files("cache", selection="tracked")) == [tracked]
+        rules_only = GitPortablePolicy(self.root)
+        assert rules_only.explain(tracked).tracked_ignored is None
+        with pytest.raises(IgnoreError) as error:
+            list(IgnoreWalker(rules_only).iter_files(selection="tracked-ignored"))
+        assert error.value.operation == "membership-unknown"
         assert GitPortablePolicy(self.root).explain(tracked).membership is None
         assert self.native().explain(tracked).membership is None
 
@@ -1616,3 +1632,18 @@ def test_automatic_git_keeps_configuration_errors_private(tmp_path: Path) -> Non
         discover_policy(tmp_path, runtime=runtime)
     assert failure.value.operation == "configuration"
     assert "private-config-value" not in str(failure.value)
+
+
+def test_excluded_names_prune_directories_before_scanning(tmp_path: Path) -> None:
+    hidden = tmp_path / "cache"
+    hidden.mkdir()
+    (hidden / "entry").touch()
+    (tmp_path / "skip").touch()
+    keep = tmp_path / "keep"
+    keep.touch()
+    walker = IgnoreWalker(GitPortablePolicy(tmp_path))
+    assert list(walker.iter_files(selection="all", exclude_names={"cache", "skip"})) == [keep]
+    assert {row.directory for row in walker.walk(selection="ignored", exclude_names={"cache"})} == {
+        tmp_path
+    }
+    assert hidden / "entry" in walker.iter_files(selection="all")

@@ -8,6 +8,7 @@ from ._policy import (
     IgnoreTrace,
     IgnoreTraceMatch,
     IgnoreWalkEntry,
+    TrackingSelection,
 )
 from ._walker import IgnoreWalker, WalkSelection
 from .errors import IgnoreError
@@ -22,5 +23,6 @@ __all__ = [
     "IgnoreWalkEntry",
     "IgnoreWalker",
     "PathInput",
+    "TrackingSelection",
     "WalkSelection",
 ]

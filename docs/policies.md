@@ -115,6 +115,28 @@ check whether the walker filters the file. With known versioned membership,
 included walks retain the file and ignored-only walks omit it. A missing
 membership value means unknown. It does not mean untracked.
 
+```python
+from ignore_walk import IgnoreWalker
+from ignore_walk.selection import discover_policy
+
+policy = discover_policy(membership="require-membership").policy
+for path in IgnoreWalker(policy).iter_files(selection="tracked-ignored"):
+    print(path.relative_to(policy.root))
+
+decision = policy.explain("build/keep.log")
+if decision.tracked_ignored:
+    print(decision.source, decision.line, decision.pattern)
+```
+
+`tracked_ignored` returns `None` when membership is unknown. Use
+`decision.matches_tracking("tracked-ignored")` to raise `IgnoreError` instead.
+The same three selections work with `walk()`, `iter_files()` and
+`matches_tracking()`. Choose `tracked` or `untracked` for all files of one
+status regardless of rules. Choose `tracked-ignored` for tracked files
+that match ignore rules. Tracking walks skip workspace
+markers by default, visit ignored directories and fail on unknown file status.
+See [CLI examples](cli.md#find-tracked-files-that-match-ignore-rules).
+
 | Backend    | Configuration mode for membership | Membership source                                            |
 | ---------- | --------------------------------- | ------------------------------------------------------------ |
 | Git        | `git-native`                      | Git index, including staged additions                        |
@@ -130,6 +152,12 @@ membership value means unknown. It does not mean untracked.
 Automatic discovery chooses these policies by default when the required
 client and permissions are available. See [automatic selection](doctor.md#automatic-selection)
 for strict and client-free alternatives.
+
+Automatic Darcs selection reports `darcs-hybrid`. Darcs excludes managed
+paths from add-candidate testing, so automatic queries apply the portable
+boring-file matcher to managed paths. Check `discovery_complete` and
+`diagnostics` for unsupported patterns. Explicit native Darcs queries keep
+the client's candidate semantics.
 
 For explicit configuration, set `membership-aware = true` with the modes above except Darcs, which
 already includes managed paths in its native result. Other native execution

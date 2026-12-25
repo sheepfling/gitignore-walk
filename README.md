@@ -1,9 +1,10 @@
 # ignore-walk
 
-`ignore-walk` walks a directory tree and filters files using version control
-ignore rules. Automatic discovery keeps tracked files when the client reports
-their status, even inside ignored directories. Untracked files follow the rules.
-You can also list ignored files or ask which rule matched a path.
+`ignore-walk` is a Python library and command-line tool for exploring
+repositories. It lists files, filters paths from other tools and explains
+which version control ignore rules apply. Automatic discovery keeps tracked
+files when the client reports their status, even inside ignored directories.
+Untracked files follow the rules.
 
 The same walker supports Git, Mercurial, Subversion, Perforce, Fossil,
 Breezy, Darcs, Sapling and Jujutsu.
@@ -23,6 +24,29 @@ After 0.0.3 is published, install it from PyPI with
 Moving from `gitignore-walk`? Change the dependency to `ignore-walk` and import
 from `ignore_walk`. Version 0.0.3 also changes the policy and walker APIs.
 See [Migrating from 0.0.2](CHANGELOG.md#moving-from-002-to-003).
+
+## Command line
+
+Installing `ignore-walk` provides both `igw` and `ignore-walk`. You can also
+run `python -m ignore_walk`. Try these commands inside a checkout.
+
+```sh
+igw .
+igw src --include '*.py' --exclude 'test_*'
+igw . --ignored
+igw --tracked-ignored
+git ls-files -z | igw filter --read0 --tracked-ignored --jsonl
+igw --dialect git --native src
+igw explain build/output.log
+find src -type f -print0 | igw filter --read0 -0 | xargs -0 wc -l
+```
+
+The CLI detects the workspace and skips VCS metadata by default.
+Use `--require-membership` to require tracking information or
+`--include-metadata` to allow metadata. To apply a specific dialect in
+a plain directory, try `igw . --backend git-portable`.
+See [pipeline examples](docs/cli.md#compose-pipelines) and the
+[file selection table](docs/cli.md#find-tracked-files-that-match-ignore-rules).
 
 ## Choose a matching policy
 

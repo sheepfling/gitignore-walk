@@ -2,19 +2,27 @@
 
 Notable user-facing changes are recorded here.
 
-## 0.0.3
+## 0.0.3 (unreleased)
+
+This is the first release under the `ignore-walk` name. It combines the
+Python API for nine version control systems with the [command-line interface](docs/cli.md).
+The package installs `igw` and `ignore-walk`. You can also run `python -m ignore_walk`.
 
 Use `ignore_walk.selection.discover_policy()` or `mode = "auto"` to detect
 a workspace from the scan directory. Automatic selection now prefers tracked-file
-membership and can invoke installed clients. For the previous client-free
-behavior, set `membership="rules-only"` or `execution="portable"`. Set
+membership and can invoke installed clients. For a client-free scan,
+set `membership="rules-only"` or `execution="portable"`. Set
 `membership="require-membership"` to reject missing or unknown status.
 
 Automatic Git selection now uses `git-hybrid`, which reads Git settings and
 refreshes index membership once per walk while evaluating rules locally.
 For [tracked files that match ignore rules](docs/policies.md#tracked-files-and-ignore-rules),
 use `GitNativePolicy(".", membership_aware=True)` or supply an index snapshot
-to `GitPortablePolicy`. Native Darcs decisions now expose managed membership.
+to `GitPortablePolicy`.
+
+Automatic Darcs selection uses `darcs-hybrid` to check local boring rules for
+managed paths. Explicit native Darcs queries retain the client's add-candidate
+behavior and report managed membership.
 
 ### Moving from 0.0.2 to 0.0.3
 
@@ -54,6 +62,11 @@ for runnable Git and Mercurial examples.
 
 ### Added
 
+- List files, [filter paths from stdin](docs/cli.md#compose-pipelines), explain
+  rules and inspect workspaces with `igw`. Pipelines support NUL-delimited paths,
+  JSON and JSON Lines.
+- Query `tracked`, `untracked` and `tracked-ignored` files from Python or the CLI.
+  Use `decision.tracked_ignored` to inspect one path.
 - [Portable, native and prefer-native modes](docs/policies.md#who-evaluates-the-rules)
   for all nine schemes. The eight experimental backends retain their short modes.
   Client inventories, portable rule sets and native matching have different limits.

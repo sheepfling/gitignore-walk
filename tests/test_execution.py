@@ -254,6 +254,11 @@ def test_native_walk_matches_client_free_fixture(
     assert automatic.policy.explain(tracked).membership == "versioned"
     files = set(IgnoreWalker(automatic.policy).iter_files())
     assert tracked in files and scratch not in files
+    walker = IgnoreWalker(automatic.policy)
+    assert tracked in walker.iter_files(selection="tracked")
+    assert scratch in walker.iter_files(selection="untracked")
+    assert automatic.policy.explain(tracked).tracked_ignored
+    assert tracked in walker.iter_files(selection="tracked-ignored")
 
 
 @pytest.mark.parametrize(
